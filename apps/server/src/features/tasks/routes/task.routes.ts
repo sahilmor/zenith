@@ -1,18 +1,10 @@
 import { Router } from 'express';
 import { verifyToken } from '../../../middleware/auth.middleware.js';
-import { attachmentUpload } from '../../../middleware/upload.middleware.js';
 import { validate } from '../../../middleware/validate.middleware.js';
 import {
   createComment,
-  createLabel,
   listActivity,
-  listAttachments,
   listComments,
-  listLabels,
-  removeLabel,
-  unwatchTask,
-  uploadAttachment,
-  watchTask,
 } from '../controllers/task-collaboration.controller.js';
 import {
   archiveTask,
@@ -24,12 +16,7 @@ import {
   restoreTask,
   updateTask,
 } from '../controllers/task.controller.js';
-import {
-  createCommentSchema,
-  createLabelSchema,
-  taskLabelParamsSchema,
-  taskParamsSchema as collaborationTaskParamsSchema,
-} from '../validation/task-collaboration.validation.js';
+import { createCommentSchema } from '../validation/task-collaboration.validation.js';
 import {
   archiveTaskSchema,
   createSubtaskSchema,
@@ -52,17 +39,5 @@ taskRouter.post('/:taskId/restore', validate(restoreTaskSchema), restoreTask);
 taskRouter.post('/:taskId/subtasks', validate(createSubtaskSchema), createSubtask);
 taskRouter.get('/:taskId/subtasks', validate(taskParamsSchema), listSubtasks);
 taskRouter.post('/:taskId/comments', validate(createCommentSchema), createComment);
-taskRouter.get('/:taskId/comments', validate(collaborationTaskParamsSchema), listComments);
-taskRouter.post(
-  '/:taskId/attachments',
-  validate(collaborationTaskParamsSchema),
-  attachmentUpload.single('file'),
-  uploadAttachment,
-);
-taskRouter.get('/:taskId/attachments', validate(collaborationTaskParamsSchema), listAttachments);
-taskRouter.get('/:taskId/activity', validate(collaborationTaskParamsSchema), listActivity);
-taskRouter.post('/:taskId/watch', validate(collaborationTaskParamsSchema), watchTask);
-taskRouter.delete('/:taskId/watch', validate(collaborationTaskParamsSchema), unwatchTask);
-taskRouter.get('/:taskId/labels', validate(collaborationTaskParamsSchema), listLabels);
-taskRouter.post('/:taskId/labels', validate(createLabelSchema), createLabel);
-taskRouter.delete('/:taskId/labels/:labelId', validate(taskLabelParamsSchema), removeLabel);
+taskRouter.get('/:taskId/comments', validate(taskParamsSchema), listComments);
+taskRouter.get('/:taskId/activity', validate(taskParamsSchema), listActivity);

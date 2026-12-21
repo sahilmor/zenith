@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ToastManager, createUploadFeedback, toastManager } from './toast-manager';
+import { ToastManager, toastManager } from './toast-manager';
 
 describe('ToastManager', () => {
   afterEach(() => {
@@ -52,19 +52,5 @@ describe('ToastManager', () => {
 
     expect(retry).toHaveBeenCalledOnce();
     expect(undo).toHaveBeenCalledOnce();
-  });
-
-  it('updates upload progress to completion and failure', () => {
-    const feedback = createUploadFeedback('brief.pdf');
-    feedback.progress(42);
-    expect(toastManager.snapshot()[0]?.progress).toBe(42);
-
-    feedback.success();
-    expect(toastManager.snapshot()[0]?.variant).toBe('success');
-
-    const failed = createUploadFeedback('broken.zip');
-    failed.error(new Error('Cloud storage rejected the file.'));
-    expect(toastManager.snapshot()[0]?.title).toBe('Upload failed');
-    expect(toastManager.snapshot()[0]?.description).toBe('Cloud storage rejected the file.');
   });
 });

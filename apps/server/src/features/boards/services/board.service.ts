@@ -8,8 +8,6 @@ import {
   requireWorkspaceRole,
 } from '../../../utils/workspace-access.js';
 import { realtimeService } from '../../../sockets/realtime.service.js';
-import { WorkspaceMemberModel } from '../../workspaces/models/workspace-member.model.js';
-import { notificationService } from '../../notifications/services/notification.service.js';
 import type { BoardDocument } from '../models/board.model.js';
 import type { ColumnDocument } from '../models/column.model.js';
 import { BoardRepository, ColumnRepository } from '../repositories/board.repository.js';
@@ -76,23 +74,6 @@ export class BoardService {
       actorId: userId.toString(),
       data: summary,
     });
-    const members = await WorkspaceMemberModel.find({
-      workspaceId: project.workspaceId,
-      status: 'active',
-      userId: { $ne: userId },
-    }).exec();
-    await Promise.all(
-      members.map((member) =>
-        notificationService.create({
-          userId: member.userId,
-          workspaceId: project.workspaceId,
-          projectId,
-          actorId: userId,
-          type: 'board_created',
-          boardName: board.name,
-        }),
-      ),
-    );
     return summary;
   }
 

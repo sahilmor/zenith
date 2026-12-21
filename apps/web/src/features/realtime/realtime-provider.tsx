@@ -1,15 +1,9 @@
 'use client';
 
-import type {
-  PresenceSnapshotPayload,
-  RealtimeMutationPayload,
-  RealtimeNotificationPayload,
-  TypingPayload,
-} from '@pm/types';
+import type { PresenceSnapshotPayload, RealtimeMutationPayload } from '@pm/types';
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { boardKeys } from '@/features/boards/api/board-hooks';
-import { notificationKeys } from '@/features/notifications/api/notification-hooks';
 import { projectKeys } from '@/features/projects/api/project-hooks';
 import { collaborationKeys } from '@/features/tasks/api/task-collaboration-hooks';
 import { taskKeys } from '@/features/tasks/api/task-hooks';
@@ -22,8 +16,6 @@ interface RealtimeContextValue {
   readonly socket: RealtimeSocket | null;
   readonly connected: boolean;
   readonly presence: Record<string, PresenceSnapshotPayload>;
-  readonly notifications: RealtimeNotificationPayload[];
-  readonly typing: Record<string, TypingPayload[]>;
 }
 
 const RealtimeContext = createContext<RealtimeContextValue | null>(null);
@@ -39,8 +31,6 @@ export function RealtimeProvider({ children }: Readonly<{ children: ReactNode }>
   const [socket, setSocket] = useState<RealtimeSocket | null>(null);
   const [connected, setConnected] = useState(false);
   const [presence, setPresence] = useState<Record<string, PresenceSnapshotPayload>>({});
-  const [notifications, setNotifications] = useState<RealtimeNotificationPayload[]>([]);
-  const [typing, setTyping] = useState<Record<string, TypingPayload[]>>({});
 
   useEffect(() => {
     if (!accessToken) {
@@ -57,27 +47,10 @@ export function RealtimeProvider({ children }: Readonly<{ children: ReactNode }>
     nextSocket.on('presence:snapshot', (payload: PresenceSnapshotPayload) =>
       setPresence((current) => ({ ...current, [presenceKey(payload)]: payload })),
     );
-    nextSocket.on('notification:event', (payload: RealtimeNotificationPayload) => {
-      setNotifications((current) => [payload, ...current].slice(0, 50));
+    nextSocket.on('notification:event', () => {
       void queryClient.invalidateQueries({ queryKey: ['notifications'] });
-      void queryClient.invalidateQueries({ queryKey: notificationKeys.unreadCount });
-    });
-    nextSocket.on('typing:update', (payload: TypingPayload) => {
-      setTyping((current) => {
-        const users = current[payload.taskId] ?? [];
-        const filtered = users.filter((item) => item.userId !== payload.userId);
-        return {
-          ...current,
-          [payload.taskId]: payload.typing ? [...filtered, payload] : filtered,
-        };
-      });
     });
     nextSocket.on('realtime:event', (payload: RealtimeMutationPayload) => {
-      if (payload.resource === 'notification') {
-        void queryClient.invalidateQueries({ queryKey: ['notifications'] });
-        void queryClient.invalidateQueries({ queryKey: notificationKeys.unreadCount });
-        return;
-      }
       if (payload.actorId === userId) return;
       if (payload.workspaceId) {
         void queryClient.invalidateQueries({ queryKey: workspaceKeys.all });
@@ -116,12 +89,8 @@ export function RealtimeProvider({ children }: Readonly<{ children: ReactNode }>
           queryKey: collaborationKeys.comments(payload.taskId),
         });
         void queryClient.invalidateQueries({
-          queryKey: collaborationKeys.attachments(payload.taskId),
-        });
-        void queryClient.invalidateQueries({
           queryKey: collaborationKeys.activity(payload.taskId),
         });
-        void queryClient.invalidateQueries({ queryKey: collaborationKeys.labels(payload.taskId) });
       }
     });
 
@@ -143,10 +112,7 @@ export function RealtimeProvider({ children }: Readonly<{ children: ReactNode }>
     };
   }, [connected, socket, workspaceId]);
 
-  const value = useMemo(
-    () => ({ socket, connected, presence, notifications, typing }),
-    [connected, notifications, presence, socket, typing],
-  );
+  const value = useMemo(() => ({ socket, connected, presence }), [connected, presence, socket]);
 
   return <RealtimeContext.Provider value={value}>{children}</RealtimeContext.Provider>;
 }

@@ -24,7 +24,6 @@ const taskSchema = new Schema(
     assigneeIds: [{ type: Schema.Types.ObjectId, ref: 'User' }],
     reporterId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     labels: [{ type: String, trim: true, maxlength: 40 }],
-    labelIds: [{ type: Schema.Types.ObjectId, ref: 'TaskLabel' }],
     dueDate: { type: Date, default: null },
     archived: { type: Boolean, default: false, index: true },
     createdBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },

@@ -8,14 +8,13 @@ import {
 } from '../controllers/task-collaboration.controller.js';
 import {
   commentParamsSchema,
-  createReplySchema,
-  updateCommentSchema,
+  commentWriteSchema,
 } from '../validation/task-collaboration.validation.js';
 
 export const commentRouter = Router();
 
 commentRouter.use(verifyToken);
 
-commentRouter.patch('/:commentId', validate(updateCommentSchema), updateComment);
+commentRouter.patch('/:commentId', validate(commentWriteSchema), updateComment);
 commentRouter.delete('/:commentId', validate(commentParamsSchema), deleteComment);
-commentRouter.post('/:commentId/replies', validate(createReplySchema), createReply);
+commentRouter.post('/:commentId/replies', validate(commentWriteSchema), createReply);

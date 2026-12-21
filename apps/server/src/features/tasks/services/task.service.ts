@@ -351,6 +351,7 @@ export class TaskService {
       completed: input.completed,
       order,
     });
+    this.emitSubtaskChange(task, userId);
     return this.toSubtaskSummary(subtask);
   }
 
@@ -372,12 +373,26 @@ export class TaskService {
     this.ensureTaskActive(task);
     const updated = await this.subtasks.update(subtaskId, input);
     if (!updated) throw new NotFoundError('Subtask not found');
+    this.emitSubtaskChange(task, userId);
     return this.toSubtaskSummary(updated);
   }
 
   public async deleteSubtask(subtaskId: Types.ObjectId, userId: Types.ObjectId): Promise<void> {
-    await this.requireSubtaskWriteAccess(subtaskId, userId);
+    const { task } = await this.requireSubtaskWriteAccess(subtaskId, userId);
     await this.subtasks.delete(subtaskId);
+    this.emitSubtaskChange(task, userId);
+  }
+
+  private emitSubtaskChange(task: TaskDocument, userId: Types.ObjectId): void {
+    realtimeService.emitMutation({
+      resource: 'task',
+      action: 'updated',
+      workspaceId: task.workspaceId.toString(),
+      projectId: task.projectId.toString(),
+      boardId: task.boardId.toString(),
+      taskId: task.id,
+      actorId: userId.toString(),
+    });
   }
 
   private async requireAssignableMembers(

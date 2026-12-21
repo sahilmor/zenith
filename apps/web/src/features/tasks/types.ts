@@ -1,22 +1,16 @@
 import type {
   SubtaskSummary,
   TaskActivitySummary,
-  TaskAttachmentSummary,
   TaskCommentSummary,
-  TaskLabelSummary,
   TaskPriority,
   TaskStatus,
   TaskSummary,
-  TaskWatcherSummary,
 } from '@pm/types';
 
 export type Task = TaskSummary;
 export type Subtask = SubtaskSummary;
 export type TaskComment = TaskCommentSummary;
-export type TaskAttachment = TaskAttachmentSummary;
 export type TaskActivity = TaskActivitySummary;
-export type TaskLabel = TaskLabelSummary;
-export type TaskWatcher = TaskWatcherSummary;
 export type { TaskPriority, TaskStatus };
 
 export interface CreateTaskInput {
@@ -67,14 +61,4 @@ export interface CreateCommentInput {
 
 export interface UpdateCommentInput {
   content: string;
-}
-
-export interface CreateLabelInput {
-  name: string;
-  color?: string;
-}
-
-export interface UpdateLabelInput {
-  name?: string;
-  color?: string;
 }

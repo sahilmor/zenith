@@ -52,34 +52,3 @@ export const deleteNotification: RequestHandler = asyncHandler(async (request, r
   );
   sendSuccess(response, 200, 'Notification deleted');
 });
-
-export const clearNotifications: RequestHandler = asyncHandler(async (request, response) => {
-  sendSuccess(
-    response,
-    200,
-    'Notifications cleared',
-    await notificationService.deleteAll(requireUserId(request)),
-  );
-});
-
-export const getNotificationPreferences: RequestHandler = asyncHandler(
-  async (request, response) => {
-    sendSuccess(
-      response,
-      200,
-      'Notification preferences retrieved',
-      await notificationService.getPreferences(requireUserId(request)),
-    );
-  },
-);
-
-export const updateNotificationPreferences: RequestHandler = asyncHandler(
-  async (request, response) => {
-    sendSuccess(
-      response,
-      200,
-      'Notification preferences updated',
-      await notificationService.updatePreferences(requireUserId(request), request.body),
-    );
-  },
-);

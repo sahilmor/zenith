@@ -1,4 +1,4 @@
-import type { RealtimeMutationPayload, RealtimeNotificationPayload } from '@pm/types';
+import type { NotificationSummary, RealtimeMutationPayload } from '@pm/types';
 import { randomUUID } from 'node:crypto';
 import type { Server } from 'socket.io';
 import { boardRoom, projectRoom, taskRoom, userRoom, workspaceRoom } from './rooms.js';
@@ -28,16 +28,12 @@ class RealtimeService {
     if (payload.boardId) rooms.add(boardRoom(payload.boardId));
     if (payload.taskId) rooms.add(taskRoom(payload.taskId));
 
-    rooms.forEach((room) => this.io?.to(room).emit('realtime:event', payload));
+    // One call for all rooms, so a client that joined several of them hears each event once.
+    this.io.to([...rooms]).emit('realtime:event', payload);
   }
 
-  public emitNotification(input: Omit<RealtimeNotificationPayload, 'id' | 'timestamp'>): void {
-    if (!this.io) return;
-    this.io.to(userRoom(input.recipientId)).emit('notification:event', {
-      ...input,
-      id: randomUUID(),
-      timestamp: new Date().toISOString(),
-    });
+  public emitNotification(notification: NotificationSummary): void {
+    this.io?.to(userRoom(notification.userId)).emit('notification:event', notification);
   }
 }
 

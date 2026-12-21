@@ -11,10 +11,9 @@ import { notificationHref, relativeTime } from '../utils';
 
 interface NotificationListProps {
   readonly items: Notification[];
-  readonly compact?: boolean;
 }
 
-export function NotificationList({ items, compact = false }: NotificationListProps) {
+export function NotificationList({ items }: NotificationListProps) {
   const markAsRead = useMarkAsRead();
   const deleteNotification = useDeleteNotification();
 
@@ -36,11 +35,15 @@ export function NotificationList({ items, compact = false }: NotificationListPro
                   !notification.isRead && 'bg-emerald-300',
                 )}
               />
-              <Link href={notificationHref(notification)} className="min-w-0 flex-1">
+              <Link
+                href={notificationHref(notification)}
+                className="min-w-0 flex-1"
+                onClick={() => {
+                  if (!notification.isRead) markAsRead.mutate(notification.id);
+                }}
+              >
                 <p className="truncate text-sm font-medium text-white">{notification.title}</p>
-                <p className={cn('mt-1 text-sm text-slate-400', compact && 'line-clamp-2')}>
-                  {notification.message}
-                </p>
+                <p className="mt-1 line-clamp-2 text-sm text-slate-400">{notification.message}</p>
                 <p className="mt-2 text-xs text-slate-500">
                   {relativeTime(notification.createdAt)}
                 </p>

@@ -20,7 +20,7 @@ import { BoardSelector } from '@/features/boards/components/board-selector';
 import { CreateBoardDialog } from '@/features/boards/components/create-board-dialog';
 import { CreateColumnDialog } from '@/features/boards/components/create-column-dialog';
 import { useProject } from '@/features/projects/api/project-hooks';
-import { usePresence, useRealtimeRoom, useRealtimeTasks } from '@/features/realtime/hooks';
+import { usePresence, useRealtimeRoom } from '@/features/realtime/hooks';
 import { useBoardTasks, useReorderTasks } from '@/features/tasks/api/task-hooks';
 import { CreateTaskDialog } from '@/features/tasks/components/create-task-dialog';
 import { KanbanBoard } from '@/features/tasks/components/kanban-board';
@@ -56,7 +56,7 @@ export default function ProjectBoardsPage() {
   );
   const reorderTasks = useReorderTasks();
   useRealtimeRoom('project', params.projectId);
-  useRealtimeTasks(selectedBoard?.id);
+  useRealtimeRoom('board', selectedBoard?.id);
   const boardPresence = usePresence('board', selectedBoard?.id);
 
   useEffect(() => {

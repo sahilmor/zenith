@@ -1,47 +1,24 @@
-import type {
-  TaskActivitySummary,
-  TaskAttachmentSummary,
-  TaskCommentSummary,
-  TaskLabelSummary,
-  TaskWatcherSummary,
-  WorkspaceRole,
-} from '@pm/types';
+import type { TaskActivitySummary, TaskCommentSummary, WorkspaceRole } from '@pm/types';
 import { Types } from 'mongoose';
-import { WorkspaceRepository } from '../../workspaces/repositories/workspace.repository.js';
-import { BadRequestError, ForbiddenError, NotFoundError } from '../../../utils/app-error.js';
+import { realtimeService } from '../../../sockets/realtime.service.js';
+import { ForbiddenError, NotFoundError } from '../../../utils/app-error.js';
 import {
   requireWorkspaceMembership,
   requireWorkspaceRole,
 } from '../../../utils/workspace-access.js';
-import {
-  CloudinaryStorageService,
-  type StorageService,
-} from '../../../services/cloudinary.service.js';
-import type { AttachmentDocument } from '../models/attachment.model.js';
+import { notificationService } from '../../notifications/services/notification.service.js';
+import type { UserDocument } from '../../users/models/user.model.js';
+import { WorkspaceRepository } from '../../workspaces/repositories/workspace.repository.js';
 import type { CommentDocument } from '../models/comment.model.js';
-import type { TaskDocument } from '../models/task.model.js';
 import type { TaskActivityDocument } from '../models/task-activity.model.js';
-import type { TaskLabelDocument } from '../models/task-label.model.js';
-import type { TaskWatcherDocument } from '../models/task-watcher.model.js';
-import { TaskRepository } from '../repositories/task.repository.js';
+import type { TaskDocument } from '../models/task.model.js';
 import {
-  AttachmentRepository,
   CommentRepository,
   TaskActivityRepository,
-  TaskLabelRepository,
-  TaskWatcherRepository,
 } from '../repositories/task-collaboration.repository.js';
-import { parseMentionedUserIds } from '../utils/mentions.js';
-import type {
-  CreateCommentInput,
-  CreateLabelInput,
-  CreateReplyInput,
-  UpdateCommentInput,
-  UpdateLabelInput,
-} from '../validation/task-collaboration.validation.js';
-import { isSupportedAttachment, maxAttachmentSize } from '../../../middleware/upload.middleware.js';
-import { realtimeService } from '../../../sockets/realtime.service.js';
-import { notificationService } from '../../notifications/services/notification.service.js';
+import { TaskRepository } from '../repositories/task.repository.js';
+import { findMentionedUserIds } from '../utils/mentions.js';
+import type { CommentInput } from '../validation/task-collaboration.validation.js';
 
 const taskWriteRoles = new Set<WorkspaceRole>(['owner', 'admin', 'manager', 'member']);
 
@@ -49,54 +26,26 @@ export class TaskCollaborationService {
   public constructor(
     private readonly tasks = new TaskRepository(),
     private readonly comments = new CommentRepository(),
-    private readonly attachments = new AttachmentRepository(),
     private readonly activities = new TaskActivityRepository(),
-    private readonly watchers = new TaskWatcherRepository(),
-    private readonly labels = new TaskLabelRepository(),
     private readonly workspaces = new WorkspaceRepository(),
-    private readonly storage: StorageService = new CloudinaryStorageService(),
   ) {}
 
   public async createComment(
     taskId: Types.ObjectId,
     userId: Types.ObjectId,
-    input: CreateCommentInput,
+    input: CommentInput,
   ): Promise<TaskCommentSummary> {
     const task = await this.requireTaskWriteAccess(taskId, userId);
     const comment = await this.comments.create({
       taskId,
       authorId: userId,
       content: input.content,
-      mentionedUserIds: parseMentionedUserIds(input.content).map((id) => new Types.ObjectId(id)),
+      mentionedUserIds: await this.findMentions(task, input.content),
     });
-    await this.recordTaskActivity(task, userId, 'comment.added', {
-      commentId: comment.id,
-      mentionedUserIds: comment.mentionedUserIds.map((id) => id.toString()),
-    });
+    await this.recordTaskActivity(task, userId, 'comment.added', { commentId: comment.id });
     const summary = this.toCommentSummary(comment);
-    realtimeService.emitMutation({
-      resource: 'comment',
-      action: 'created',
-      workspaceId: task.workspaceId.toString(),
-      projectId: task.projectId.toString(),
-      boardId: task.boardId.toString(),
-      taskId: task.id,
-      actorId: userId.toString(),
-      data: summary,
-    });
-    await Promise.all(
-      comment.mentionedUserIds.map((recipientId) =>
-        notificationService.create({
-          userId: recipientId,
-          workspaceId: task.workspaceId,
-          projectId: task.projectId,
-          taskId: task._id,
-          actorId: userId,
-          type: 'comment_mention',
-          taskTitle: task.title,
-        }),
-      ),
-    );
+    this.emitCommentChange(task, userId, 'created', summary);
+    await this.notifyMentions(task, userId, comment.mentionedUserIds);
     return summary;
   }
 
@@ -112,52 +61,35 @@ export class TaskCollaborationService {
   public async updateComment(
     commentId: Types.ObjectId,
     userId: Types.ObjectId,
-    input: UpdateCommentInput,
+    input: CommentInput,
   ): Promise<TaskCommentSummary> {
-    const comment = await this.requireCommentAuthor(commentId, userId);
-    const updated = await this.comments.update(
-      commentId,
-      input.content,
-      parseMentionedUserIds(input.content).map((id) => new Types.ObjectId(id)),
-    );
+    const { comment, task } = await this.requireOwnComment(commentId, userId);
+    const mentions = await this.findMentions(task, input.content);
+    const updated = await this.comments.update(commentId, input.content, mentions);
     if (!updated) throw new NotFoundError('Comment not found');
-    const task = await this.requireTaskAccess(comment.taskId, userId);
     await this.recordTaskActivity(task, userId, 'comment.updated', { commentId: comment.id });
     const summary = this.toCommentSummary(updated);
-    realtimeService.emitMutation({
-      resource: 'comment',
-      action: 'updated',
-      workspaceId: task.workspaceId.toString(),
-      projectId: task.projectId.toString(),
-      boardId: task.boardId.toString(),
-      taskId: task.id,
-      actorId: userId.toString(),
-      data: summary,
-    });
+    this.emitCommentChange(task, userId, 'updated', summary);
+    const alreadyNotified = new Set(comment.mentionedUserIds.map((id) => id.toString()));
+    await this.notifyMentions(
+      task,
+      userId,
+      mentions.filter((id) => !alreadyNotified.has(id.toString())),
+    );
     return summary;
   }
 
   public async deleteComment(commentId: Types.ObjectId, userId: Types.ObjectId): Promise<void> {
-    const comment = await this.requireCommentAuthor(commentId, userId);
-    await this.comments.delete(commentId);
-    const task = await this.requireTaskAccess(comment.taskId, userId);
+    const { comment, task } = await this.requireOwnComment(commentId, userId);
+    await this.comments.deleteThread(commentId);
     await this.recordTaskActivity(task, userId, 'comment.deleted', { commentId: comment.id });
-    realtimeService.emitMutation({
-      resource: 'comment',
-      action: 'deleted',
-      workspaceId: task.workspaceId.toString(),
-      projectId: task.projectId.toString(),
-      boardId: task.boardId.toString(),
-      taskId: task.id,
-      actorId: userId.toString(),
-      data: { commentId: comment.id },
-    });
+    this.emitCommentChange(task, userId, 'deleted', { commentId: comment.id });
   }
 
   public async createReply(
     commentId: Types.ObjectId,
     userId: Types.ObjectId,
-    input: CreateReplyInput,
+    input: CommentInput,
   ): Promise<TaskCommentSummary> {
     const parent = await this.comments.findById(commentId);
     if (!parent) throw new NotFoundError('Comment not found');
@@ -167,118 +99,29 @@ export class TaskCollaborationService {
       parentCommentId: commentId,
       authorId: userId,
       content: input.content,
-      mentionedUserIds: parseMentionedUserIds(input.content).map((id) => new Types.ObjectId(id)),
+      mentionedUserIds: await this.findMentions(task, input.content),
     });
-    await this.recordTaskActivity(task, userId, 'comment.replied', {
-      commentId: reply.id,
-      parentCommentId: parent.id,
-    });
+    await this.recordTaskActivity(task, userId, 'comment.replied', { commentId: reply.id });
     const summary = this.toCommentSummary(reply);
-    realtimeService.emitMutation({
-      resource: 'comment',
-      action: 'created',
-      workspaceId: task.workspaceId.toString(),
-      projectId: task.projectId.toString(),
-      boardId: task.boardId.toString(),
-      taskId: task.id,
-      actorId: userId.toString(),
-      data: summary,
-    });
-    await notificationService.create({
-      userId: parent.authorId,
-      workspaceId: task.workspaceId,
-      projectId: task.projectId,
-      taskId: task._id,
-      actorId: userId,
-      type: 'comment_reply',
-      taskTitle: task.title,
-    });
-    return summary;
-  }
-
-  public async uploadAttachment(
-    taskId: Types.ObjectId,
-    userId: Types.ObjectId,
-    file: Express.Multer.File | undefined,
-  ): Promise<TaskAttachmentSummary> {
-    if (!file) throw new BadRequestError('Attachment file is required');
-    this.validateAttachment(file);
-    const task = await this.requireTaskWriteAccess(taskId, userId);
-    const upload = await this.storage.uploadBuffer(file, `zenith/tasks/${task.id}`);
-    const attachment = await this.attachments.create({
-      taskId,
-      uploadedBy: userId,
-      fileName: file.originalname,
-      originalName: file.originalname,
-      fileType: file.mimetype,
-      fileSize: file.size,
-      cloudinaryPublicId: upload.publicId,
-      url: upload.secureUrl,
-    });
-    await this.recordTaskActivity(task, userId, 'attachment.uploaded', {
-      attachmentId: attachment.id,
-      fileName: attachment.originalName,
-    });
-    const summary = this.toAttachmentSummary(attachment);
-    realtimeService.emitMutation({
-      resource: 'attachment',
-      action: 'uploaded',
-      workspaceId: task.workspaceId.toString(),
-      projectId: task.projectId.toString(),
-      boardId: task.boardId.toString(),
-      taskId: task.id,
-      actorId: userId.toString(),
-      data: summary,
-    });
-    await Promise.all(
-      task.assigneeIds.map((assigneeId) =>
-        notificationService.create({
-          userId: assigneeId,
-          workspaceId: task.workspaceId,
-          projectId: task.projectId,
-          taskId: task._id,
-          actorId: userId,
-          type: 'attachment_uploaded',
-          taskTitle: task.title,
-          fileName: attachment.originalName,
-        }),
+    this.emitCommentChange(task, userId, 'created', summary);
+    await Promise.all([
+      notificationService.create({
+        userId: parent.authorId,
+        workspaceId: task.workspaceId,
+        projectId: task.projectId,
+        taskId: task._id,
+        actorId: userId,
+        type: 'comment_reply',
+        taskTitle: task.title,
+      }),
+      // The author of the comment already hears about the reply itself.
+      this.notifyMentions(
+        task,
+        userId,
+        reply.mentionedUserIds.filter((id) => !id.equals(parent.authorId)),
       ),
-    );
+    ]);
     return summary;
-  }
-
-  public async listAttachments(
-    taskId: Types.ObjectId,
-    userId: Types.ObjectId,
-  ): Promise<TaskAttachmentSummary[]> {
-    await this.requireTaskAccess(taskId, userId);
-    const attachments = await this.attachments.listByTask(taskId);
-    return attachments.map((attachment) => this.toAttachmentSummary(attachment));
-  }
-
-  public async deleteAttachment(
-    attachmentId: Types.ObjectId,
-    userId: Types.ObjectId,
-  ): Promise<void> {
-    const attachment = await this.attachments.findById(attachmentId);
-    if (!attachment) throw new NotFoundError('Attachment not found');
-    const task = await this.requireTaskWriteAccess(attachment.taskId, userId);
-    await this.storage.deleteAsset(attachment.cloudinaryPublicId);
-    await this.attachments.delete(attachmentId);
-    await this.recordTaskActivity(task, userId, 'attachment.deleted', {
-      attachmentId: attachment.id,
-      fileName: attachment.originalName,
-    });
-    realtimeService.emitMutation({
-      resource: 'attachment',
-      action: 'removed',
-      workspaceId: task.workspaceId.toString(),
-      projectId: task.projectId.toString(),
-      boardId: task.boardId.toString(),
-      taskId: task.id,
-      actorId: userId.toString(),
-      data: { attachmentId: attachment.id },
-    });
   }
 
   public async listActivity(
@@ -290,164 +133,51 @@ export class TaskCollaborationService {
     return activity.map((item) => this.toActivitySummary(item));
   }
 
-  public async watchTask(
-    taskId: Types.ObjectId,
-    userId: Types.ObjectId,
-  ): Promise<TaskWatcherSummary> {
-    const task = await this.requireTaskAccess(taskId, userId);
-    const watcher = await this.watchers.watch(taskId, userId);
-    await this.recordTaskActivity(task, userId, 'task.watched', {});
-    const summary = this.toWatcherSummary(watcher);
-    realtimeService.emitMutation({
-      resource: 'watcher',
-      action: 'created',
-      workspaceId: task.workspaceId.toString(),
-      projectId: task.projectId.toString(),
-      boardId: task.boardId.toString(),
-      taskId: task.id,
-      actorId: userId.toString(),
-      data: summary,
-    });
-    return summary;
+  private async findMentions(task: TaskDocument, content: string): Promise<Types.ObjectId[]> {
+    if (!content.includes('@')) return [];
+    const members = await this.workspaces.listMembers(task.workspaceId);
+    const people = members
+      .filter((member) => member.status === 'active' && member.userId)
+      .map((member) => member.userId as unknown as UserDocument)
+      .map((user) => ({ id: user.id as string, name: user.name }));
+    return findMentionedUserIds(content, people).map((id) => new Types.ObjectId(id));
   }
 
-  public async unwatchTask(taskId: Types.ObjectId, userId: Types.ObjectId): Promise<void> {
-    const task = await this.requireTaskAccess(taskId, userId);
-    await this.watchers.unwatch(taskId, userId);
-    await this.recordTaskActivity(task, userId, 'task.unwatched', {});
-    realtimeService.emitMutation({
-      resource: 'watcher',
-      action: 'deleted',
-      workspaceId: task.workspaceId.toString(),
-      projectId: task.projectId.toString(),
-      boardId: task.boardId.toString(),
-      taskId: task.id,
-      actorId: userId.toString(),
-      data: { userId: userId.toString() },
-    });
-  }
-
-  public async listLabels(
-    taskId: Types.ObjectId,
-    userId: Types.ObjectId,
-  ): Promise<TaskLabelSummary[]> {
-    const task = await this.requireTaskAccess(taskId, userId);
-    const labels = await this.labels.listByWorkspace(task.workspaceId);
-    const assigned = new Set(task.labelIds.map((id) => id.toString()));
-    return labels
-      .filter((label) => assigned.has(label.id))
-      .map((label) => this.toLabelSummary(label));
-  }
-
-  public async createAndAssignLabel(
-    taskId: Types.ObjectId,
-    userId: Types.ObjectId,
-    input: CreateLabelInput,
-  ): Promise<TaskLabelSummary> {
-    const task = await this.requireTaskWriteAccess(taskId, userId);
-    const existing = await this.labels.findByWorkspaceAndName(task.workspaceId, input.name);
-    const label =
-      existing ??
-      (await this.labels.create({
-        workspaceId: task.workspaceId,
-        name: input.name,
-        color: input.color,
-        createdBy: userId,
-      }));
-    await this.assignLabel(task, userId, label);
-    const summary = this.toLabelSummary(label);
-    realtimeService.emitMutation({
-      resource: 'label',
-      action: 'created',
-      workspaceId: task.workspaceId.toString(),
-      projectId: task.projectId.toString(),
-      boardId: task.boardId.toString(),
-      taskId: task.id,
-      actorId: userId.toString(),
-      data: summary,
-    });
-    return summary;
-  }
-
-  public async updateLabel(
-    labelId: Types.ObjectId,
-    userId: Types.ObjectId,
-    input: UpdateLabelInput,
-  ): Promise<TaskLabelSummary> {
-    const label = await this.labels.findById(labelId);
-    if (!label) throw new NotFoundError('Label not found');
-    await requireWorkspaceRole(
-      this.workspaces,
-      label.workspaceId,
-      userId,
-      taskWriteRoles,
-      'Task collaboration access required',
-    );
-    const update: { name?: string; color?: string } = {};
-    if (input.name !== undefined) update.name = input.name;
-    if (input.color !== undefined) update.color = input.color;
-    const updated = await this.labels.update(labelId, update);
-    if (!updated) throw new NotFoundError('Label not found');
-    const summary = this.toLabelSummary(updated);
-    realtimeService.emitMutation({
-      resource: 'label',
-      action: 'updated',
-      workspaceId: summary.workspaceId,
-      actorId: userId.toString(),
-      data: summary,
-    });
-    return summary;
-  }
-
-  public async removeLabel(
-    taskId: Types.ObjectId,
-    labelId: Types.ObjectId,
-    userId: Types.ObjectId,
+  private async notifyMentions(
+    task: TaskDocument,
+    actorId: Types.ObjectId,
+    recipients: Types.ObjectId[],
   ): Promise<void> {
-    const task = await this.requireTaskWriteAccess(taskId, userId);
-    const label = await this.labels.findById(labelId);
-    if (!label) throw new NotFoundError('Label not found');
-    await this.tasks.update(taskId, {
-      labelIds: task.labelIds.filter((id) => id.toString() !== labelId.toString()),
-      labels: task.labels.filter((name) => name !== label.name),
-    });
-    await this.recordTaskActivity(task, userId, 'label.removed', {
-      labelId: label.id,
-      name: label.name,
-    });
-    realtimeService.emitMutation({
-      resource: 'label',
-      action: 'removed',
-      workspaceId: task.workspaceId.toString(),
-      projectId: task.projectId.toString(),
-      boardId: task.boardId.toString(),
-      taskId: task.id,
-      actorId: userId.toString(),
-      data: { labelId: label.id },
-    });
+    await Promise.all(
+      recipients.map((userId) =>
+        notificationService.create({
+          userId,
+          workspaceId: task.workspaceId,
+          projectId: task.projectId,
+          taskId: task._id,
+          actorId,
+          type: 'comment_mention',
+          taskTitle: task.title,
+        }),
+      ),
+    );
   }
 
-  private validateAttachment(file: Express.Multer.File): void {
-    if (!isSupportedAttachment(file)) throw new BadRequestError('Unsupported attachment type');
-    if (file.size > maxAttachmentSize) throw new BadRequestError('Attachment exceeds maximum size');
-  }
-
-  private async assignLabel(
+  private emitCommentChange(
     task: TaskDocument,
     userId: Types.ObjectId,
-    label: TaskLabelDocument,
-  ): Promise<void> {
-    const labelIds = new Set(task.labelIds.map((id) => id.toString()));
-    labelIds.add(label.id);
-    const labelNames = new Set(task.labels);
-    labelNames.add(label.name);
-    await this.tasks.update(task._id, {
-      labelIds: [...labelIds].map((id) => new Types.ObjectId(id)),
-      labels: [...labelNames],
-    });
-    await this.recordTaskActivity(task, userId, 'label.added', {
-      labelId: label.id,
-      name: label.name,
+    action: 'created' | 'updated' | 'deleted',
+    data: unknown,
+  ): void {
+    realtimeService.emitMutation({
+      resource: 'comment',
+      action,
+      workspaceId: task.workspaceId.toString(),
+      projectId: task.projectId.toString(),
+      boardId: task.boardId.toString(),
+      taskId: task.id,
+      actorId: userId.toString(),
+      data,
     });
   }
 
@@ -477,17 +207,16 @@ export class TaskCollaborationService {
     return task;
   }
 
-  private async requireCommentAuthor(
+  private async requireOwnComment(
     commentId: Types.ObjectId,
     userId: Types.ObjectId,
-  ): Promise<CommentDocument> {
+  ): Promise<{ comment: CommentDocument; task: TaskDocument }> {
     const comment = await this.comments.findById(commentId);
     if (!comment) throw new NotFoundError('Comment not found');
-    await this.requireTaskWriteAccess(comment.taskId, userId);
-    if (comment.authorId.toString() !== userId.toString()) {
+    const task = await this.requireTaskWriteAccess(comment.taskId, userId);
+    if (!comment.authorId.equals(userId))
       throw new ForbiddenError('Only the comment author can change this comment');
-    }
-    return comment;
+    return { comment, task };
   }
 
   private async recordTaskActivity(
@@ -521,21 +250,6 @@ export class TaskCollaborationService {
     };
   }
 
-  private toAttachmentSummary(attachment: AttachmentDocument): TaskAttachmentSummary {
-    return {
-      id: attachment.id,
-      taskId: attachment.taskId.toString(),
-      uploadedBy: attachment.uploadedBy.toString(),
-      fileName: attachment.fileName,
-      originalName: attachment.originalName,
-      fileType: attachment.fileType,
-      fileSize: attachment.fileSize,
-      cloudinaryPublicId: attachment.cloudinaryPublicId,
-      url: attachment.url,
-      createdAt: attachment.createdAt.toISOString(),
-    };
-  }
-
   private toActivitySummary(activity: TaskActivityDocument): TaskActivitySummary {
     return {
       id: activity.id,
@@ -547,27 +261,6 @@ export class TaskCollaborationService {
       action: activity.action,
       metadata: activity.metadata as Record<string, unknown>,
       createdAt: activity.createdAt.toISOString(),
-    };
-  }
-
-  private toWatcherSummary(watcher: TaskWatcherDocument): TaskWatcherSummary {
-    return {
-      id: watcher.id,
-      taskId: watcher.taskId.toString(),
-      userId: watcher.userId.toString(),
-      createdAt: watcher.createdAt.toISOString(),
-    };
-  }
-
-  private toLabelSummary(label: TaskLabelDocument): TaskLabelSummary {
-    return {
-      id: label.id,
-      workspaceId: label.workspaceId.toString(),
-      name: label.name,
-      color: label.color,
-      createdBy: label.createdBy.toString(),
-      createdAt: label.createdAt.toISOString(),
-      updatedAt: label.updatedAt.toISOString(),
     };
   }
 }

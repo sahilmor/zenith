@@ -15,14 +15,6 @@ interface AuthEmailInput {
   url: string;
 }
 
-interface NotificationEmailInput {
-  to: string;
-  name: string;
-  title: string;
-  message: string;
-  actionUrl: string;
-}
-
 interface EmailMessage {
   to: string;
   subject: string;
@@ -45,7 +37,6 @@ export interface EmailSender {
   sendWorkspaceInvitation(input: InvitationEmailInput): Promise<void>;
   sendEmailVerification(input: AuthEmailInput): Promise<void>;
   sendPasswordReset(input: AuthEmailInput): Promise<void>;
-  sendNotification(input: NotificationEmailInput): Promise<void>;
   isConfigured(): boolean;
 }
 
@@ -59,7 +50,7 @@ export class EmailService implements EmailSender {
       greeting: 'You have been invited',
       intro: `${input.invitedByName} invited you to join ${input.workspaceName} on Zenith.`,
       details: [
-        'Zenith brings projects, tasks, documents, reporting, and collaboration into one workspace.',
+        'Zenith is a shared task board that updates live for everyone on the team.',
         'Accept this invitation to join the workspace and start collaborating with your team.',
       ],
       ctaLabel: 'Accept invitation',
@@ -112,24 +103,6 @@ export class EmailService implements EmailSender {
     await this.send({
       to: input.to,
       subject: 'Reset your Zenith password',
-      ...email,
-    });
-  }
-
-  public async sendNotification(input: NotificationEmailInput): Promise<void> {
-    const email = this.renderTemplate({
-      title: input.title,
-      preheader: input.message,
-      greeting: `Hi ${input.name}`,
-      intro: 'You have a new notification in Zenith.',
-      details: [input.message],
-      ctaLabel: 'View in Zenith',
-      ctaUrl: input.actionUrl,
-      footerNote: 'You can turn off email notifications anytime in your notification preferences.',
-    });
-    await this.send({
-      to: input.to,
-      subject: input.title,
       ...email,
     });
   }

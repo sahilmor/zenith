@@ -360,16 +360,7 @@ export interface KnowledgeHomeSummary {
   readonly templates: DocumentTemplateSummary[];
 }
 
-export type SearchEntityType =
-  | 'project'
-  | 'board'
-  | 'task'
-  | 'document_space'
-  | 'document_folder'
-  | 'document_page'
-  | 'document_template'
-  | 'user'
-  | 'attachment';
+export type SearchEntityType = 'project' | 'board' | 'task' | 'user' | 'attachment';
 export type SearchSort = 'relevance' | 'updated' | 'created' | 'alphabetical' | 'popularity';
 
 export interface SearchHighlightSummary {
@@ -817,7 +808,6 @@ export type AutomationTriggerType =
   | 'task_completed'
   | 'due_date_reached'
   | 'comment_added'
-  | 'attachment_uploaded'
   | 'workspace_invitation_accepted';
 
 export type AutomationActionType =
@@ -894,19 +884,6 @@ export interface TaskCommentSummary {
   readonly updatedAt: ISODateString;
 }
 
-export interface TaskAttachmentSummary {
-  readonly id: EntityId;
-  readonly taskId: EntityId;
-  readonly uploadedBy: EntityId;
-  readonly fileName: string;
-  readonly originalName: string;
-  readonly fileType: string;
-  readonly fileSize: number;
-  readonly cloudinaryPublicId: string;
-  readonly url: string;
-  readonly createdAt: ISODateString;
-}
-
 export interface TaskActivitySummary {
   readonly id: EntityId;
   readonly workspaceId: EntityId;
@@ -919,41 +896,8 @@ export interface TaskActivitySummary {
   readonly createdAt: ISODateString;
 }
 
-export interface TaskLabelSummary {
-  readonly id: EntityId;
-  readonly workspaceId: EntityId;
-  readonly name: string;
-  readonly color: string;
-  readonly createdBy: EntityId;
-  readonly createdAt: ISODateString;
-  readonly updatedAt: ISODateString;
-}
-
-export interface TaskWatcherSummary {
-  readonly id: EntityId;
-  readonly taskId: EntityId;
-  readonly userId: EntityId;
-  readonly createdAt: ISODateString;
-}
-
 export type RealtimeResource =
-  | 'workspace'
-  | 'project'
-  | 'board'
-  | 'column'
-  | 'task'
-  | 'comment'
-  | 'attachment'
-  | 'label'
-  | 'watcher'
-  | 'member'
-  | 'notification'
-  | 'document_space'
-  | 'document_folder'
-  | 'document_page'
-  | 'document_blocks'
-  | 'document_comment'
-  | 'document_comment';
+  'workspace' | 'project' | 'board' | 'column' | 'task' | 'comment' | 'member';
 
 export type RealtimeAction =
   | 'created'
@@ -963,12 +907,10 @@ export type RealtimeAction =
   | 'deleted'
   | 'moved'
   | 'reordered'
-  | 'uploaded'
   | 'removed'
   | 'joined'
   | 'left'
-  | 'invited'
-  | 'published';
+  | 'invited';
 
 export interface RealtimeMutationPayload<TData = unknown> {
   readonly id: string;
@@ -999,44 +941,17 @@ export interface PresenceSnapshotPayload {
   readonly users: PresenceUserSummary[];
 }
 
-export interface TypingPayload {
-  readonly workspaceId: EntityId;
-  readonly taskId: EntityId;
-  readonly userId: EntityId;
-  readonly name: string;
-  readonly typing: boolean;
-  readonly timestamp: ISODateString;
-}
-
-export interface RealtimeNotificationPayload {
-  readonly id: string;
-  readonly workspaceId: EntityId;
-  readonly recipientId: EntityId;
-  readonly actorId: EntityId;
-  readonly type:
-    'mention' | 'task_assignment' | 'task_completion' | 'comment_reply' | 'workspace_invitation';
-  readonly taskId?: EntityId;
-  readonly message: string;
-  readonly timestamp: ISODateString;
-}
-
 export type NotificationType =
   | 'task_assigned'
   | 'task_unassigned'
-  | 'task_mention'
   | 'comment_mention'
   | 'comment_reply'
   | 'task_moved'
-  | 'task_due_soon'
-  | 'task_overdue'
   | 'workspace_invitation'
   | 'workspace_role_changed'
   | 'project_created'
-  | 'board_created'
-  | 'attachment_uploaded'
   | 'task_archived'
-  | 'task_restored'
-  | 'system_announcement';
+  | 'task_restored';
 
 export interface NotificationSummary {
   readonly id: EntityId;
@@ -1061,17 +976,4 @@ export interface NotificationListSummary {
   readonly limit: number;
   readonly total: number;
   readonly hasMore: boolean;
-}
-
-export interface NotificationPreferencesSummary {
-  readonly userId: EntityId;
-  readonly inApp: boolean;
-  readonly email: boolean;
-  readonly assignments: boolean;
-  readonly comments: boolean;
-  readonly mentions: boolean;
-  readonly dueDates: boolean;
-  readonly workspace: boolean;
-  readonly createdAt: ISODateString;
-  readonly updatedAt: ISODateString;
 }

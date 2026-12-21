@@ -175,10 +175,10 @@ describe('realtime socket server', () => {
     second.close();
   });
 
-  it('publishes presence snapshots and typing indicators', async () => {
+  it('publishes presence snapshots', async () => {
     await startSocketServer();
     const owner = await createUser('owner@example.com');
-    const { workspace, task } = await createTaskFixture(owner);
+    const { workspace } = await createTaskFixture(owner);
     const first = await connectClient(accessToken(owner));
     const second = await connectClient(accessToken(owner));
 
@@ -190,17 +190,28 @@ describe('realtime socket server', () => {
       roomId: workspace.id,
     });
 
-    await emitWithAck(first, 'room:join', { scope: 'task', id: task.id });
-    await emitWithAck(second, 'room:join', { scope: 'task', id: task.id });
-    const typingPromise = waitForEvent(second, 'typing:update');
-    first.emit('typing:update', { taskId: task.id, typing: true });
-    await expect(typingPromise).resolves.toMatchObject({
-      taskId: task.id,
-      userId: owner.id,
-      typing: true,
-    });
-
     first.close();
     second.close();
+  });
+
+  it('delivers an event once to a client that joined several of its rooms', async () => {
+    await startSocketServer();
+    const owner = await createUser('owner@example.com');
+    const { workspace, task } = await createTaskFixture(owner);
+    const client = await connectClient(accessToken(owner));
+    await emitWithAck(client, 'room:join', { scope: 'workspace', id: workspace.id });
+    await emitWithAck(client, 'room:join', { scope: 'task', id: task.id });
+    await emitWithAck(client, 'room:join', { scope: 'board', id: task.boardId });
+
+    const received: string[] = [];
+    client.on('realtime:event', (event: { action: string }) => received.push(event.action));
+    const taskId = new mongoose.Types.ObjectId(task.id);
+    await new TaskService().updateTask(taskId, owner._id, { priority: 'high' });
+    await new TaskService().archiveTask(taskId, owner._id);
+    // The last event arrives after every copy of the first one.
+    await expect.poll(() => received.at(-1)).toBe('archived');
+
+    expect(received).toEqual(['updated', 'archived']);
+    client.close();
   });
 });

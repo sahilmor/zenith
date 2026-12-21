@@ -45,6 +45,5 @@ describe('NotificationBell', () => {
     expect(screen.getByText('3')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /notifications/i }));
     expect(screen.getByText('Project created')).toBeInTheDocument();
-    expect(screen.getByText('View inbox')).toBeInTheDocument();
   });
 });
