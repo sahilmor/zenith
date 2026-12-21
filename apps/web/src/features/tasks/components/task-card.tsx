@@ -3,7 +3,10 @@
 import { CSS } from '@dnd-kit/utilities';
 import { CalendarClock, GripVertical } from 'lucide-react';
 import { useSortable } from '@dnd-kit/sortable';
+import { Avatar } from '@/components/ui/avatar';
+import { useMembers } from '@/features/workspaces/api/workspace-hooks';
 import { cn } from '@/lib/utils';
+import { formatDueDate, isOverdue } from '../due-date';
 import type { Task } from '../types';
 
 interface TaskCardProps {
@@ -23,6 +26,10 @@ export function TaskCard({ task, onOpen }: TaskCardProps) {
     id: task.id,
     data: { type: 'task', task },
   });
+  const members = useMembers(task.workspaceId);
+  const assignees = (members.data ?? []).filter((member) =>
+    task.assigneeIds.includes(member.userId),
+  );
   const style = {
     transform: CSS.Transform.toString(transform),
     transition,
@@ -71,9 +78,14 @@ export function TaskCard({ task, onOpen }: TaskCardProps) {
           {task.priority}
         </span>
         {task.dueDate ? (
-          <span className="inline-flex items-center gap-1 rounded-md bg-white/[0.04] px-2 py-1 text-[11px] text-slate-300">
+          <span
+            className={cn(
+              'inline-flex items-center gap-1 rounded-md bg-white/[0.04] px-2 py-1 text-[11px] text-slate-300',
+              isOverdue(task) && 'bg-red-500/15 text-red-200',
+            )}
+          >
             <CalendarClock className="size-3" />
-            {new Date(task.dueDate).toLocaleDateString()}
+            {formatDueDate(task.dueDate)}
           </span>
         ) : null}
         {task.labels.slice(0, 3).map((label) => (
@@ -84,6 +96,19 @@ export function TaskCard({ task, onOpen }: TaskCardProps) {
             {label}
           </span>
         ))}
+        {assignees.length > 0 ? (
+          <span className="ml-auto flex -space-x-1.5">
+            {assignees.map((member) => (
+              <span key={member.userId} title={member.user?.name}>
+                <Avatar
+                  name={member.user?.name}
+                  src={member.user?.avatar}
+                  className="size-6 text-[10px]"
+                />
+              </span>
+            ))}
+          </span>
+        ) : null}
       </div>
     </article>
   );

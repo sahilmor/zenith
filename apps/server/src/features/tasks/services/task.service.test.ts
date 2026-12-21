@@ -7,6 +7,7 @@ import { ActivityEventModel } from '../../activity/models/activity-event.model.j
 import { TokenService } from '../../auth/services/token.service.js';
 import { BoardService } from '../../boards/services/board.service.js';
 import { ColumnModel } from '../../boards/models/column.model.js';
+import { NotificationModel } from '../../notifications/models/notification.model.js';
 import { ProjectService } from '../../projects/services/project.service.js';
 import { UserModel, type UserDocument } from '../../users/models/user.model.js';
 import { WorkspaceMemberModel } from '../../workspaces/models/workspace-member.model.js';
@@ -127,6 +128,92 @@ describe('Task and Subtask module', () => {
 
     expect(moved).toMatchObject({ columnId: progress.id, order: 0 });
     expect(remaining).toMatchObject({ columnId: todo.id, order: 0 });
+  });
+
+  it('only assigns active workspace members', async () => {
+    const owner = await createUser('owner@example.com');
+    const teammate = await createUser('teammate@example.com');
+    const outsider = await createUser('outsider@example.com');
+    const { workspace, columns } = await createBoardWithColumns(owner);
+    const service = new TaskService();
+    const firstColumn = columns[0];
+    if (!firstColumn) throw new Error('Expected default column');
+    const membership = await WorkspaceMemberModel.create({
+      workspaceId: workspace.id,
+      userId: teammate._id,
+      role: 'member',
+      status: 'active',
+      joinedAt: new Date(),
+    });
+    const base = { priority: 'medium', status: 'open', labels: [] } as const;
+
+    await expect(
+      service.createTask(firstColumn._id, owner._id, {
+        ...base,
+        title: 'Leaky',
+        labels: [],
+        assigneeIds: [outsider.id],
+      }),
+    ).rejects.toThrow('active members');
+
+    const task = await service.createTask(firstColumn._id, owner._id, {
+      ...base,
+      title: 'Shared',
+      labels: [],
+      assigneeIds: [teammate.id],
+      dueDate: '2026-01-02T12:00:00.000Z',
+    });
+    expect(task).toMatchObject({
+      assigneeIds: [teammate.id],
+      dueDate: '2026-01-02T12:00:00.000Z',
+    });
+
+    const taskId = new mongoose.Types.ObjectId(task.id);
+    await expect(
+      service.updateTask(taskId, owner._id, { assigneeIds: [teammate.id, outsider.id] }),
+    ).rejects.toThrow('active members');
+
+    // A task still assigned to someone who left the workspace must stay editable.
+    await membership.deleteOne();
+    const edited = await service.updateTask(taskId, owner._id, { assigneeIds: [teammate.id] });
+    expect(edited.assigneeIds).toEqual([teammate.id]);
+  });
+
+  it('notifies assignees only about cards that changed column', async () => {
+    const owner = await createUser('owner@example.com');
+    const teammate = await createUser('teammate@example.com');
+    const { workspace, board, columns } = await createBoardWithColumns(owner);
+    const service = new TaskService();
+    const [todo, progress] = columns;
+    if (!todo || !progress) throw new Error('Expected default columns');
+    await WorkspaceMemberModel.create({
+      workspaceId: workspace.id,
+      userId: teammate._id,
+      role: 'member',
+      status: 'active',
+      joinedAt: new Date(),
+    });
+    const create = (title: string) =>
+      service.createTask(todo._id, owner._id, {
+        title,
+        priority: 'medium',
+        status: 'open',
+        labels: [],
+        assigneeIds: [teammate.id],
+      });
+    const moved = await create('Moved');
+    const stays = await create('Stays');
+
+    await service.reorderTasks(owner._id, {
+      boardId: board.id,
+      columns: [
+        { columnId: todo.id, taskIds: [stays.id] },
+        { columnId: progress.id, taskIds: [moved.id] },
+      ],
+    });
+
+    const notified = await NotificationModel.find({ type: 'task_moved' });
+    expect(notified.map((item) => item.taskId?.toString())).toEqual([moved.id]);
   });
 
   it('manages subtasks independently', async () => {

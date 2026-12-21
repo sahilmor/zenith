@@ -217,6 +217,7 @@ export default function ProjectBoardsPage() {
       <CreateTaskDialog
         open={Boolean(taskColumnId)}
         columnId={taskColumnId}
+        workspaceId={project.data?.workspaceId}
         onClose={() => setTaskColumnId(null)}
       />
       <TaskDetailsDrawer task={selectedTask} onClose={() => setSelectedTask(null)} />

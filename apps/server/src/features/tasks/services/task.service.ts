@@ -59,6 +59,7 @@ export class TaskService {
     const { board, column } = await this.requireColumnWriteAccess(columnId, userId);
     this.ensureColumnActive(column);
     const project = await this.requireProject(board.projectId);
+    await this.requireAssignableMembers(board.workspaceId, input.assigneeIds);
     const order = await this.tasks.nextOrder(columnId);
     const task = await this.tasks.create({
       workspaceId: board.workspaceId,
@@ -202,6 +203,14 @@ export class TaskService {
   ): Promise<TaskSummary> {
     const task = await this.requireTaskWriteAccess(taskId, userId);
     this.ensureTaskActive(task);
+    if (input.assigneeIds) {
+      // Only new assignees are checked, so tasks still held by someone who left stay editable.
+      const current = new Set(task.assigneeIds.map((id) => id.toString()));
+      await this.requireAssignableMembers(
+        task.workspaceId,
+        input.assigneeIds.filter((id) => !current.has(id)),
+      );
+    }
     const update = this.toTaskUpdate(input);
 
     if (input.columnId && input.columnId !== task.columnId.toString()) {
@@ -438,8 +447,12 @@ export class TaskService {
       metadata: { boardId: board.id, columns: input.columns },
     });
     const reordered = await this.tasks.listByBoard(board._id);
+    const previousColumns = new Map(boardTasks.map((task) => [task.id, task.columnId.toString()]));
+    const moved = reordered.filter(
+      (task) => previousColumns.get(task.id) !== task.columnId.toString(),
+    );
     await Promise.all(
-      reordered.map((task) =>
+      moved.map((task) =>
         this.recordTaskActivity(task, userId, 'task.moved', {
           columnId: task.columnId.toString(),
           order: task.order,
@@ -447,7 +460,7 @@ export class TaskService {
       ),
     );
     await Promise.all(
-      reordered.flatMap((task) =>
+      moved.flatMap((task) =>
         task.assigneeIds.map((assigneeId) =>
           notificationService.create({
             userId: assigneeId,
@@ -588,6 +601,16 @@ export class TaskService {
       event: 'subtask.deleted',
       metadata: { taskId: task.id, subtaskId: subtask.id },
     });
+  }
+
+  private async requireAssignableMembers(
+    workspaceId: Types.ObjectId,
+    assigneeIds: string[],
+  ): Promise<void> {
+    const unique = [...new Set(assigneeIds)].map((id) => new Types.ObjectId(id));
+    const members = await this.workspaces.filterActiveMemberIds(workspaceId, unique);
+    if (members.length !== unique.length)
+      throw new BadRequestError('Assignees must be active members of this workspace');
   }
 
   private async requireProject(projectId: Types.ObjectId) {

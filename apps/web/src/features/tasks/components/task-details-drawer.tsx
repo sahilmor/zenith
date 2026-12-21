@@ -37,7 +37,9 @@ import {
   useUpdateSubtask,
   useUpdateTask,
 } from '../api/task-hooks';
-import type { Task, TaskComment, TaskPriority } from '../types';
+import { changedTaskInput, emptyTaskDraft, toTaskDraft, type TaskDraft } from '../task-draft';
+import type { Task, TaskComment } from '../types';
+import { TaskFields } from './task-fields';
 
 interface TaskDetailsDrawerProps {
   task: Task | null;
@@ -45,9 +47,7 @@ interface TaskDetailsDrawerProps {
 }
 
 export function TaskDetailsDrawer({ task, onClose }: TaskDetailsDrawerProps) {
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
-  const [priority, setPriority] = useState<TaskPriority>('medium');
+  const [draft, setDraft] = useState<TaskDraft>(emptyTaskDraft);
   const [subtaskTitle, setSubtaskTitle] = useState('');
   const [comment, setComment] = useState('');
   const [replyByCommentId, setReplyByCommentId] = useState<Record<string, string>>({});
@@ -77,9 +77,7 @@ export function TaskDetailsDrawer({ task, onClose }: TaskDetailsDrawerProps) {
 
   useEffect(() => {
     if (!task) return;
-    setTitle(task.title);
-    setDescription(task.description ?? '');
-    setPriority(task.priority);
+    setDraft(toTaskDraft(task));
     setEditingCommentId(null);
     setEditingCommentContent('');
   }, [task]);
@@ -96,10 +94,10 @@ export function TaskDetailsDrawer({ task, onClose }: TaskDetailsDrawerProps) {
   if (!task) return null;
 
   const save = () => {
-    updateTask.mutate({
-      taskId: task.id,
-      input: { title, description: description.trim() ? description : null, priority },
-    });
+    // Send only what changed, so a teammate's edit to another field is not overwritten.
+    const input = changedTaskInput(task, draft);
+    if (Object.keys(input).length === 0) return onClose();
+    updateTask.mutate({ taskId: task.id, input }, { onSuccess: onClose });
   };
 
   const archive = () => {
@@ -195,28 +193,7 @@ export function TaskDetailsDrawer({ task, onClose }: TaskDetailsDrawerProps) {
         </Button>
       </header>
       <div className="app-scrollbar flex-1 space-y-5 overflow-y-auto px-5 py-5">
-        <Input label="Title" value={title} onChange={(event) => setTitle(event.target.value)} />
-        <label className="block space-y-2">
-          <span className="text-sm font-medium text-[var(--app-text)]">Description</span>
-          <textarea
-            value={description}
-            onChange={(event) => setDescription(event.target.value)}
-            className="min-h-36 w-full resize-none rounded-lg border border-[var(--app-border)] bg-[var(--app-panel-soft)] px-3 py-3 text-sm text-[var(--app-text)] outline-none transition placeholder:text-[var(--app-subtle)] focus:border-[var(--app-accent)] focus:ring-2 focus:ring-[var(--app-glow)]"
-          />
-        </label>
-        <label className="block space-y-2">
-          <span className="text-sm font-medium text-[var(--app-text)]">Priority</span>
-          <select
-            value={priority}
-            onChange={(event) => setPriority(event.target.value as TaskPriority)}
-            className="h-11 w-full rounded-lg border border-[var(--app-border)] bg-[var(--app-panel-soft)] px-3 text-sm text-[var(--app-text)] outline-none focus:border-[var(--app-accent)]"
-          >
-            <option value="low">Low</option>
-            <option value="medium">Medium</option>
-            <option value="high">High</option>
-            <option value="urgent">Urgent</option>
-          </select>
-        </label>
+        <TaskFields draft={draft} onChange={setDraft} workspaceId={task.workspaceId} />
         <section className="rounded-lg border border-[var(--app-border)] bg-[var(--app-panel-soft)] p-4">
           <div className="flex items-center justify-between gap-3">
             <h3 className="text-sm font-semibold">Subtasks</h3>
@@ -611,7 +588,7 @@ export function TaskDetailsDrawer({ task, onClose }: TaskDetailsDrawerProps) {
           type="button"
           onClick={save}
           loading={updateTask.isPending}
-          disabled={title.trim().length < 2}
+          disabled={draft.title.trim().length < 2}
         >
           Save
         </Button>
