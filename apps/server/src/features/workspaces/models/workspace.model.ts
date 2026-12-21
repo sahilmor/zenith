@@ -1,5 +1,5 @@
 import { Schema, model, type HydratedDocument, type InferSchemaType } from 'mongoose';
-import { workspacePlans, workspaceVisibilities } from '../constants.js';
+import { workspaceVisibilities } from '../constants.js';
 
 const workspaceSchema = new Schema(
   {
@@ -12,11 +12,6 @@ const workspaceSchema = new Schema(
       type: String,
       enum: workspaceVisibilities,
       default: 'private',
-    },
-    plan: {
-      type: String,
-      enum: workspacePlans,
-      default: 'free',
     },
     settings: {
       allowPublicDiscovery: { type: Boolean, default: false },

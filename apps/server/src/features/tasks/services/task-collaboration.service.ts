@@ -42,8 +42,6 @@ import type {
 import { isSupportedAttachment, maxAttachmentSize } from '../../../middleware/upload.middleware.js';
 import { realtimeService } from '../../../sockets/realtime.service.js';
 import { notificationService } from '../../notifications/services/notification.service.js';
-import { webhookService } from '../../ops/services/webhook.service.js';
-import { entitlementService } from '../../billing/services/entitlement.service.js';
 
 const taskWriteRoles = new Set<WorkspaceRole>(['owner', 'admin', 'manager', 'member']);
 
@@ -99,11 +97,6 @@ export class TaskCollaborationService {
         }),
       ),
     );
-    void webhookService.emit({
-      workspaceId: task.workspaceId,
-      event: 'comment.created',
-      payload: { comment: summary, taskId: task.id, actorId: userId.toString() },
-    });
     return summary;
   }
 
@@ -211,7 +204,6 @@ export class TaskCollaborationService {
     if (!file) throw new BadRequestError('Attachment file is required');
     this.validateAttachment(file);
     const task = await this.requireTaskWriteAccess(taskId, userId);
-    await entitlementService.requireWithinLimit(task.workspaceId, 'storageBytes', file.size);
     const upload = await this.storage.uploadBuffer(file, `zenith/tasks/${task.id}`);
     const attachment = await this.attachments.create({
       taskId,
@@ -252,11 +244,6 @@ export class TaskCollaborationService {
         }),
       ),
     );
-    void webhookService.emit({
-      workspaceId: task.workspaceId,
-      event: 'attachment.uploaded',
-      payload: { attachment: summary, taskId: task.id, actorId: userId.toString() },
-    });
     return summary;
   }
 

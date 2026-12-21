@@ -4,7 +4,6 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   CalendarDays,
-  CreditCard,
   FolderKanban,
   GanttChart,
   LayoutDashboard,
@@ -40,7 +39,6 @@ const navGroups = [
     label: 'Admin',
     items: [
       { label: 'Members', href: '/dashboard/workspace/members', icon: Users },
-      { label: 'Billing', href: '/dashboard/workspace/billing', icon: CreditCard },
       { label: 'Settings', href: '/dashboard/workspace/settings', icon: Settings },
     ],
   },

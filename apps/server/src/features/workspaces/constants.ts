@@ -4,6 +4,5 @@ export const workspaceRoles = ['owner', 'admin', 'manager', 'member', 'guest'] a
 export const workspaceMemberStatuses = ['active', 'invited', 'suspended'] as const;
 export const workspaceInvitationStatuses = ['pending', 'accepted', 'expired', 'revoked'] as const;
 export const workspaceVisibilities = ['private', 'public'] as const;
-export const workspacePlans = ['free', 'pro', 'business', 'enterprise'] as const;
 
 export const workspaceManagerRoles = ['owner', 'admin'] satisfies WorkspaceRole[];

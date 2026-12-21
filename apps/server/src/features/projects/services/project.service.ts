@@ -9,8 +9,6 @@ import {
 import { realtimeService } from '../../../sockets/realtime.service.js';
 import { WorkspaceMemberModel } from '../../workspaces/models/workspace-member.model.js';
 import { notificationService } from '../../notifications/services/notification.service.js';
-import { auditLogService } from '../../ops/services/audit-log.service.js';
-import { entitlementService } from '../../billing/services/entitlement.service.js';
 import type { ProjectDocument } from '../models/project.model.js';
 import { ProjectRepository } from '../repositories/project.repository.js';
 import type { CreateProjectInput, UpdateProjectInput } from '../validation/project.validation.js';
@@ -35,7 +33,6 @@ export class ProjectService {
       projectWriteRoles,
       'Project manager access required',
     );
-    await entitlementService.requireWithinLimit(workspaceId, 'projects');
     const existing = await this.projects.findByWorkspaceAndKey(workspaceId, input.key);
     if (existing) throw new ConflictError('Project key already exists in this workspace');
     const project = await this.projects.create({
@@ -166,14 +163,6 @@ export class ProjectService {
   public async deleteProject(projectId: Types.ObjectId, userId: Types.ObjectId): Promise<void> {
     const project = await this.requireProjectWriteAccess(projectId, userId);
     await this.projects.delete(projectId);
-    await auditLogService.record({
-      actorId: userId,
-      workspaceId: project.workspaceId,
-      targetType: 'project',
-      targetId: project.id,
-      action: 'project.deleted',
-      metadata: { key: project.key, name: project.name },
-    });
     realtimeService.emitMutation({
       resource: 'project',
       action: 'deleted',

@@ -596,7 +596,6 @@ export interface WorkspaceSummary {
   readonly logo: string | null;
   readonly ownerId: EntityId;
   readonly visibility: WorkspaceVisibility;
-  readonly plan: WorkspacePlan;
   readonly settings: WorkspaceSettings;
   readonly archived: boolean;
   readonly currentUserRole?: WorkspaceRole;

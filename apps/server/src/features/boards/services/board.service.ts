@@ -10,7 +10,6 @@ import {
 import { realtimeService } from '../../../sockets/realtime.service.js';
 import { WorkspaceMemberModel } from '../../workspaces/models/workspace-member.model.js';
 import { notificationService } from '../../notifications/services/notification.service.js';
-import { auditLogService } from '../../ops/services/audit-log.service.js';
 import type { BoardDocument } from '../models/board.model.js';
 import type { ColumnDocument } from '../models/column.model.js';
 import { BoardRepository, ColumnRepository } from '../repositories/board.repository.js';
@@ -142,14 +141,6 @@ export class BoardService {
     if (board.archived) return this.toBoardSummary(board);
     const updated = await this.boards.update(boardId, { archived: true });
     if (!updated) throw new NotFoundError('Board not found');
-    await auditLogService.record({
-      actorId: userId,
-      workspaceId: board.workspaceId,
-      targetType: 'board',
-      targetId: board.id,
-      action: 'board.deleted',
-      metadata: { archived: true, projectId: board.projectId.toString(), name: board.name },
-    });
     const summary = this.toBoardSummary(updated);
     realtimeService.emitMutation({
       resource: 'board',

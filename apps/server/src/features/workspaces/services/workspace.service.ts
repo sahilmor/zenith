@@ -21,8 +21,6 @@ import {
 import { EmailService, type EmailSender } from '../../../services/email.service.js';
 import { realtimeService } from '../../../sockets/realtime.service.js';
 import { notificationService } from '../../notifications/services/notification.service.js';
-import { auditLogService } from '../../ops/services/audit-log.service.js';
-import { entitlementService } from '../../billing/services/entitlement.service.js';
 import type {
   CreateWorkspaceInput,
   InviteMemberInput,
@@ -136,14 +134,6 @@ export class WorkspaceService {
     await this.requireManager(workspaceId, userId);
     const workspace = await this.workspaces.updateWorkspace(workspaceId, { archived: true });
     if (!workspace) throw new NotFoundError('Workspace not found');
-    await auditLogService.record({
-      actorId: userId,
-      workspaceId,
-      targetType: 'workspace',
-      targetId: workspace.id,
-      action: 'workspace.deleted',
-      metadata: { archived: true, workspaceName: workspace.name },
-    });
     realtimeService.emitMutation({
       resource: 'workspace',
       action: 'archived',
@@ -159,7 +149,6 @@ export class WorkspaceService {
     input: InviteMemberInput,
   ): Promise<WorkspaceInvitationSummary> {
     const { workspace } = await this.requireManager(workspaceId, userId);
-    await entitlementService.requireWithinLimit(workspaceId, 'members');
     const inviter = await this.users.findById(userId.toString());
     if (!inviter) throw new NotFoundError('Inviting user not found');
     const existingUser = await this.users.findByEmail(input.email);
@@ -238,14 +227,6 @@ export class WorkspaceService {
       await this.ensureAnotherOwner(workspaceId);
     const updated = await this.workspaces.updateMemberRole(memberId, input.role);
     if (!updated) throw new NotFoundError('Member not found');
-    await auditLogService.record({
-      actorId: userId,
-      workspaceId,
-      targetType: 'workspace_member',
-      targetId: member.id,
-      action: 'permission.role_changed',
-      metadata: { from: member.role, to: input.role, userId: member.userId.toString() },
-    });
     const summary = this.toMemberSummary(updated);
     await notificationService.create({
       userId: updated.userId,
@@ -279,14 +260,6 @@ export class WorkspaceService {
     }
     if (member.role === 'owner') await this.ensureAnotherOwner(workspaceId);
     await this.workspaces.deleteMember(memberId);
-    await auditLogService.record({
-      actorId: userId,
-      workspaceId,
-      targetType: 'workspace_member',
-      targetId: member.id,
-      action: 'permission.member_removed',
-      metadata: { userId: member.userId.toString(), role: member.role },
-    });
     realtimeService.emitMutation({
       resource: 'member',
       action: 'removed',
@@ -316,7 +289,6 @@ export class WorkspaceService {
     if (this.normalizeEmail(invitation.email) !== this.normalizeEmail(user.email)) {
       throw new ForbiddenError('Invitation does not match the signed-in user');
     }
-    await entitlementService.requireWithinLimit(invitation.workspaceId, 'members');
     await this.workspaces.upsertActiveMember({
       workspaceId: invitation.workspaceId,
       userId: user._id,
@@ -430,7 +402,6 @@ export class WorkspaceService {
       logo: workspace.logo ?? null,
       ownerId: workspace.ownerId.toString(),
       visibility: workspace.visibility,
-      plan: workspace.plan,
       settings: { allowPublicDiscovery: Boolean(settings.allowPublicDiscovery) },
       archived: workspace.archived,
       ...(currentUserRole ? { currentUserRole } : {}),

@@ -134,9 +134,6 @@ export default function HomePage() {
             <a href="#security" className="transition hover:text-[var(--app-text)]">
               Security
             </a>
-            <Link href="/pricing" className="transition hover:text-[var(--app-text)]">
-              Pricing
-            </Link>
           </div>
           <div className="flex items-center gap-2">
             <ThemeToggle />

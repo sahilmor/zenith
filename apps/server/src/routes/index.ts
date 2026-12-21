@@ -1,10 +1,7 @@
 import { Router } from 'express';
 import { authRouter } from '../features/auth/routes/auth.routes.js';
-import { billingRouter } from '../features/billing/routes/billing.routes.js';
 import { boardRouter } from '../features/boards/routes/board.routes.js';
 import { notificationRouter } from '../features/notifications/routes/notification.routes.js';
-import { opsRouter } from '../features/ops/routes/ops.routes.js';
-import { publicApiRouter } from '../features/public-api/routes/public-api.routes.js';
 import { columnRouter } from '../features/boards/routes/column.routes.js';
 import { projectRouter } from '../features/projects/routes/project.routes.js';
 import { attachmentRouter } from '../features/tasks/routes/attachment.routes.js';
@@ -20,10 +17,7 @@ export const apiRouter = Router();
 
 apiRouter.use('/health', healthRouter);
 apiRouter.use('/auth', authRouter);
-apiRouter.use('/', billingRouter);
 apiRouter.use('/notifications', notificationRouter);
-apiRouter.use('/ops', opsRouter);
-apiRouter.use('/v1', publicApiRouter);
 apiRouter.use('/workspaces', workspaceRouter);
 apiRouter.use('/projects', projectRouter);
 apiRouter.use('/boards', boardRouter);

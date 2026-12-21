@@ -10,7 +10,6 @@ const publicRoutes = new Set([
   '/',
   '/login',
   '/signup',
-  '/pricing',
   '/forgot-password',
   '/reset-password',
   '/verify-email',

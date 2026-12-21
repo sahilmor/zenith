@@ -19,8 +19,6 @@ import {
 } from '../../../utils/workspace-access.js';
 import { realtimeService } from '../../../sockets/realtime.service.js';
 import { notificationService } from '../../notifications/services/notification.service.js';
-import { webhookService } from '../../ops/services/webhook.service.js';
-import { auditLogService } from '../../ops/services/audit-log.service.js';
 import type { SubtaskDocument } from '../models/subtask.model.js';
 import type { TaskDocument } from '../models/task.model.js';
 import { SubtaskRepository, TaskRepository } from '../repositories/task.repository.js';
@@ -101,11 +99,6 @@ export class TaskService {
       taskId: summary.id,
       actorId: userId.toString(),
       data: summary,
-    });
-    void webhookService.emit({
-      workspaceId: task.workspaceId,
-      event: 'task.created',
-      payload: { task: summary, actorId: userId.toString() },
     });
     return summary;
   }
@@ -249,11 +242,6 @@ export class TaskService {
       actorId: userId.toString(),
       data: summary,
     });
-    void webhookService.emit({
-      workspaceId: updated.workspaceId,
-      event: 'task.updated',
-      payload: { task: summary, actorId: userId.toString(), fields: Object.keys(input) },
-    });
     return summary;
   }
 
@@ -263,14 +251,6 @@ export class TaskService {
     const updated = await this.tasks.update(taskId, { archived: true, status: 'archived' });
     if (!updated) throw new NotFoundError('Task not found');
     await this.recordTaskActivity(updated, userId, 'task.archived', {});
-    await auditLogService.record({
-      actorId: userId,
-      workspaceId: updated.workspaceId,
-      targetType: 'task',
-      targetId: updated.id,
-      action: 'task.deleted',
-      metadata: { archived: true, title: updated.title, boardId: updated.boardId.toString() },
-    });
     await Promise.all(
       updated.assigneeIds.map((assigneeId) =>
         notificationService.create({
@@ -294,11 +274,6 @@ export class TaskService {
       taskId: summary.id,
       actorId: userId.toString(),
       data: summary,
-    });
-    void webhookService.emit({
-      workspaceId: updated.workspaceId,
-      event: 'task.deleted',
-      payload: { task: summary, actorId: userId.toString(), archived: true },
     });
     return summary;
   }
