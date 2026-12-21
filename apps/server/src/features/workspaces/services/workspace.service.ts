@@ -22,7 +22,6 @@ import {
 import { EmailService, type EmailSender } from '../../../services/email.service.js';
 import { realtimeService } from '../../../sockets/realtime.service.js';
 import { notificationService } from '../../notifications/services/notification.service.js';
-import { automationService } from '../../automations/services/automation.service.js';
 import { auditLogService } from '../../ops/services/audit-log.service.js';
 import { entitlementService } from '../../billing/services/entitlement.service.js';
 import type {
@@ -385,16 +384,6 @@ export class WorkspaceService {
       workspaceId: invitation.workspaceId.toString(),
       actorId: user.id,
       data: { userId: user.id, role: invitation.role },
-    });
-    automationService.runInBackground({
-      workspaceId: invitation.workspaceId,
-      actorId: user._id,
-      trigger: 'workspace_invitation_accepted',
-      fields: {
-        userId: user.id,
-        email: user.email,
-        role: invitation.role,
-      },
     });
     return workspace;
   }

@@ -4,7 +4,6 @@ import { env } from './config/env.js';
 import { connectDatabase, disconnectDatabase } from './db/connection.js';
 import { backgroundJobService } from './features/ops/services/background-job.service.js';
 import { auditLogService } from './features/ops/services/audit-log.service.js';
-import { automationService } from './features/automations/services/automation.service.js';
 import { initializeSocketServer } from './sockets/index.js';
 import { logger } from './utils/logger.js';
 
@@ -37,7 +36,6 @@ const startServer = async (): Promise<void> => {
   const httpServer = createServer(app);
   const io = initializeSocketServer(httpServer);
   backgroundJobService.start();
-  automationService.start();
   auditLogService.start();
 
   try {
@@ -56,7 +54,6 @@ const startServer = async (): Promise<void> => {
       });
     }
     backgroundJobService.stop();
-    automationService.stop();
     auditLogService.stop();
     io.close();
     if (databaseConnected) await disconnectDatabase();
@@ -66,7 +63,6 @@ const startServer = async (): Promise<void> => {
   const shutdown = async (signal: NodeJS.Signals): Promise<void> => {
     logger.info('Graceful shutdown started', { signal });
     backgroundJobService.stop();
-    automationService.stop();
     auditLogService.stop();
     io.close();
     httpServer.close(async () => {

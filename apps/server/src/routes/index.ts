@@ -1,5 +1,4 @@
 import { Router } from 'express';
-import { automationRouter } from '../features/automations/routes/automation.routes.js';
 import { authRouter } from '../features/auth/routes/auth.routes.js';
 import { billingRouter } from '../features/billing/routes/billing.routes.js';
 import { boardRouter } from '../features/boards/routes/board.routes.js';
@@ -22,7 +21,6 @@ export const apiRouter = Router();
 apiRouter.use('/health', healthRouter);
 apiRouter.use('/auth', authRouter);
 apiRouter.use('/', billingRouter);
-apiRouter.use('/automations', automationRouter);
 apiRouter.use('/notifications', notificationRouter);
 apiRouter.use('/ops', opsRouter);
 apiRouter.use('/v1', publicApiRouter);

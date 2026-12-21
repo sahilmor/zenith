@@ -20,7 +20,6 @@ import {
 } from '../../../utils/workspace-access.js';
 import { realtimeService } from '../../../sockets/realtime.service.js';
 import { notificationService } from '../../notifications/services/notification.service.js';
-import { automationService } from '../../automations/services/automation.service.js';
 import { webhookService } from '../../ops/services/webhook.service.js';
 import { auditLogService } from '../../ops/services/audit-log.service.js';
 import type { SubtaskDocument } from '../models/subtask.model.js';
@@ -110,18 +109,6 @@ export class TaskService {
       taskId: summary.id,
       actorId: userId.toString(),
       data: summary,
-    });
-    automationService.runInBackground({
-      workspaceId: task.workspaceId,
-      actorId: userId,
-      trigger: 'task_created',
-      taskId: task._id,
-      fields: {
-        title: task.title,
-        status: task.status,
-        priority: task.priority,
-        columnId: task.columnId.toString(),
-      },
     });
     void webhookService.emit({
       workspaceId: task.workspaceId,
@@ -276,32 +263,6 @@ export class TaskService {
       actorId: userId.toString(),
       data: summary,
     });
-    automationService.runInBackground({
-      workspaceId: updated.workspaceId,
-      actorId: userId,
-      trigger:
-        input.status === 'done' ? 'task_completed' : input.columnId ? 'task_moved' : 'task_updated',
-      taskId: updated._id,
-      fields: {
-        title: updated.title,
-        status: updated.status,
-        priority: updated.priority,
-        columnId: updated.columnId.toString(),
-        assigneeIds: updated.assigneeIds.map((id) => id.toString()),
-      },
-    });
-    if (input.assigneeIds !== undefined) {
-      automationService.runInBackground({
-        workspaceId: updated.workspaceId,
-        actorId: userId,
-        trigger: 'task_assigned',
-        taskId: updated._id,
-        fields: {
-          title: updated.title,
-          assigneeIds: updated.assigneeIds.map((id) => id.toString()),
-        },
-      });
-    }
     void webhookService.emit({
       workspaceId: updated.workspaceId,
       event: 'task.updated',
@@ -709,10 +670,8 @@ export class TaskService {
     if (input.assigneeIds !== undefined)
       update.assigneeIds = input.assigneeIds.map((id) => new Types.ObjectId(id));
     if (input.labels !== undefined) update.labels = input.labels;
-    if (input.dueDate !== undefined) {
+    if (input.dueDate !== undefined)
       update.dueDate = input.dueDate ? new Date(input.dueDate) : null;
-      update.dueDateAutomationRunAt = null;
-    }
     if (input.startDate !== undefined)
       update.startDate = input.startDate ? new Date(input.startDate) : null;
     if ('estimate' in input && input.estimate !== undefined) update.estimate = input.estimate;

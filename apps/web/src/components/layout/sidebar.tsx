@@ -8,7 +8,6 @@ import {
   FolderKanban,
   GanttChart,
   LayoutDashboard,
-  Workflow,
   Settings,
   Table2,
   UserCheck,
@@ -36,10 +35,6 @@ const navGroups = [
       { label: 'Table', href: '/dashboard/tasks/table', icon: Table2 },
       { label: 'Timeline', href: '/dashboard/tasks/timeline', icon: GanttChart },
     ],
-  },
-  {
-    label: 'Intelligence',
-    items: [{ label: 'Automations', href: '/dashboard/automations', icon: Workflow }],
   },
   {
     label: 'Admin',

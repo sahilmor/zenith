@@ -42,7 +42,6 @@ import type {
 import { isSupportedAttachment, maxAttachmentSize } from '../../../middleware/upload.middleware.js';
 import { realtimeService } from '../../../sockets/realtime.service.js';
 import { notificationService } from '../../notifications/services/notification.service.js';
-import { automationService } from '../../automations/services/automation.service.js';
 import { webhookService } from '../../ops/services/webhook.service.js';
 import { entitlementService } from '../../billing/services/entitlement.service.js';
 
@@ -100,17 +99,6 @@ export class TaskCollaborationService {
         }),
       ),
     );
-    automationService.runInBackground({
-      workspaceId: task.workspaceId,
-      actorId: userId,
-      trigger: 'comment_added',
-      taskId: task._id,
-      fields: {
-        taskTitle: task.title,
-        content: comment.content,
-        mentionedUserIds: comment.mentionedUserIds.map((id) => id.toString()),
-      },
-    });
     void webhookService.emit({
       workspaceId: task.workspaceId,
       event: 'comment.created',
@@ -264,17 +252,6 @@ export class TaskCollaborationService {
         }),
       ),
     );
-    automationService.runInBackground({
-      workspaceId: task.workspaceId,
-      actorId: userId,
-      trigger: 'attachment_uploaded',
-      taskId: task._id,
-      fields: {
-        taskTitle: task.title,
-        fileName: attachment.originalName,
-        fileType: attachment.fileType,
-      },
-    });
     void webhookService.emit({
       workspaceId: task.workspaceId,
       event: 'attachment.uploaded',
