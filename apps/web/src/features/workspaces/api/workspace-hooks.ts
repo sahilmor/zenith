@@ -100,14 +100,6 @@ export function useMembers(workspaceId: string | null | undefined, enabled = tru
   });
 }
 
-export function useInvitations(workspaceId: string | null | undefined, enabled = true) {
-  return useQuery({
-    queryKey: workspaceKeys.invitations(workspaceId),
-    queryFn: () => apiRequest<WorkspaceInvitation[]>(`/api/workspaces/${workspaceId}/invitations`),
-    enabled: enabled && Boolean(workspaceId),
-  });
-}
-
 export function useInviteMember(workspaceId: string | null | undefined) {
   const queryClient = useQueryClient();
   return useMutation({

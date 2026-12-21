@@ -15,7 +15,6 @@
   "dependencies": {
     "@pm/config": "*",
     "@pm/types": "*",
-    "@pm/utils": "*",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",
     "dotenv": "^16.6.1",

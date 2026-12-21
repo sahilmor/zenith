@@ -81,4 +81,3 @@ export type CreateWorkspaceInput = z.infer<typeof createWorkspaceSchema>['body']
 export type UpdateWorkspaceInput = z.infer<typeof updateWorkspaceSchema>['body'];
 export type InviteMemberInput = z.infer<typeof inviteMemberSchema>['body'];
 export type UpdateMemberRoleInput = z.infer<typeof updateMemberRoleSchema>['body'];
-export type AcceptInvitationInput = z.infer<typeof acceptInvitationSchema>['body'];

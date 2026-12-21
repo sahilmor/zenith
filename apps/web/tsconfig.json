@@ -10,9 +10,7 @@
     "paths": {
       "@/*": ["./src/*"],
       "@pm/types": ["../../packages/types/src/index.ts"],
-      "@pm/utils": ["../../packages/utils/src/index.ts"],
-      "@pm/config/*": ["../../packages/config/src/*.ts"],
-      "@pm/ui": ["../../packages/ui/src/index.ts"]
+      "@pm/config/*": ["../../packages/config/src/*.ts"]
     },
     "incremental": true
   },

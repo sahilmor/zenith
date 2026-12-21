@@ -9,7 +9,7 @@ interface WebpackPathData {
 
 const createNextConfig = (phase: string): NextConfig => ({
   distDir: phase === PHASE_DEVELOPMENT_SERVER ? '.next-dev' : '.next',
-  transpilePackages: ['@pm/ui', '@pm/types', '@pm/utils', '@pm/config'],
+  transpilePackages: ['@pm/types', '@pm/config'],
   webpack: (config, { dev, isServer }) => {
     if (isServer && !dev && config.output) {
       config.output.chunkFilename = (pathData: WebpackPathData) => {

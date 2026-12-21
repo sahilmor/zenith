@@ -33,5 +33,3 @@ export function Dialog({ open, title, children, onClose }: DialogProps) {
     </div>
   );
 }
-
-export const Modal = Dialog;

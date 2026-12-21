@@ -4,7 +4,7 @@ This document describes the staging and production deployment path for the Zenit
 
 ## Target Topology
 
-Browser traffic terminates at Vercel for the Next.js frontend. The frontend calls the Railway-hosted Express API over HTTPS and connects to the same Railway service for Socket.io. The backend connects to MongoDB Atlas, Cloudinary, and Resend or SMTP.
+Browser traffic terminates at Vercel for the Next.js frontend. The frontend calls the Railway-hosted Express API over HTTPS and connects to the same Railway service for Socket.io. The backend connects to MongoDB Atlas and to Resend or SMTP.
 
 REST APIs remain the source of truth. Socket.io is used only to synchronize authorized state changes across connected clients.
 
@@ -38,17 +38,12 @@ Never commit real secrets. Server-only variables must be configured only on Rail
 
 ### Server Optional Integrations
 
-| Variable                                                        | Scope             | Notes                                                                                                 |
-| --------------------------------------------------------------- | ----------------- | ----------------------------------------------------------------------------------------------------- |
-| `REFRESH_COOKIE_DOMAIN`                                         | server            | Leave empty for Vercel/Railway cross-site deployments. Set only for shared parent-domain deployments. |
-| `CLOUDINARY_CLOUD_NAME`                                         | server secret-ish | Required for attachment uploads.                                                                      |
-| `CLOUDINARY_API_KEY`                                            | server secret     | Required for attachment uploads.                                                                      |
-| `CLOUDINARY_API_SECRET`                                         | server secret     | Required for attachment deletion.                                                                     |
-| `RESEND_API_KEY`                                                | server secret     | Preferred staging/prod transactional email provider.                                                  |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | server secret     | SMTP fallback. `SMTP_FROM` is also used as the Resend sender.                                         |
-| `WEBHOOK_SIGNING_SECRET`                                        | server secret     | Required for webhook payload signing.                                                                 |
-| `PUBLIC_API_KEY_PREFIX`                                         | server            | Prefix for generated public API keys.                                                                 |
-| `RATE_LIMIT_MAX`, `RATE_LIMIT_WINDOW_MS`                        | server            | In-memory limiter settings.                                                                           |
+| Variable                                                        | Scope         | Notes                                                                                                 |
+| --------------------------------------------------------------- | ------------- | ----------------------------------------------------------------------------------------------------- |
+| `REFRESH_COOKIE_DOMAIN`                                         | server        | Leave empty for Vercel/Railway cross-site deployments. Set only for shared parent-domain deployments. |
+| `RESEND_API_KEY`                                                | server secret | Preferred staging/prod transactional email provider.                                                  |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | server secret | SMTP fallback. `SMTP_FROM` is also used as the Resend sender.                                         |
+| `RATE_LIMIT_MAX`, `RATE_LIMIT_WINDOW_MS`                        | server        | In-memory limiter settings.                                                                           |
 
 ### Frontend Required
 
@@ -70,8 +65,6 @@ Use the root `vercel.json` from the monorepo root:
   - `NEXT_PUBLIC_SOCKET_URL=https://<railway-api-domain>`
 
 If configuring through the Vercel UI, keep the project root at the repository root so workspace packages resolve consistently.
-
-Cloudinary images are rendered from URLs returned by the API. If Next Image optimization is introduced later, add the Cloudinary domain to `next.config.ts`.
 
 ## Railway Backend
 
@@ -96,9 +89,6 @@ CORS_ORIGINS=https://<vercel-staging-domain>
 APP_URL=https://<vercel-staging-domain>
 RESEND_API_KEY=...
 SMTP_FROM=no-reply@your-verified-domain.com
-CLOUDINARY_CLOUD_NAME=...
-CLOUDINARY_API_KEY=...
-CLOUDINARY_API_SECRET=...
 ```
 
 Leave `REFRESH_COOKIE_DOMAIN` empty unless the frontend and backend share a parent domain and you intentionally want a domain cookie.
@@ -130,16 +120,6 @@ Recommended staging setup:
 
 Indexes are declared in Mongoose models. For large production collections, create high-impact indexes during a controlled maintenance window and monitor build progress.
 
-## Cloudinary
-
-Configure only on the backend:
-
-- `CLOUDINARY_CLOUD_NAME`
-- `CLOUDINARY_API_KEY`
-- `CLOUDINARY_API_SECRET`
-
-Smoke test image, PDF, office document, and ZIP uploads. Validate oversized and invalid file failures. Deleting an attachment should also request provider-side deletion.
-
 ## Resend Email
 
 Resend is preferred for staging/prod. Configure:
@@ -150,15 +130,11 @@ Resend is preferred for staging/prod. Configure:
 
 Domain verification must be completed in Resend before using a production sender. If `RESEND_API_KEY` is absent, the server falls back to SMTP when all SMTP variables are configured. If neither is configured, email-sending flows are skipped gracefully by the auth service where supported.
 
-## Background Jobs
-
-The current job runner is in-process and polls MongoDB. Run one backend worker/scheduler instance unless a distributed locking strategy is added. Multiple schedulers can duplicate work if they claim the same job concurrently without coordination.
-
 ## Health Checks
 
 - `/health` checks basic process health.
 - `/health/live` checks process liveness and uptime.
-- `/health/ready` checks MongoDB readiness and job polling state.
+- `/health/ready` checks MongoDB readiness.
 
 Do not expose secrets or connection strings from health responses.
 
@@ -186,24 +162,21 @@ Vercel and Railway native deploys should run only after CI passes on the target 
 - CORS preflight succeeds from the Vercel domain.
 - Signup, login, refresh, logout work after browser refresh.
 - Verification, password reset, and workspace invitation emails arrive through Resend.
-- Workspace, project, board, column, task, subtask, comment, label, watcher, and notification flows work.
+- Project, column, task, subtask, comment, assignee, due date, and notification flows work.
 - Task reorder within a column persists after refresh.
 - Task move across columns persists after refresh.
 - Two authenticated sessions receive realtime task/comment/notification updates.
-- Cloudinary upload, preview/download, and delete work.
 - Light/dark theme switching persists.
-- Calendar, table, timeline, reports, and analytics pages render without console errors.
 
 ## Production Checklist
 
 - Custom production frontend and API domains configured.
 - `CORS_ORIGINS` restricted to production domains.
 - `NODE_ENV=production`.
-- Strong JWT and webhook secrets rotated from staging.
+- Strong JWT secrets rotated from staging.
 - Resend production domain verified.
 - MongoDB Atlas backups and retention configured.
 - Atlas network restrictions reviewed.
-- Cloudinary production account/folder strategy configured.
 - Monitoring and alerting enabled.
 - Error tracking provider selected or explicitly deferred.
 - Rate-limit strategy reviewed for multi-instance deployment.
@@ -240,6 +213,5 @@ Environment rollback:
 ## Known Deployment Limitations
 
 - The rate limiter is in-memory and per-instance. Use Redis or a managed limiter before multi-instance production scale.
-- Background jobs are in-process. Use a dedicated worker and distributed locking before running multiple backend replicas.
 - Socket.io requires a shared adapter before horizontal scaling.
 - Docker image builds require a running Docker daemon and were not run by CI unless explicitly added later.
