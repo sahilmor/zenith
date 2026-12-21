@@ -1,6 +1,5 @@
 import type { ProjectStatus, ProjectSummary, ProjectVisibility, WorkspaceRole } from '@pm/types';
 import type { Types } from 'mongoose';
-import { ActivityService } from '../../activity/services/activity.service.js';
 import { WorkspaceRepository } from '../../workspaces/repositories/workspace.repository.js';
 import { ConflictError, ForbiddenError, NotFoundError } from '../../../utils/app-error.js';
 import {
@@ -22,7 +21,6 @@ export class ProjectService {
   public constructor(
     private readonly projects = new ProjectRepository(),
     private readonly workspaces = new WorkspaceRepository(),
-    private readonly activity = new ActivityService(),
   ) {}
 
   public async createProject(
@@ -51,12 +49,6 @@ export class ProjectService {
       visibility: input.visibility,
       ownerId: userId,
       createdBy: userId,
-    });
-    await this.activity.record({
-      workspaceId,
-      actorId: userId,
-      event: 'project.created',
-      metadata: { projectId: project.id, key: project.key, name: project.name },
     });
     const summary = this.toProjectSummary(project);
     realtimeService.emitMutation({
@@ -113,12 +105,6 @@ export class ProjectService {
     this.ensureActive(project);
     const updated = await this.projects.update(projectId, input);
     if (!updated) throw new NotFoundError('Project not found');
-    await this.activity.record({
-      workspaceId: project.workspaceId,
-      actorId: userId,
-      event: 'project.updated',
-      metadata: { projectId: project.id, fields: Object.keys(input) },
-    });
     const summary = this.toProjectSummary(updated);
     realtimeService.emitMutation({
       resource: 'project',
@@ -142,12 +128,6 @@ export class ProjectService {
       archivedAt: new Date(),
     });
     if (!updated) throw new NotFoundError('Project not found');
-    await this.activity.record({
-      workspaceId: project.workspaceId,
-      actorId: userId,
-      event: 'project.archived',
-      metadata: { projectId: project.id, key: project.key },
-    });
     const summary = this.toProjectSummary(updated);
     realtimeService.emitMutation({
       resource: 'project',
@@ -171,12 +151,6 @@ export class ProjectService {
       archivedAt: null,
     });
     if (!updated) throw new NotFoundError('Project not found');
-    await this.activity.record({
-      workspaceId: project.workspaceId,
-      actorId: userId,
-      event: 'project.restored',
-      metadata: { projectId: project.id, key: project.key },
-    });
     const summary = this.toProjectSummary(updated);
     realtimeService.emitMutation({
       resource: 'project',
@@ -192,12 +166,6 @@ export class ProjectService {
   public async deleteProject(projectId: Types.ObjectId, userId: Types.ObjectId): Promise<void> {
     const project = await this.requireProjectWriteAccess(projectId, userId);
     await this.projects.delete(projectId);
-    await this.activity.record({
-      workspaceId: project.workspaceId,
-      actorId: userId,
-      event: 'project.deleted',
-      metadata: { projectId: project.id, key: project.key, name: project.name },
-    });
     await auditLogService.record({
       actorId: userId,
       workspaceId: project.workspaceId,

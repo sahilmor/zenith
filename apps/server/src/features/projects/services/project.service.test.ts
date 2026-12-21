@@ -2,7 +2,6 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import { UserModel, type UserDocument } from '../../users/models/user.model.js';
-import { ActivityEventModel } from '../../activity/models/activity-event.model.js';
 import { WorkspaceService } from '../../workspaces/services/workspace.service.js';
 import { WorkspaceMemberModel } from '../../workspaces/models/workspace-member.model.js';
 import { ProjectModel } from '../models/project.model.js';
@@ -34,7 +33,7 @@ describe('ProjectService', () => {
     await mongo.stop();
   });
 
-  it('creates projects for workspace managers and records activity', async () => {
+  it('creates projects for workspace managers', async () => {
     const user = await createUser('owner@example.com');
     const workspaceService = new WorkspaceService();
     const projectService = new ProjectService();
@@ -52,11 +51,9 @@ describe('ProjectService', () => {
         visibility: 'private',
       },
     );
-    const activity = await ActivityEventModel.findOne({ event: 'project.created' });
 
     expect(project.key).toBe('WEB');
     expect(project.workspaceId).toBe(workspace.id);
-    expect(activity?.metadata).toMatchObject({ key: 'WEB' });
   });
 
   it('rejects duplicate project keys in the same workspace', async () => {

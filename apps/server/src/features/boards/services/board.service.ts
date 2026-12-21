@@ -1,6 +1,5 @@
 import type { BoardSummary, ColumnSummary, WorkspaceRole } from '@pm/types';
 import { Types } from 'mongoose';
-import { ActivityService } from '../../activity/services/activity.service.js';
 import { ProjectRepository } from '../../projects/repositories/project.repository.js';
 import { WorkspaceRepository } from '../../workspaces/repositories/workspace.repository.js';
 import { ForbiddenError, NotFoundError } from '../../../utils/app-error.js';
@@ -37,7 +36,6 @@ export class BoardService {
     private readonly columns = new ColumnRepository(),
     private readonly projects = new ProjectRepository(),
     private readonly workspaces = new WorkspaceRepository(),
-    private readonly activity = new ActivityService(),
   ) {}
 
   public async createBoard(
@@ -69,12 +67,6 @@ export class BoardService {
         order,
       })),
     );
-    await this.activity.record({
-      workspaceId: project.workspaceId,
-      actorId: userId,
-      event: 'board.created',
-      metadata: { boardId: board.id, projectId: project.id, name: board.name },
-    });
     const summary = this.toBoardSummary(board);
     realtimeService.emitMutation({
       resource: 'board',
@@ -129,12 +121,6 @@ export class BoardService {
     this.ensureBoardActive(board);
     const updated = await this.boards.update(boardId, input);
     if (!updated) throw new NotFoundError('Board not found');
-    await this.activity.record({
-      workspaceId: board.workspaceId,
-      actorId: userId,
-      event: 'board.updated',
-      metadata: { boardId: board.id, fields: Object.keys(input) },
-    });
     const summary = this.toBoardSummary(updated);
     realtimeService.emitMutation({
       resource: 'board',
@@ -156,12 +142,6 @@ export class BoardService {
     if (board.archived) return this.toBoardSummary(board);
     const updated = await this.boards.update(boardId, { archived: true });
     if (!updated) throw new NotFoundError('Board not found');
-    await this.activity.record({
-      workspaceId: board.workspaceId,
-      actorId: userId,
-      event: 'board.archived',
-      metadata: { boardId: board.id, projectId: board.projectId.toString() },
-    });
     await auditLogService.record({
       actorId: userId,
       workspaceId: board.workspaceId,
@@ -191,12 +171,6 @@ export class BoardService {
     if (!board.archived) return this.toBoardSummary(board);
     const updated = await this.boards.update(boardId, { archived: false });
     if (!updated) throw new NotFoundError('Board not found');
-    await this.activity.record({
-      workspaceId: board.workspaceId,
-      actorId: userId,
-      event: 'board.restored',
-      metadata: { boardId: board.id, projectId: board.projectId.toString() },
-    });
     const summary = this.toBoardSummary(updated);
     realtimeService.emitMutation({
       resource: 'board',
@@ -225,12 +199,6 @@ export class BoardService {
       limit: input.limit ?? null,
       order,
     });
-    await this.activity.record({
-      workspaceId: board.workspaceId,
-      actorId: userId,
-      event: 'column.created',
-      metadata: { boardId: board.id, columnId: column.id, name: column.name },
-    });
     const summary = this.toColumnSummary(column);
     realtimeService.emitMutation({
       resource: 'column',
@@ -258,16 +226,10 @@ export class BoardService {
     userId: Types.ObjectId,
     input: UpdateColumnInput,
   ): Promise<ColumnSummary> {
-    const { board, column } = await this.requireColumnWriteAccess(columnId, userId);
+    const { board } = await this.requireColumnWriteAccess(columnId, userId);
     this.ensureBoardActive(board);
     const updated = await this.columns.update(columnId, input);
     if (!updated) throw new NotFoundError('Column not found');
-    await this.activity.record({
-      workspaceId: board.workspaceId,
-      actorId: userId,
-      event: 'column.updated',
-      metadata: { boardId: board.id, columnId: column.id, fields: Object.keys(input) },
-    });
     const summary = this.toColumnSummary(updated);
     realtimeService.emitMutation({
       resource: 'column',
@@ -285,12 +247,6 @@ export class BoardService {
     const { board, column } = await this.requireColumnWriteAccess(columnId, userId);
     this.ensureBoardActive(board);
     await this.columns.update(columnId, { archived: true });
-    await this.activity.record({
-      workspaceId: board.workspaceId,
-      actorId: userId,
-      event: 'column.deleted',
-      metadata: { boardId: board.id, columnId: column.id, name: column.name },
-    });
     realtimeService.emitMutation({
       resource: 'column',
       action: 'deleted',
@@ -319,12 +275,6 @@ export class BoardService {
         this.columns.updateOrder(new Types.ObjectId(columnId), order),
       ),
     );
-    await this.activity.record({
-      workspaceId: board.workspaceId,
-      actorId: userId,
-      event: 'column.reordered',
-      metadata: { boardId: board.id, columnIds: input.columnIds },
-    });
     const reordered = await this.columns.listByBoard(boardId);
     const summaries = reordered.map((column) => this.toColumnSummary(column));
     realtimeService.emitMutation({

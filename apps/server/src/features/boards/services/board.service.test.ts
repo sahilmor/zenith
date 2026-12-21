@@ -5,7 +5,6 @@ import { MongoMemoryServer } from 'mongodb-memory-server';
 import { createApp } from '../../../app.js';
 import { TokenService } from '../../auth/services/token.service.js';
 import { UserModel, type UserDocument } from '../../users/models/user.model.js';
-import { ActivityEventModel } from '../../activity/models/activity-event.model.js';
 import { ProjectService } from '../../projects/services/project.service.js';
 import { WorkspaceMemberModel } from '../../workspaces/models/workspace-member.model.js';
 import { WorkspaceService } from '../../workspaces/services/workspace.service.js';
@@ -56,7 +55,7 @@ describe('Board and Column module', () => {
     await mongo.stop();
   });
 
-  it('creates a board with default columns and activity', async () => {
+  it('creates a board with default columns', async () => {
     const user = await createUser('owner@example.com');
     const { project } = await createWorkspaceProject(user);
     const service = new BoardService();
@@ -67,12 +66,10 @@ describe('Board and Column module', () => {
       isDefault: true,
     });
     const columns = await ColumnModel.find({ boardId: board.id }).sort({ order: 1 });
-    const activity = await ActivityEventModel.findOne({ event: 'board.created' });
 
     expect(board.name).toBe('Delivery');
     expect(board.isDefault).toBe(true);
     expect(columns.map((column) => column.name)).toEqual(['Todo', 'In Progress', 'Review', 'Done']);
-    expect(activity?.metadata).toMatchObject({ boardId: board.id });
   });
 
   it('renames, archives, and restores boards', async () => {

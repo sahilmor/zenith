@@ -10,7 +10,6 @@ import type {
 } from '@pm/types';
 import type { Types } from 'mongoose';
 import { env } from '../../../config/env.js';
-import { ActivityService } from '../../activity/services/activity.service.js';
 import { UserRepository } from '../../auth/repositories/user.repository.js';
 import type { UserDocument } from '../../users/models/user.model.js';
 import {
@@ -39,7 +38,6 @@ export class WorkspaceService {
   public constructor(
     private readonly workspaces = new WorkspaceRepository(),
     private readonly users = new UserRepository(),
-    private readonly activity = new ActivityService(),
     private readonly email: EmailSender = new EmailService(),
   ) {}
 
@@ -61,12 +59,6 @@ export class WorkspaceService {
       role: 'owner',
       status: 'active',
       joinedAt: new Date(),
-    });
-    await this.activity.record({
-      workspaceId: workspace._id,
-      actorId: userId,
-      event: 'workspace.created',
-      metadata: { workspaceName: workspace.name },
     });
     const summary = this.toWorkspaceSummary(workspace, 'owner');
     realtimeService.emitMutation({
@@ -122,12 +114,6 @@ export class WorkspaceService {
     }
     const workspace = await this.workspaces.updateWorkspace(workspaceId, update);
     if (!workspace) throw new NotFoundError('Workspace not found');
-    await this.activity.record({
-      workspaceId,
-      actorId: userId,
-      event: 'workspace.updated',
-      metadata: { fields: Object.keys(input) },
-    });
     const membership = await this.workspaces.findMembership(workspaceId, userId);
     const summary = this.toWorkspaceSummary(
       workspace,
@@ -150,12 +136,6 @@ export class WorkspaceService {
     await this.requireManager(workspaceId, userId);
     const workspace = await this.workspaces.updateWorkspace(workspaceId, { archived: true });
     if (!workspace) throw new NotFoundError('Workspace not found');
-    await this.activity.record({
-      workspaceId,
-      actorId: userId,
-      event: 'workspace.archived',
-      metadata: { workspaceName: workspace.name },
-    });
     await auditLogService.record({
       actorId: userId,
       workspaceId,
@@ -208,12 +188,6 @@ export class WorkspaceService {
       invitedByName: inviter.name,
       acceptUrl,
     });
-    await this.activity.record({
-      workspaceId,
-      actorId: userId,
-      event: 'member.invited',
-      metadata: { email: input.email, role: input.role },
-    });
     const summary = this.toInvitationSummary(invitation);
     realtimeService.emitMutation({
       resource: 'member',
@@ -264,12 +238,6 @@ export class WorkspaceService {
       await this.ensureAnotherOwner(workspaceId);
     const updated = await this.workspaces.updateMemberRole(memberId, input.role);
     if (!updated) throw new NotFoundError('Member not found');
-    await this.activity.record({
-      workspaceId,
-      actorId: userId,
-      event: 'member.role_changed',
-      metadata: { memberId: member.id, from: member.role, to: input.role },
-    });
     await auditLogService.record({
       actorId: userId,
       workspaceId,
@@ -311,12 +279,6 @@ export class WorkspaceService {
     }
     if (member.role === 'owner') await this.ensureAnotherOwner(workspaceId);
     await this.workspaces.deleteMember(memberId);
-    await this.activity.record({
-      workspaceId,
-      actorId: userId,
-      event: 'member.removed',
-      metadata: { memberId: member.id, userId: member.userId.toString() },
-    });
     await auditLogService.record({
       actorId: userId,
       workspaceId,
@@ -338,12 +300,6 @@ export class WorkspaceService {
     const { membership } = await this.requireActiveMembership(workspaceId, userId);
     if (membership.role === 'owner') await this.ensureAnotherOwner(workspaceId);
     await this.workspaces.deleteMember(membership._id);
-    await this.activity.record({
-      workspaceId,
-      actorId: userId,
-      event: 'member.removed',
-      metadata: { userId: userId.toString(), reason: 'left' },
-    });
     realtimeService.emitMutation({
       resource: 'member',
       action: 'left',
@@ -371,12 +327,6 @@ export class WorkspaceService {
       { _id: invitation._id },
       { status: 'accepted', acceptedAt: new Date() },
     );
-    await this.activity.record({
-      workspaceId: invitation.workspaceId,
-      actorId: user._id,
-      event: 'member.joined',
-      metadata: { email: user.email, role: invitation.role },
-    });
     const workspace = await this.getWorkspace(invitation.workspaceId, user._id);
     realtimeService.emitMutation({
       resource: 'member',

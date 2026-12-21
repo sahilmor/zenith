@@ -7,7 +7,6 @@ import type {
   WorkspaceRole,
 } from '@pm/types';
 import { Types } from 'mongoose';
-import { ActivityService } from '../../activity/services/activity.service.js';
 import type { BoardDocument } from '../../boards/models/board.model.js';
 import type { ColumnDocument } from '../../boards/models/column.model.js';
 import { BoardRepository, ColumnRepository } from '../../boards/repositories/board.repository.js';
@@ -46,7 +45,6 @@ export class TaskService {
     private readonly columns = new ColumnRepository(),
     private readonly projects = new ProjectRepository(),
     private readonly workspaces = new WorkspaceRepository(),
-    private readonly activity = new ActivityService(),
     private readonly taskActivity = new TaskActivityRepository(),
   ) {}
 
@@ -57,7 +55,7 @@ export class TaskService {
   ): Promise<TaskSummary> {
     const { board, column } = await this.requireColumnWriteAccess(columnId, userId);
     this.ensureColumnActive(column);
-    const project = await this.requireProject(board.projectId);
+    await this.requireProject(board.projectId);
     await this.requireAssignableMembers(board.workspaceId, input.assigneeIds);
     const order = await this.tasks.nextOrder(columnId);
     const task = await this.tasks.create({
@@ -78,12 +76,6 @@ export class TaskService {
       estimate: input.estimate ?? null,
       coverImage: input.coverImage ?? null,
       createdBy: userId,
-    });
-    await this.activity.record({
-      workspaceId: board.workspaceId,
-      actorId: userId,
-      event: 'task.created',
-      metadata: { taskId: task.id, projectId: project.id, boardId: board.id, columnId: column.id },
     });
     await this.recordTaskActivity(task, userId, 'task.created', { title: task.title });
     await Promise.all(
@@ -213,12 +205,6 @@ export class TaskService {
 
     const updated = await this.tasks.update(taskId, update);
     if (!updated) throw new NotFoundError('Task not found');
-    await this.activity.record({
-      workspaceId: task.workspaceId,
-      actorId: userId,
-      event: 'task.updated',
-      metadata: { taskId: task.id, fields: Object.keys(input) },
-    });
     await this.recordTaskActivity(updated, userId, 'task.updated', { fields: Object.keys(input) });
     if (input.assigneeIds !== undefined) {
       const previous = new Set(task.assigneeIds.map((id) => id.toString()));
@@ -276,12 +262,6 @@ export class TaskService {
     if (task.archived) return this.toTaskSummary(task);
     const updated = await this.tasks.update(taskId, { archived: true, status: 'archived' });
     if (!updated) throw new NotFoundError('Task not found');
-    await this.activity.record({
-      workspaceId: task.workspaceId,
-      actorId: userId,
-      event: 'task.archived',
-      metadata: { taskId: task.id, boardId: task.boardId.toString() },
-    });
     await this.recordTaskActivity(updated, userId, 'task.archived', {});
     await auditLogService.record({
       actorId: userId,
@@ -328,12 +308,6 @@ export class TaskService {
     if (!task.archived) return this.toTaskSummary(task);
     const updated = await this.tasks.update(taskId, { archived: false, status: 'open' });
     if (!updated) throw new NotFoundError('Task not found');
-    await this.activity.record({
-      workspaceId: task.workspaceId,
-      actorId: userId,
-      event: 'task.restored',
-      metadata: { taskId: task.id, boardId: task.boardId.toString() },
-    });
     await this.recordTaskActivity(updated, userId, 'task.restored', {});
     await Promise.all(
       updated.assigneeIds.map((assigneeId) =>
@@ -401,12 +375,6 @@ export class TaskService {
         }),
       ),
     );
-    await this.activity.record({
-      workspaceId: board.workspaceId,
-      actorId: userId,
-      event: 'task.reordered',
-      metadata: { boardId: board.id, columns: input.columns },
-    });
     const reordered = await this.tasks.listByBoard(board._id);
     const previousColumns = new Map(boardTasks.map((task) => [task.id, task.columnId.toString()]));
     const moved = reordered.filter(
@@ -517,12 +485,6 @@ export class TaskService {
       completed: input.completed,
       order,
     });
-    await this.activity.record({
-      workspaceId: task.workspaceId,
-      actorId: userId,
-      event: 'subtask.created',
-      metadata: { taskId: task.id, subtaskId: subtask.id },
-    });
     return this.toSubtaskSummary(subtask);
   }
 
@@ -540,28 +502,16 @@ export class TaskService {
     userId: Types.ObjectId,
     input: UpdateSubtaskInput,
   ): Promise<SubtaskSummary> {
-    const { task, subtask } = await this.requireSubtaskWriteAccess(subtaskId, userId);
+    const { task } = await this.requireSubtaskWriteAccess(subtaskId, userId);
     this.ensureTaskActive(task);
     const updated = await this.subtasks.update(subtaskId, input);
     if (!updated) throw new NotFoundError('Subtask not found');
-    await this.activity.record({
-      workspaceId: task.workspaceId,
-      actorId: userId,
-      event: 'subtask.updated',
-      metadata: { taskId: task.id, subtaskId: subtask.id, fields: Object.keys(input) },
-    });
     return this.toSubtaskSummary(updated);
   }
 
   public async deleteSubtask(subtaskId: Types.ObjectId, userId: Types.ObjectId): Promise<void> {
-    const { task, subtask } = await this.requireSubtaskWriteAccess(subtaskId, userId);
+    await this.requireSubtaskWriteAccess(subtaskId, userId);
     await this.subtasks.delete(subtaskId);
-    await this.activity.record({
-      workspaceId: task.workspaceId,
-      actorId: userId,
-      event: 'subtask.deleted',
-      metadata: { taskId: task.id, subtaskId: subtask.id },
-    });
   }
 
   private async requireAssignableMembers(

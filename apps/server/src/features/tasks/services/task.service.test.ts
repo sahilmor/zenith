@@ -3,7 +3,6 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import { createApp } from '../../../app.js';
-import { ActivityEventModel } from '../../activity/models/activity-event.model.js';
 import { TokenService } from '../../auth/services/token.service.js';
 import { BoardService } from '../../boards/services/board.service.js';
 import { ColumnModel } from '../../boards/models/column.model.js';
@@ -13,6 +12,7 @@ import { UserModel, type UserDocument } from '../../users/models/user.model.js';
 import { WorkspaceMemberModel } from '../../workspaces/models/workspace-member.model.js';
 import { WorkspaceService } from '../../workspaces/services/workspace.service.js';
 import { SubtaskModel } from '../models/subtask.model.js';
+import { TaskActivityModel } from '../models/task-activity.model.js';
 import { TaskModel } from '../models/task.model.js';
 import { SubtaskRepository, TaskRepository } from '../repositories/task.repository.js';
 import { TaskService } from './task.service.js';
@@ -85,13 +85,13 @@ describe('Task and Subtask module', () => {
     });
     const archived = await service.archiveTask(new mongoose.Types.ObjectId(task.id), user._id);
     const restored = await service.restoreTask(new mongoose.Types.ObjectId(task.id), user._id);
-    const activity = await ActivityEventModel.findOne({ event: 'task.created' });
+    const activity = await TaskActivityModel.findOne({ action: 'task.created' });
 
     expect(task.order).toBe(0);
     expect(edited.title).toBe('Ship Kanban dashboard');
     expect(archived.archived).toBe(true);
     expect(restored.archived).toBe(false);
-    expect(activity?.metadata).toMatchObject({ taskId: task.id });
+    expect(activity?.taskId.toString()).toBe(task.id);
   });
 
   it('moves tasks within a column and across columns while preserving order', async () => {

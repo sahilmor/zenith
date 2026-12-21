@@ -2,7 +2,6 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import { UserModel, type UserDocument } from '../../users/models/user.model.js';
-import { ActivityEventModel } from '../../activity/models/activity-event.model.js';
 import { WorkspaceInvitationModel } from '../models/workspace-invitation.model.js';
 import { WorkspaceMemberModel } from '../models/workspace-member.model.js';
 import { WorkspaceService } from './workspace.service.js';
@@ -57,7 +56,7 @@ describe('WorkspaceService', () => {
     await mongo.stop();
   });
 
-  it('creates a workspace with owner membership and activity', async () => {
+  it('creates a workspace with owner membership', async () => {
     const user = await createUser('owner@example.com');
     const service = new WorkspaceService();
 
@@ -70,12 +69,10 @@ describe('WorkspaceService', () => {
       workspaceId: workspace.id,
       userId: user._id,
     });
-    const activity = await ActivityEventModel.findOne({ workspaceId: workspace.id });
 
     expect(workspace.slug).toBe('design-team');
     expect(workspace.currentUserRole).toBe('owner');
     expect(membership?.role).toBe('owner');
-    expect(activity?.event).toBe('workspace.created');
   });
 
   it('generates numeric slug suffixes when names collide', async () => {
@@ -115,7 +112,7 @@ describe('WorkspaceService', () => {
     const owner = await createUser('owner@example.com', 'Owner User');
     const invitee = await createUser('invitee@example.com', 'Invitee User');
     const email = new MockEmailService();
-    const service = new WorkspaceService(undefined, undefined, undefined, email);
+    const service = new WorkspaceService(undefined, undefined, email);
     const workspace = await service.createWorkspace(owner._id, {
       name: 'Acme',
       visibility: 'private',
@@ -149,7 +146,7 @@ describe('WorkspaceService', () => {
     const invitee = await createUser('invitee@example.com', 'Invitee User');
     const otherUser = await createUser('other@example.com', 'Other User');
     const email = new MockEmailService();
-    const service = new WorkspaceService(undefined, undefined, undefined, email);
+    const service = new WorkspaceService(undefined, undefined, email);
     const workspace = await service.createWorkspace(owner._id, {
       name: 'Engineering',
       visibility: 'private',
