@@ -2,17 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import {
-  CalendarDays,
-  FolderKanban,
-  GanttChart,
-  LayoutDashboard,
-  Settings,
-  Table2,
-  UserCheck,
-  Users,
-  X,
-} from 'lucide-react';
+import { FolderKanban, LayoutDashboard, Settings, Users, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { WorkspaceSwitcher } from '@/features/workspaces/components/workspace-switcher';
 import { cn } from '@/lib/utils';
@@ -24,15 +14,6 @@ const navGroups = [
     items: [
       { label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
       { label: 'Projects', href: '/dashboard/projects', icon: FolderKanban },
-    ],
-  },
-  {
-    label: 'Tasks',
-    items: [
-      { label: 'My Tasks', href: '/dashboard/tasks/my', icon: UserCheck },
-      { label: 'Calendar', href: '/dashboard/tasks/calendar', icon: CalendarDays },
-      { label: 'Table', href: '/dashboard/tasks/table', icon: Table2 },
-      { label: 'Timeline', href: '/dashboard/tasks/timeline', icon: GanttChart },
     ],
   },
   {

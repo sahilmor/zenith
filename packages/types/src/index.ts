@@ -702,21 +702,10 @@ export interface TaskSummary {
   readonly reporterId: EntityId;
   readonly labels: string[];
   readonly dueDate: ISODateString | null;
-  readonly startDate: ISODateString | null;
-  readonly estimate: number | null;
-  readonly coverImage: string | null;
   readonly archived: boolean;
   readonly createdBy: EntityId;
   readonly createdAt: ISODateString;
   readonly updatedAt: ISODateString;
-}
-
-export interface TaskListSummary {
-  readonly items: TaskSummary[];
-  readonly page: number;
-  readonly limit: number;
-  readonly total: number;
-  readonly hasMore: boolean;
 }
 
 export interface AnalyticsBucket {

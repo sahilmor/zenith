@@ -16,11 +16,9 @@ import {
 } from '../controllers/task-collaboration.controller.js';
 import {
   archiveTask,
-  bulkUpdateTasks,
   createSubtask,
   deleteTask,
   getTask,
-  listAdvancedTasks,
   listSubtasks,
   reorderTasks,
   restoreTask,
@@ -34,9 +32,7 @@ import {
 } from '../validation/task-collaboration.validation.js';
 import {
   archiveTaskSchema,
-  bulkUpdateTasksSchema,
   createSubtaskSchema,
-  listTasksSchema,
   reorderTasksSchema,
   restoreTaskSchema,
   taskParamsSchema,
@@ -47,8 +43,6 @@ export const taskRouter = Router();
 
 taskRouter.use(verifyToken);
 
-taskRouter.get('/', validate(listTasksSchema), listAdvancedTasks);
-taskRouter.patch('/bulk', validate(bulkUpdateTasksSchema), bulkUpdateTasks);
 taskRouter.post('/reorder', validate(reorderTasksSchema), reorderTasks);
 taskRouter.get('/:taskId', validate(taskParamsSchema), getTask);
 taskRouter.patch('/:taskId', validate(updateTaskSchema), updateTask);

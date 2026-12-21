@@ -5,41 +5,19 @@ import { apiRequest } from '@/lib/api/client';
 import type {
   CreateSubtaskInput,
   CreateTaskInput,
-  BulkUpdateTasksInput,
   ReorderTasksInput,
   Subtask,
   Task,
-  TaskFilters,
-  TaskList,
   UpdateSubtaskInput,
   UpdateTaskInput,
 } from '../types';
 
 export const taskKeys = {
-  list: (filters: TaskFilters = {}) => ['tasks', 'list', filters] as const,
   byColumn: (columnId: string | null | undefined) => ['columns', columnId, 'tasks'] as const,
   byBoard: (boardId: string | null | undefined) => ['boards', boardId, 'tasks'] as const,
   detail: (taskId: string | null | undefined) => ['tasks', taskId] as const,
   subtasks: (taskId: string | null | undefined) => ['tasks', taskId, 'subtasks'] as const,
 };
-
-const toSearchParams = (filters: TaskFilters): string => {
-  const params = new URLSearchParams();
-  Object.entries(filters).forEach(([key, value]) => {
-    if (value === undefined || value === null || value === '') return;
-    params.set(key, Array.isArray(value) ? value.join(',') : String(value));
-  });
-  const query = params.toString();
-  return query ? `?${query}` : '';
-};
-
-export function useTaskList(filters: TaskFilters = {}, enabled = true) {
-  return useQuery({
-    queryKey: taskKeys.list(filters),
-    queryFn: () => apiRequest<TaskList>(`/api/tasks${toSearchParams(filters)}`),
-    enabled,
-  });
-}
 
 export function useTasks(columnId: string | null | undefined, enabled = true) {
   return useQuery({
@@ -105,28 +83,6 @@ export function useUpdateTask() {
     onSuccess: (task) => {
       queryClient.setQueryData(taskKeys.detail(task.id), task);
       queryClient.invalidateQueries({ queryKey: taskKeys.byColumn(task.columnId) });
-      queryClient.invalidateQueries({ queryKey: ['tasks', 'list'] });
-    },
-  });
-}
-
-export function useBulkUpdateTasks() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationKey: ['tasks-bulk-update'],
-    meta: {
-      loadingTitle: 'Updating tasks',
-      successTitle: 'Tasks updated',
-      errorTitle: 'Bulk update failed',
-    },
-    mutationFn: (input: BulkUpdateTasksInput) =>
-      apiRequest<Task[]>('/api/tasks/bulk', { method: 'PATCH', body: input }),
-    onSuccess: (tasks) => {
-      tasks.forEach((task) => {
-        queryClient.setQueryData(taskKeys.detail(task.id), task);
-        queryClient.invalidateQueries({ queryKey: taskKeys.byColumn(task.columnId) });
-      });
-      queryClient.invalidateQueries({ queryKey: ['tasks', 'list'] });
     },
   });
 }

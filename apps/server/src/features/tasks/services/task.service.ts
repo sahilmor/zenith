@@ -1,6 +1,5 @@
 import type {
   SubtaskSummary,
-  TaskListSummary,
   TaskPriority,
   TaskStatus,
   TaskSummary,
@@ -26,8 +25,6 @@ import { TaskActivityRepository } from '../repositories/task-collaboration.repos
 import type {
   CreateSubtaskInput,
   CreateTaskInput,
-  BulkUpdateTasksInput,
-  ListTasksQuery,
   ReorderTasksInput,
   UpdateSubtaskInput,
   UpdateTaskInput,
@@ -70,9 +67,6 @@ export class TaskService {
       reporterId: userId,
       labels: input.labels,
       dueDate: input.dueDate ? new Date(input.dueDate) : null,
-      startDate: input.startDate ? new Date(input.startDate) : null,
-      estimate: input.estimate ?? null,
-      coverImage: input.coverImage ?? null,
       createdBy: userId,
     });
     await this.recordTaskActivity(task, userId, 'task.created', { title: task.title });
@@ -109,58 +103,6 @@ export class TaskService {
     await this.requireBoardAccess(column.boardId, userId);
     const tasks = await this.tasks.listByColumn(columnId);
     return tasks.map((task) => this.toTaskSummary(task));
-  }
-
-  public async listAdvancedTasks(
-    userId: Types.ObjectId,
-    query: ListTasksQuery,
-  ): Promise<TaskListSummary> {
-    if (query.workspaceId)
-      await requireWorkspaceMembership(
-        this.workspaces,
-        new Types.ObjectId(query.workspaceId),
-        userId,
-      );
-    if (query.boardId) await this.requireBoardAccess(new Types.ObjectId(query.boardId), userId);
-
-    const workspaceIds = query.workspaceId
-      ? undefined
-      : (await this.workspaces.listActiveMemberships(userId)).map(
-          (membership) => membership.workspaceId,
-        );
-    const result = await this.tasks.list({
-      page: query.page,
-      limit: query.limit,
-      sort: query.sort,
-      direction: query.direction,
-      ...(query.workspaceId ? { workspaceId: new Types.ObjectId(query.workspaceId) } : {}),
-      ...(workspaceIds ? { workspaceIds } : {}),
-      ...(query.projectId ? { projectId: new Types.ObjectId(query.projectId) } : {}),
-      ...(query.boardId ? { boardId: new Types.ObjectId(query.boardId) } : {}),
-      ...(query.columnId ? { columnId: new Types.ObjectId(query.columnId) } : {}),
-      ...(query.status ? { status: query.status } : {}),
-      ...(query.priority ? { priority: query.priority } : {}),
-      ...(query.assigneeId ? { assigneeId: new Types.ObjectId(query.assigneeId) } : {}),
-      ...(query.reporterId ? { reporterId: new Types.ObjectId(query.reporterId) } : {}),
-      ...(query.createdBy ? { createdBy: new Types.ObjectId(query.createdBy) } : {}),
-      ...(query.watchingUserId ? { watchingUserId: new Types.ObjectId(query.watchingUserId) } : {}),
-      ...(query.labels?.length ? { labels: query.labels } : {}),
-      ...(query.search ? { search: query.search } : {}),
-      ...(query.archived !== undefined ? { archived: query.archived } : { archived: false }),
-      ...(query.dueFrom ? { dueFrom: new Date(query.dueFrom) } : {}),
-      ...(query.dueTo ? { dueTo: new Date(query.dueTo) } : {}),
-      ...(query.createdFrom ? { createdFrom: new Date(query.createdFrom) } : {}),
-      ...(query.createdTo ? { createdTo: new Date(query.createdTo) } : {}),
-      ...(query.updatedFrom ? { updatedFrom: new Date(query.updatedFrom) } : {}),
-      ...(query.updatedTo ? { updatedTo: new Date(query.updatedTo) } : {}),
-    });
-    return {
-      items: result.items.map((task) => this.toTaskSummary(task)),
-      page: query.page,
-      limit: query.limit,
-      total: result.total,
-      hasMore: query.page * query.limit < result.total,
-    };
   }
 
   public async getTask(taskId: Types.ObjectId, userId: Types.ObjectId): Promise<TaskSummary> {
@@ -391,57 +333,6 @@ export class TaskService {
     return summaries;
   }
 
-  public async bulkUpdateTasks(
-    userId: Types.ObjectId,
-    input: BulkUpdateTasksInput,
-  ): Promise<TaskSummary[]> {
-    const taskIds = input.taskIds.map((taskId) => new Types.ObjectId(taskId));
-    const tasks = await Promise.all(
-      taskIds.map((taskId) => this.requireTaskWriteAccess(taskId, userId)),
-    );
-    tasks.forEach((task) => this.ensureTaskActive(task));
-    const firstBoardId = tasks[0]?.boardId.toString();
-    if (input.columnId) {
-      const column = await this.columns.findById(new Types.ObjectId(input.columnId));
-      if (!column) throw new NotFoundError('Column not found');
-      if (column.boardId.toString() !== firstBoardId) {
-        throw new BadRequestError('Bulk move column must belong to the selected board');
-      }
-      this.ensureColumnActive(column);
-    }
-    if (input.columnId && tasks.some((task) => task.boardId.toString() !== firstBoardId)) {
-      throw new BadRequestError('Bulk column moves must target tasks from one board');
-    }
-
-    const update = this.toTaskUpdate(input);
-    if (input.archived !== undefined) {
-      update.archived = input.archived;
-      if (input.archived) update.status = 'archived';
-      else if (input.status === undefined) update.status = 'open';
-    }
-    if (input.columnId) update.columnId = new Types.ObjectId(input.columnId);
-    const updated = await this.tasks.bulkUpdate(taskIds, update);
-    await Promise.all(
-      updated.map((task) =>
-        this.recordTaskActivity(task, userId, 'task.bulk_updated', { fields: Object.keys(input) }),
-      ),
-    );
-    const summaries = updated.map((task) => this.toTaskSummary(task));
-    summaries.forEach((summary) =>
-      realtimeService.emitMutation({
-        resource: 'task',
-        action: 'updated',
-        workspaceId: summary.workspaceId,
-        projectId: summary.projectId,
-        boardId: summary.boardId,
-        taskId: summary.id,
-        actorId: userId.toString(),
-        data: summary,
-      }),
-    );
-    return summaries;
-  }
-
   public async deleteTask(taskId: Types.ObjectId, userId: Types.ObjectId): Promise<void> {
     await this.archiveTask(taskId, userId);
   }
@@ -585,11 +476,10 @@ export class TaskService {
     if (task.archived) throw new ForbiddenError('Archived tasks cannot be modified');
   }
 
-  private toTaskUpdate(input: UpdateTaskInput | BulkUpdateTasksInput): Record<string, unknown> {
+  private toTaskUpdate(input: UpdateTaskInput): Record<string, unknown> {
     const update: Record<string, unknown> = {};
-    if ('title' in input && input.title !== undefined) update.title = input.title;
-    if ('description' in input && input.description !== undefined)
-      update.description = input.description;
+    if (input.title !== undefined) update.title = input.title;
+    if (input.description !== undefined) update.description = input.description;
     if (input.priority !== undefined) update.priority = input.priority;
     if (input.status !== undefined) update.status = input.status;
     if (input.assigneeIds !== undefined)
@@ -597,11 +487,6 @@ export class TaskService {
     if (input.labels !== undefined) update.labels = input.labels;
     if (input.dueDate !== undefined)
       update.dueDate = input.dueDate ? new Date(input.dueDate) : null;
-    if (input.startDate !== undefined)
-      update.startDate = input.startDate ? new Date(input.startDate) : null;
-    if ('estimate' in input && input.estimate !== undefined) update.estimate = input.estimate;
-    if ('coverImage' in input && input.coverImage !== undefined)
-      update.coverImage = input.coverImage;
     if (input.status === 'archived') update.archived = true;
     return update;
   }
@@ -639,9 +524,6 @@ export class TaskService {
       reporterId: task.reporterId.toString(),
       labels: task.labels,
       dueDate: task.dueDate?.toISOString() ?? null,
-      startDate: task.startDate?.toISOString() ?? null,
-      estimate: task.estimate ?? null,
-      coverImage: task.coverImage ?? null,
       archived: task.archived,
       createdBy: task.createdBy.toString(),
       createdAt: task.createdAt.toISOString(),

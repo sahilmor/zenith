@@ -277,63 +277,6 @@ describe('Task and Subtask module', () => {
     expect(await subtasks.nextOrder(task._id)).toBe(1);
   });
 
-  it('filters, sorts, paginates, and bulk-updates advanced task lists', async () => {
-    const user = await createUser('owner@example.com');
-    const { workspace, columns } = await createBoardWithColumns(user);
-    const firstColumn = columns[0];
-    if (!firstColumn) throw new Error('Expected default column');
-    const app = createApp();
-    const oldTask = await request(app)
-      .post(`/api/columns/${firstColumn.id}/tasks`)
-      .set('Authorization', bearer(user))
-      .send({
-        title: 'Old launch item',
-        priority: 'low',
-        labels: ['launch'],
-        dueDate: '2026-01-01T12:00:00.000Z',
-      })
-      .expect(201);
-    const urgentTask = await request(app)
-      .post(`/api/columns/${firstColumn.id}/tasks`)
-      .set('Authorization', bearer(user))
-      .send({
-        title: 'Urgent launch item',
-        priority: 'urgent',
-        labels: ['launch'],
-        dueDate: '2026-01-02T12:00:00.000Z',
-      })
-      .expect(201);
-
-    const listed = await request(app)
-      .get(
-        `/api/tasks?workspaceId=${workspace.id}&labels=launch&sort=dueDate&direction=asc&limit=1`,
-      )
-      .set('Authorization', bearer(user))
-      .expect(200);
-
-    expect(listed.body.data.items).toHaveLength(1);
-    expect(listed.body.data.items[0].id).toBe(oldTask.body.data.id);
-    expect(listed.body.data.total).toBe(2);
-    expect(listed.body.data.hasMore).toBe(true);
-
-    await request(app)
-      .patch('/api/tasks/bulk')
-      .set('Authorization', bearer(user))
-      .send({
-        taskIds: [oldTask.body.data.id, urgentTask.body.data.id],
-        priority: 'high',
-        dueDate: '2026-01-03T12:00:00.000Z',
-      })
-      .expect(200);
-
-    expect(
-      await TaskModel.countDocuments({
-        _id: { $in: [oldTask.body.data.id, urgentTask.body.data.id] },
-        priority: 'high',
-      }),
-    ).toBe(2);
-  });
-
   it('validates API input and enforces permissions', async () => {
     const owner = await createUser('owner@example.com');
     const guest = await createUser('guest@example.com');

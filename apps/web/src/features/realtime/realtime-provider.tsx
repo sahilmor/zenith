@@ -108,7 +108,6 @@ export function RealtimeProvider({ children }: Readonly<{ children: ReactNode }>
       }
       if (payload.resource === 'task' && payload.boardId) {
         void queryClient.invalidateQueries({ queryKey: ['columns'] });
-        void queryClient.invalidateQueries({ queryKey: ['tasks', 'list'] });
       }
       if (payload.taskId) {
         void queryClient.invalidateQueries({ queryKey: taskKeys.detail(payload.taskId) });

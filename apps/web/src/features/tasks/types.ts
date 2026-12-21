@@ -4,7 +4,6 @@ import type {
   TaskAttachmentSummary,
   TaskCommentSummary,
   TaskLabelSummary,
-  TaskListSummary,
   TaskPriority,
   TaskStatus,
   TaskSummary,
@@ -12,7 +11,6 @@ import type {
 } from '@pm/types';
 
 export type Task = TaskSummary;
-export type TaskList = TaskListSummary;
 export type Subtask = SubtaskSummary;
 export type TaskComment = TaskCommentSummary;
 export type TaskAttachment = TaskAttachmentSummary;
@@ -29,9 +27,6 @@ export interface CreateTaskInput {
   assigneeIds?: string[];
   labels?: string[];
   dueDate?: string | null;
-  startDate?: string | null;
-  estimate?: number | null;
-  coverImage?: string | null;
 }
 
 export interface UpdateTaskInput {
@@ -43,43 +38,6 @@ export interface UpdateTaskInput {
   assigneeIds?: string[];
   labels?: string[];
   dueDate?: string | null;
-  startDate?: string | null;
-  estimate?: number | null;
-  coverImage?: string | null;
-}
-
-export interface TaskFilters {
-  page?: number | undefined;
-  limit?: number | undefined;
-  workspaceId?: string | undefined;
-  projectId?: string | undefined;
-  boardId?: string | undefined;
-  columnId?: string | undefined;
-  status?: TaskStatus | undefined;
-  priority?: TaskPriority | undefined;
-  assigneeId?: string | undefined;
-  reporterId?: string | undefined;
-  createdBy?: string | undefined;
-  watchingUserId?: string | undefined;
-  labels?: string[] | undefined;
-  dueFrom?: string | undefined;
-  dueTo?: string | undefined;
-  archived?: boolean | undefined;
-  search?: string | undefined;
-  sort?: 'priority' | 'dueDate' | 'createdAt' | 'updatedAt' | 'title' | 'manual' | undefined;
-  direction?: 'asc' | 'desc' | undefined;
-}
-
-export interface BulkUpdateTasksInput {
-  taskIds: string[];
-  columnId?: string;
-  priority?: TaskPriority;
-  status?: TaskStatus;
-  assigneeIds?: string[];
-  labels?: string[];
-  dueDate?: string | null;
-  startDate?: string | null;
-  archived?: boolean;
 }
 
 export interface ReorderTaskColumnInput {
