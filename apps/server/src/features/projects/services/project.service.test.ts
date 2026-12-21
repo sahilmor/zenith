@@ -4,6 +4,11 @@ import { MongoMemoryServer } from 'mongodb-memory-server';
 import { UserModel, type UserDocument } from '../../users/models/user.model.js';
 import { WorkspaceService } from '../../workspaces/services/workspace.service.js';
 import { WorkspaceMemberModel } from '../../workspaces/models/workspace-member.model.js';
+import { BoardModel } from '../../boards/models/board.model.js';
+import { ColumnModel } from '../../boards/models/column.model.js';
+import { SubtaskModel } from '../../tasks/models/subtask.model.js';
+import { TaskModel } from '../../tasks/models/task.model.js';
+import { TaskService } from '../../tasks/services/task.service.js';
 import { ProjectModel } from '../models/project.model.js';
 import { ProjectService } from './project.service.js';
 
@@ -113,7 +118,7 @@ describe('ProjectService', () => {
       }),
     ).rejects.toThrow('Project manager access required');
 
-    expect(projects).toHaveLength(1);
+    expect(projects.map((project) => project.key).sort()).toEqual(['MAIN', 'WEB']);
   });
 
   it('prevents updates to archived projects and restores them', async () => {
@@ -143,6 +148,49 @@ describe('ProjectService', () => {
 
     expect(archived.status).toBe('archived');
     expect(restored.status).toBe('active');
-    expect(await ProjectModel.countDocuments()).toBe(1);
+    expect(await ProjectModel.countDocuments({ key: 'OPS' })).toBe(1);
+  });
+
+  it('deletes a project with its board and tasks, and nothing else', async () => {
+    const user = await createUser('owner@example.com');
+    const projectService = new ProjectService();
+    const workspace = await new WorkspaceService().createWorkspace(user._id, {
+      name: 'Acme',
+      visibility: 'private',
+    });
+    const [kept] = await projectService.listProjects(
+      new mongoose.Types.ObjectId(workspace.id),
+      user._id,
+    );
+    const doomed = await projectService.createProject(
+      new mongoose.Types.ObjectId(workspace.id),
+      user._id,
+      { name: 'Doomed', key: 'DOOM', visibility: 'private' },
+    );
+    const tasks = new TaskService();
+    for (const project of [kept, doomed]) {
+      const board = await BoardModel.findOne({ projectId: project?.id });
+      const column = await ColumnModel.findOne({ boardId: board?._id });
+      if (!column) throw new Error('Expected default column');
+      const task = await tasks.createTask(column._id, user._id, {
+        title: 'A task',
+        priority: 'medium',
+        status: 'open',
+        assigneeIds: [],
+        labels: [],
+      });
+      await tasks.createSubtask(new mongoose.Types.ObjectId(task.id), user._id, {
+        title: 'A step',
+        completed: false,
+      });
+    }
+
+    await projectService.deleteProject(new mongoose.Types.ObjectId(doomed.id), user._id);
+
+    expect((await ProjectModel.find()).map((project) => project.id)).toEqual([kept?.id]);
+    expect(await BoardModel.countDocuments()).toBe(1);
+    expect(await ColumnModel.countDocuments()).toBe(4);
+    expect(await TaskModel.countDocuments()).toBe(1);
+    expect(await SubtaskModel.countDocuments()).toBe(1);
   });
 });

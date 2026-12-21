@@ -17,54 +17,12 @@ const paramObjectId = (value: string | undefined): Types.ObjectId => {
   return new Types.ObjectId(value);
 };
 
-export const createBoard: RequestHandler = asyncHandler(async (request, response) => {
-  const board = await boardService.createBoard(
+export const getProjectBoard: RequestHandler = asyncHandler(async (request, response) => {
+  const board = await boardService.getProjectBoard(
     paramObjectId(request.params.projectId),
-    requireUserId(request),
-    request.body,
-  );
-  sendSuccess(response, 201, 'Board created', board);
-});
-
-export const listBoards: RequestHandler = asyncHandler(async (request, response) => {
-  const boards = await boardService.listBoards(
-    paramObjectId(request.params.projectId),
-    requireUserId(request),
-  );
-  sendSuccess(response, 200, 'Boards retrieved', boards);
-});
-
-export const getBoard: RequestHandler = asyncHandler(async (request, response) => {
-  const board = await boardService.getBoard(
-    paramObjectId(request.params.boardId),
     requireUserId(request),
   );
   sendSuccess(response, 200, 'Board retrieved', board);
-});
-
-export const updateBoard: RequestHandler = asyncHandler(async (request, response) => {
-  const board = await boardService.updateBoard(
-    paramObjectId(request.params.boardId),
-    requireUserId(request),
-    request.body,
-  );
-  sendSuccess(response, 200, 'Board updated', board);
-});
-
-export const archiveBoard: RequestHandler = asyncHandler(async (request, response) => {
-  const board = await boardService.archiveBoard(
-    paramObjectId(request.params.boardId),
-    requireUserId(request),
-  );
-  sendSuccess(response, 200, 'Board archived', board);
-});
-
-export const restoreBoard: RequestHandler = asyncHandler(async (request, response) => {
-  const board = await boardService.restoreBoard(
-    paramObjectId(request.params.boardId),
-    requireUserId(request),
-  );
-  sendSuccess(response, 200, 'Board restored', board);
 });
 
 export const createColumn: RequestHandler = asyncHandler(async (request, response) => {
@@ -96,13 +54,4 @@ export const updateColumn: RequestHandler = asyncHandler(async (request, respons
 export const deleteColumn: RequestHandler = asyncHandler(async (request, response) => {
   await boardService.deleteColumn(paramObjectId(request.params.columnId), requireUserId(request));
   sendSuccess(response, 200, 'Column deleted');
-});
-
-export const reorderColumns: RequestHandler = asyncHandler(async (request, response) => {
-  const columns = await boardService.reorderColumns(
-    paramObjectId(request.params.boardId),
-    requireUserId(request),
-    request.body,
-  );
-  sendSuccess(response, 200, 'Columns reordered', columns);
 });

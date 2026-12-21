@@ -428,7 +428,6 @@ export class TaskService {
     userId: Types.ObjectId,
   ): Promise<BoardDocument> {
     const board = await this.requireBoardAccess(boardId, userId);
-    this.ensureBoardActive(board);
     await requireWorkspaceRole(
       this.workspaces,
       board.workspaceId,
@@ -477,10 +476,6 @@ export class TaskService {
     if (!subtask) throw new NotFoundError('Subtask not found');
     const task = await this.requireTaskWriteAccess(subtask.taskId, userId);
     return { task, subtask };
-  }
-
-  private ensureBoardActive(board: BoardDocument): void {
-    if (board.archived) throw new ForbiddenError('Archived boards cannot be modified');
   }
 
   private ensureColumnActive(column: ColumnDocument): void {

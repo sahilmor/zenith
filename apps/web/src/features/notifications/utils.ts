@@ -13,7 +13,7 @@ export const relativeTime = (value: string): string => {
 
 export const notificationHref = (notification: Notification): string => {
   if (notification.taskId && notification.projectId)
-    return `/dashboard/projects/${notification.projectId}/boards?taskId=${notification.taskId}`;
+    return `/dashboard/projects/${notification.projectId}?taskId=${notification.taskId}`;
   if (notification.projectId) return `/dashboard/projects/${notification.projectId}`;
   if (notification.workspaceId) return '/dashboard/projects';
   return '/dashboard';

@@ -1,8 +1,10 @@
 import type { BoardSummary, ColumnSummary, WorkspaceRole } from '@pm/types';
-import { Types } from 'mongoose';
+import type { Types } from 'mongoose';
+import type { ProjectDocument } from '../../projects/models/project.model.js';
 import { ProjectRepository } from '../../projects/repositories/project.repository.js';
+import { TaskModel } from '../../tasks/models/task.model.js';
 import { WorkspaceRepository } from '../../workspaces/repositories/workspace.repository.js';
-import { ForbiddenError, NotFoundError } from '../../../utils/app-error.js';
+import { ConflictError, NotFoundError } from '../../../utils/app-error.js';
 import {
   requireWorkspaceMembership,
   requireWorkspaceRole,
@@ -11,13 +13,7 @@ import { realtimeService } from '../../../sockets/realtime.service.js';
 import type { BoardDocument } from '../models/board.model.js';
 import type { ColumnDocument } from '../models/column.model.js';
 import { BoardRepository, ColumnRepository } from '../repositories/board.repository.js';
-import type {
-  CreateBoardInput,
-  CreateColumnInput,
-  ReorderColumnsInput,
-  UpdateBoardInput,
-  UpdateColumnInput,
-} from '../validation/board.validation.js';
+import type { CreateColumnInput, UpdateColumnInput } from '../validation/board.validation.js';
 
 const boardWriteRoles = new Set<WorkspaceRole>(['owner', 'admin', 'manager']);
 const defaultColumns = [
@@ -35,125 +31,30 @@ export class BoardService {
     private readonly workspaces = new WorkspaceRepository(),
   ) {}
 
-  public async createBoard(
+  /** Every project has one board. Older projects may have several, or none yet. */
+  public async getProjectBoard(
     projectId: Types.ObjectId,
     userId: Types.ObjectId,
-    input: CreateBoardInput,
   ): Promise<BoardSummary> {
-    const project = await this.requireProject(projectId);
-    await requireWorkspaceRole(
-      this.workspaces,
-      project.workspaceId,
-      userId,
-      boardWriteRoles,
-      'Board manager access required',
-    );
-    const board = await this.boards.create({
-      workspaceId: project.workspaceId,
-      projectId,
-      name: input.name,
-      description: input.description ?? null,
-      isDefault: input.isDefault,
-      createdBy: userId,
-    });
-    await this.columns.insertMany(
-      defaultColumns.map((column, order) => ({
-        boardId: board._id,
-        name: column.name,
-        color: column.color,
-        order,
-      })),
-    );
-    const summary = this.toBoardSummary(board);
-    realtimeService.emitMutation({
-      resource: 'board',
-      action: 'created',
-      workspaceId: summary.workspaceId,
-      projectId: summary.projectId,
-      boardId: summary.id,
-      actorId: userId.toString(),
-      data: summary,
-    });
-    return summary;
-  }
-
-  public async listBoards(
-    projectId: Types.ObjectId,
-    userId: Types.ObjectId,
-  ): Promise<BoardSummary[]> {
-    const project = await this.requireProject(projectId);
+    const project = await this.projects.findById(projectId);
+    if (!project) throw new NotFoundError('Project not found');
     await requireWorkspaceMembership(this.workspaces, project.workspaceId, userId);
-    const boards = await this.boards.listByProject(projectId);
-    return boards.map((board) => this.toBoardSummary(board));
-  }
-
-  public async getBoard(boardId: Types.ObjectId, userId: Types.ObjectId): Promise<BoardSummary> {
-    const board = await this.requireBoardAccess(boardId, userId);
+    const board = (await this.boards.findByProject(projectId)) ?? (await this.createBoard(project));
     return this.toBoardSummary(board);
   }
 
-  public async updateBoard(
-    boardId: Types.ObjectId,
-    userId: Types.ObjectId,
-    input: UpdateBoardInput,
-  ): Promise<BoardSummary> {
-    const board = await this.requireBoardWriteAccess(boardId, userId);
-    this.ensureBoardActive(board);
-    const updated = await this.boards.update(boardId, input);
-    if (!updated) throw new NotFoundError('Board not found');
-    const summary = this.toBoardSummary(updated);
-    realtimeService.emitMutation({
-      resource: 'board',
-      action: 'updated',
-      workspaceId: summary.workspaceId,
-      projectId: summary.projectId,
-      boardId: summary.id,
-      actorId: userId.toString(),
-      data: summary,
+  public async createBoard(project: ProjectDocument): Promise<BoardDocument> {
+    const board = await this.boards.create({
+      workspaceId: project.workspaceId,
+      projectId: project._id,
+      name: project.name,
+      isDefault: true,
+      createdBy: project.createdBy,
     });
-    return summary;
-  }
-
-  public async archiveBoard(
-    boardId: Types.ObjectId,
-    userId: Types.ObjectId,
-  ): Promise<BoardSummary> {
-    const board = await this.requireBoardWriteAccess(boardId, userId);
-    if (board.archived) return this.toBoardSummary(board);
-    const updated = await this.boards.update(boardId, { archived: true });
-    if (!updated) throw new NotFoundError('Board not found');
-    const summary = this.toBoardSummary(updated);
-    realtimeService.emitMutation({
-      resource: 'board',
-      action: 'archived',
-      workspaceId: summary.workspaceId,
-      projectId: summary.projectId,
-      boardId: summary.id,
-      actorId: userId.toString(),
-      data: summary,
-    });
-    return summary;
-  }
-
-  public async restoreBoard(
-    boardId: Types.ObjectId,
-    userId: Types.ObjectId,
-  ): Promise<BoardSummary> {
-    const board = await this.requireBoardWriteAccess(boardId, userId);
-    if (!board.archived) return this.toBoardSummary(board);
-    const updated = await this.boards.update(boardId, { archived: false });
-    if (!updated) throw new NotFoundError('Board not found');
-    const summary = this.toBoardSummary(updated);
-    realtimeService.emitMutation({
-      resource: 'board',
-      action: 'restored',
-      workspaceId: summary.workspaceId,
-      projectId: summary.projectId,
-      boardId: summary.id,
-      actorId: userId.toString(),
-      data: summary,
-    });
-    return summary;
+    await this.columns.insertMany(
+      defaultColumns.map((column, order) => ({ boardId: board._id, ...column, order })),
+    );
+    return board;
   }
 
   public async createColumn(
@@ -162,7 +63,6 @@ export class BoardService {
     input: CreateColumnInput,
   ): Promise<ColumnSummary> {
     const board = await this.requireBoardWriteAccess(boardId, userId);
-    this.ensureBoardActive(board);
     const order = await this.columns.nextOrder(boardId);
     const column = await this.columns.create({
       boardId,
@@ -199,7 +99,6 @@ export class BoardService {
     input: UpdateColumnInput,
   ): Promise<ColumnSummary> {
     const { board } = await this.requireColumnWriteAccess(columnId, userId);
-    this.ensureBoardActive(board);
     const updated = await this.columns.update(columnId, input);
     if (!updated) throw new NotFoundError('Column not found');
     const summary = this.toColumnSummary(updated);
@@ -217,7 +116,8 @@ export class BoardService {
 
   public async deleteColumn(columnId: Types.ObjectId, userId: Types.ObjectId): Promise<void> {
     const { board, column } = await this.requireColumnWriteAccess(columnId, userId);
-    this.ensureBoardActive(board);
+    if (await TaskModel.exists({ columnId, archived: false }))
+      throw new ConflictError('Move or archive the tasks in this column first');
     await this.columns.update(columnId, { archived: true });
     realtimeService.emitMutation({
       resource: 'column',
@@ -228,45 +128,6 @@ export class BoardService {
       actorId: userId.toString(),
       data: { columnId: column.id },
     });
-  }
-
-  public async reorderColumns(
-    boardId: Types.ObjectId,
-    userId: Types.ObjectId,
-    input: ReorderColumnsInput,
-  ): Promise<ColumnSummary[]> {
-    const board = await this.requireBoardWriteAccess(boardId, userId);
-    this.ensureBoardActive(board);
-    const existing = await this.columns.listByBoard(boardId);
-    const existingIds = new Set(existing.map((column) => column.id));
-    if (input.columnIds.some((columnId) => !existingIds.has(columnId))) {
-      throw new NotFoundError('Column not found in board');
-    }
-    await Promise.all(
-      input.columnIds.map((columnId, order) =>
-        this.columns.updateOrder(new Types.ObjectId(columnId), order),
-      ),
-    );
-    const reordered = await this.columns.listByBoard(boardId);
-    const summaries = reordered.map((column) => this.toColumnSummary(column));
-    realtimeService.emitMutation({
-      resource: 'column',
-      action: 'reordered',
-      workspaceId: board.workspaceId.toString(),
-      projectId: board.projectId.toString(),
-      boardId: board.id,
-      actorId: userId.toString(),
-      data: summaries,
-    });
-    return summaries;
-  }
-
-  private async requireProject(projectId: Types.ObjectId) {
-    const project = await this.projects.findById(projectId);
-    if (!project) throw new NotFoundError('Project not found');
-    if (project.status === 'archived')
-      throw new ForbiddenError('Archived projects cannot be modified');
-    return project;
   }
 
   private async requireBoardAccess(
@@ -305,22 +166,11 @@ export class BoardService {
     return { board, column };
   }
 
-  private ensureBoardActive(board: BoardDocument): void {
-    if (board.archived) throw new ForbiddenError('Archived boards cannot be modified');
-  }
-
   private toBoardSummary(board: BoardDocument): BoardSummary {
     return {
       id: board.id,
       workspaceId: board.workspaceId.toString(),
       projectId: board.projectId.toString(),
-      name: board.name,
-      description: board.description ?? null,
-      isDefault: board.isDefault,
-      archived: board.archived,
-      createdBy: board.createdBy.toString(),
-      createdAt: board.createdAt.toISOString(),
-      updatedAt: board.updatedAt.toISOString(),
     };
   }
 

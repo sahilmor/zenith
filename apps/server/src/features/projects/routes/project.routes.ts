@@ -14,18 +14,13 @@ import {
   restoreProjectSchema,
   updateProjectSchema,
 } from '../validation/project.validation.js';
-import { createBoard, listBoards } from '../../boards/controllers/board.controller.js';
-import {
-  createBoardSchema,
-  projectBoardParamsSchema,
-} from '../../boards/validation/board.validation.js';
+import { getProjectBoard } from '../../boards/controllers/board.controller.js';
 
 export const projectRouter = Router();
 
 projectRouter.use(verifyToken);
 
-projectRouter.post('/:projectId/boards', validate(createBoardSchema), createBoard);
-projectRouter.get('/:projectId/boards', validate(projectBoardParamsSchema), listBoards);
+projectRouter.get('/:projectId/board', validate(projectParamsSchema), getProjectBoard);
 projectRouter.get('/:projectId', validate(projectParamsSchema), getProject);
 projectRouter.patch('/:projectId', validate(updateProjectSchema), updateProject);
 projectRouter.delete('/:projectId', validate(projectParamsSchema), deleteProject);

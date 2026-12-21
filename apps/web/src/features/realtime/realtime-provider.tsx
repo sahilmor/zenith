@@ -76,7 +76,6 @@ export function RealtimeProvider({ children }: Readonly<{ children: ReactNode }>
         });
       }
       if (payload.boardId) {
-        void queryClient.invalidateQueries({ queryKey: boardKeys.detail(payload.boardId) });
         void queryClient.invalidateQueries({ queryKey: boardKeys.columns(payload.boardId) });
       }
       if (payload.resource === 'task' && payload.boardId) {

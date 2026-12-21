@@ -10,7 +10,8 @@ import { WorkspaceMemberModel } from '../../workspaces/models/workspace-member.m
 import { WorkspaceService } from '../../workspaces/services/workspace.service.js';
 import { BoardModel } from '../models/board.model.js';
 import { ColumnModel } from '../models/column.model.js';
-import { BoardRepository, ColumnRepository } from '../repositories/board.repository.js';
+import { TaskModel } from '../../tasks/models/task.model.js';
+import { TaskService } from '../../tasks/services/task.service.js';
 import { BoardService } from './board.service.js';
 
 const tokens = new TokenService();
@@ -55,128 +56,75 @@ describe('Board and Column module', () => {
     await mongo.stop();
   });
 
-  it('creates a board with default columns', async () => {
+  it('gives every project one board with default columns', async () => {
     const user = await createUser('owner@example.com');
     const { project } = await createWorkspaceProject(user);
     const service = new BoardService();
+    const projectId = new mongoose.Types.ObjectId(project.id);
 
-    const board = await service.createBoard(new mongoose.Types.ObjectId(project.id), user._id, {
-      name: 'Delivery',
-      description: null,
-      isDefault: true,
-    });
+    const board = await service.getProjectBoard(projectId, user._id);
+    const again = await service.getProjectBoard(projectId, user._id);
     const columns = await ColumnModel.find({ boardId: board.id }).sort({ order: 1 });
 
-    expect(board.name).toBe('Delivery');
-    expect(board.isDefault).toBe(true);
+    expect(again.id).toBe(board.id);
+    expect(await BoardModel.countDocuments({ projectId })).toBe(1);
     expect(columns.map((column) => column.name)).toEqual(['Todo', 'In Progress', 'Review', 'Done']);
   });
 
-  it('renames, archives, and restores boards', async () => {
+  it('picks one board for older projects that have several, or none', async () => {
     const user = await createUser('owner@example.com');
-    const { project } = await createWorkspaceProject(user);
+    const { workspace, project } = await createWorkspaceProject(user);
     const service = new BoardService();
-    const board = await service.createBoard(new mongoose.Types.ObjectId(project.id), user._id, {
-      name: 'Delivery',
-      isDefault: false,
-    });
+    const projectId = new mongoose.Types.ObjectId(project.id);
+    const base = { workspaceId: workspace.id, projectId, createdBy: user._id };
+    await BoardModel.deleteMany({ projectId });
+    await BoardModel.create({ ...base, name: 'Archived', isDefault: true, archived: true });
+    await BoardModel.create({ ...base, name: 'Oldest' });
+    const preferred = await BoardModel.create({ ...base, name: 'Default', isDefault: true });
 
-    const renamed = await service.updateBoard(new mongoose.Types.ObjectId(board.id), user._id, {
-      name: 'Roadmap',
-    });
-    const archived = await service.archiveBoard(new mongoose.Types.ObjectId(board.id), user._id);
-    await expect(
-      service.updateBoard(new mongoose.Types.ObjectId(board.id), user._id, { name: 'Blocked' }),
-    ).rejects.toThrow('Archived boards cannot be modified');
-    const restored = await service.restoreBoard(new mongoose.Types.ObjectId(board.id), user._id);
+    expect((await service.getProjectBoard(projectId, user._id)).id).toBe(preferred.id);
 
-    expect(renamed.name).toBe('Roadmap');
-    expect(archived.archived).toBe(true);
-    expect(restored.archived).toBe(false);
+    await BoardModel.deleteMany({ projectId });
+    const created = await service.getProjectBoard(projectId, user._id);
+    expect(await ColumnModel.countDocuments({ boardId: created.id })).toBe(4);
   });
 
-  it('creates, renames, soft-deletes, and reorders columns', async () => {
+  it('renames columns, and only archives them once they are empty', async () => {
     const user = await createUser('owner@example.com');
     const { project } = await createWorkspaceProject(user);
     const service = new BoardService();
-    const board = await service.createBoard(new mongoose.Types.ObjectId(project.id), user._id, {
-      name: 'Delivery',
-      isDefault: false,
-    });
-
+    const board = await service.getProjectBoard(new mongoose.Types.ObjectId(project.id), user._id);
     const custom = await service.createColumn(new mongoose.Types.ObjectId(board.id), user._id, {
       name: 'QA',
       color: '#a855f7',
       limit: 3,
     });
-    const renamed = await service.updateColumn(new mongoose.Types.ObjectId(custom.id), user._id, {
-      name: 'Quality',
-    });
-    const columns = await service.listColumns(new mongoose.Types.ObjectId(board.id), user._id);
-    const reordered = await service.reorderColumns(
-      new mongoose.Types.ObjectId(board.id),
-      user._id,
-      {
-        columnIds: columns.map((column) => column.id).reverse(),
-      },
-    );
-    await service.deleteColumn(new mongoose.Types.ObjectId(custom.id), user._id);
-    const deleted = await ColumnModel.findById(custom.id);
-
+    const columnId = new mongoose.Types.ObjectId(custom.id);
+    const renamed = await service.updateColumn(columnId, user._id, { name: 'Quality' });
     expect(renamed.name).toBe('Quality');
-    expect(reordered[0]?.id).toBe(columns.at(-1)?.id);
-    expect(deleted?.archived).toBe(true);
+
+    const tasks = new TaskService();
+    const task = await tasks.createTask(columnId, user._id, {
+      title: 'Still here',
+      priority: 'medium',
+      status: 'open',
+      assigneeIds: [],
+      labels: [],
+    });
+    await expect(service.deleteColumn(columnId, user._id)).rejects.toThrow(
+      'Move or archive the tasks in this column first',
+    );
+
+    await tasks.archiveTask(new mongoose.Types.ObjectId(task.id), user._id);
+    await service.deleteColumn(columnId, user._id);
+    expect((await ColumnModel.findById(columnId))?.archived).toBe(true);
+    expect(await TaskModel.countDocuments()).toBe(1);
   });
 
-  it('allows members to view boards but not manage them', async () => {
+  it('lets members view the board but not manage its columns', async () => {
     const owner = await createUser('owner@example.com');
     const member = await createUser('member@example.com');
-    const { workspace, project } = await createWorkspaceProject(owner);
-    const service = new BoardService();
-    await WorkspaceMemberModel.create({
-      workspaceId: workspace.id,
-      userId: member._id,
-      role: 'member',
-      status: 'active',
-      joinedAt: new Date(),
-    });
-    await service.createBoard(new mongoose.Types.ObjectId(project.id), owner._id, {
-      name: 'Delivery',
-      isDefault: false,
-    });
-
-    const visible = await service.listBoards(new mongoose.Types.ObjectId(project.id), member._id);
-    await expect(
-      service.createBoard(new mongoose.Types.ObjectId(project.id), member._id, {
-        name: 'Member Board',
-        isDefault: false,
-      }),
-    ).rejects.toThrow('Board manager access required');
-
-    expect(visible).toHaveLength(1);
-  });
-
-  it('supports board and column repositories', async () => {
-    const user = await createUser('owner@example.com');
-    const { workspace, project } = await createWorkspaceProject(user);
-    const boards = new BoardRepository();
-    const columns = new ColumnRepository();
-    const board = await boards.create({
-      workspaceId: new mongoose.Types.ObjectId(workspace.id),
-      projectId: new mongoose.Types.ObjectId(project.id),
-      name: 'Repository Board',
-      createdBy: user._id,
-    });
-    const column = await columns.create({ boardId: board._id, name: 'Backlog', order: 0 });
-
-    expect(await boards.findById(board._id)).toBeTruthy();
-    expect(await columns.findById(column._id)).toBeTruthy();
-    expect(await columns.nextOrder(board._id)).toBe(1);
-  });
-
-  it('validates API input and enforces authorization', async () => {
-    const owner = await createUser('owner@example.com');
-    const member = await createUser('member@example.com');
+    const outsider = await createUser('outsider@example.com');
     const { workspace, project } = await createWorkspaceProject(owner);
     await WorkspaceMemberModel.create({
       workspaceId: workspace.id,
@@ -187,41 +135,25 @@ describe('Board and Column module', () => {
     });
     const app = createApp();
 
-    await request(app)
-      .post(`/api/projects/${project.id}/boards`)
-      .set('Authorization', bearer(owner))
-      .send({ name: 'A' })
-      .expect(400);
-
-    await request(app)
-      .post(`/api/projects/${project.id}/boards`)
-      .set('Authorization', bearer(member))
-      .send({ name: 'Member Board' })
-      .expect(403);
-
-    const created = await request(app)
-      .post(`/api/projects/${project.id}/boards`)
-      .set('Authorization', bearer(owner))
-      .send({ name: 'Delivery' })
-      .expect(201);
-    const boardId = created.body.data.id as string;
-
-    await request(app)
-      .get(`/api/projects/${project.id}/boards`)
+    const board = await request(app)
+      .get(`/api/projects/${project.id}/board`)
       .set('Authorization', bearer(member))
       .expect(200);
+    const boardId = board.body.data.id as string;
 
+    await request(app)
+      .get(`/api/projects/${project.id}/board`)
+      .set('Authorization', bearer(outsider))
+      .expect(403);
+    await request(app)
+      .post(`/api/boards/${boardId}/columns`)
+      .set('Authorization', bearer(member))
+      .send({ name: 'QA' })
+      .expect(403);
     await request(app)
       .post(`/api/boards/${boardId}/columns`)
       .set('Authorization', bearer(owner))
       .send({ name: 'QA', color: 'purple' })
       .expect(400);
-
-    await request(app)
-      .post(`/api/boards/${boardId}/archive`)
-      .set('Authorization', bearer(owner))
-      .expect(200);
-
-    expect(await BoardModel.findById(boardId)).toMatchObject({ archived: true });
   });
 });

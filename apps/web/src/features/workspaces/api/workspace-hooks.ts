@@ -40,6 +40,10 @@ export function useWorkspace(workspaceId: string | null | undefined, enabled = t
   });
 }
 
+export function useWorkspaceRole(workspaceId: string | null | undefined) {
+  return useWorkspaces().data?.find((workspace) => workspace.id === workspaceId)?.currentUserRole;
+}
+
 export function useCreateWorkspace() {
   const queryClient = useQueryClient();
   return useMutation({

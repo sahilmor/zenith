@@ -7,7 +7,6 @@ export class BoardRepository {
     workspaceId: Types.ObjectId;
     projectId: Types.ObjectId;
     name: string;
-    description?: string | null;
     isDefault?: boolean;
     createdBy: Types.ObjectId;
   }): Promise<BoardDocument> {
@@ -18,19 +17,11 @@ export class BoardRepository {
     return BoardModel.findById(boardId).exec() as Promise<BoardDocument | null>;
   }
 
-  public async listByProject(projectId: Types.ObjectId): Promise<BoardDocument[]> {
-    return BoardModel.find({ projectId }).sort({ archived: 1, updatedAt: -1 }).exec() as Promise<
-      BoardDocument[]
-    >;
-  }
-
-  public async update(
-    boardId: Types.ObjectId,
-    update: Record<string, unknown>,
-  ): Promise<BoardDocument | null> {
-    return BoardModel.findByIdAndUpdate(boardId, update, {
-      new: true,
-    }).exec() as Promise<BoardDocument | null>;
+  /** Prefers an active, default board, then the oldest, so everyone gets the same one. */
+  public async findByProject(projectId: Types.ObjectId): Promise<BoardDocument | null> {
+    return BoardModel.findOne({ projectId })
+      .sort({ archived: 1, isDefault: -1, createdAt: 1 })
+      .exec() as Promise<BoardDocument | null>;
   }
 }
 
@@ -77,9 +68,5 @@ export class ColumnRepository {
     return ColumnModel.findByIdAndUpdate(columnId, update, {
       new: true,
     }).exec() as Promise<ColumnDocument | null>;
-  }
-
-  public async updateOrder(columnId: Types.ObjectId, order: number): Promise<void> {
-    await ColumnModel.updateOne({ _id: columnId }, { order }).exec();
   }
 }

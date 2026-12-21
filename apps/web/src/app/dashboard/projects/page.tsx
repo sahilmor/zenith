@@ -12,12 +12,15 @@ import { Card } from '@/components/ui/card';
 import { useProjects } from '@/features/projects/api/project-hooks';
 import { CreateProjectDialog } from '@/features/projects/components/create-project-dialog';
 import { ProjectBadge } from '@/features/projects/components/project-badge';
+import { useWorkspaceRole } from '@/features/workspaces/api/workspace-hooks';
 import { useWorkspaceStore } from '@/stores/workspace-store';
 
 export default function ProjectsPage() {
   const [createOpen, setCreateOpen] = useState(false);
   const workspaceId = useWorkspaceStore((state) => state.currentWorkspaceId);
   const projects = useProjects(workspaceId);
+  const role = useWorkspaceRole(workspaceId);
+  const canManage = ['owner', 'admin', 'manager'].includes(role ?? '');
   const items = projects.data ?? [];
 
   return (
@@ -26,12 +29,14 @@ export default function ProjectsPage() {
         <PageHeader
           eyebrow="Workspace"
           title="Projects"
-          description="Create and organize workspace projects, boards, and task workflows."
+          description="Each project has one shared board."
           actions={
-            <Button onClick={() => setCreateOpen(true)} disabled={!workspaceId}>
-              <Plus className="size-4" />
-              New project
-            </Button>
+            canManage ? (
+              <Button onClick={() => setCreateOpen(true)}>
+                <Plus className="size-4" />
+                New project
+              </Button>
+            ) : null
           }
         />
         {projects.isLoading ? (
@@ -49,22 +54,18 @@ export default function ProjectsPage() {
         ) : items.length > 0 ? (
           <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             {items.map((project) => (
-              <Card
-                key={project.id}
-                className="group rounded-lg p-5 transition hover:bg-white/[0.06]"
-              >
+              <Card key={project.id} className="rounded-lg p-5 transition hover:bg-white/[0.06]">
                 <div className="flex items-start justify-between gap-4">
                   <Link href={`/dashboard/projects/${project.id}`} className="flex min-w-0 gap-3">
                     <ProjectBadge name={project.name} icon={project.icon} color={project.color} />
                     <div className="min-w-0">
                       <h2 className="truncate font-semibold">{project.name}</h2>
-                      <p className="mt-1 text-xs text-slate-500">{project.key}</p>
                     </div>
                   </Link>
                   <Link
                     href={`/dashboard/projects/${project.id}/settings`}
-                    className="rounded-lg p-2 text-slate-500 opacity-0 transition hover:bg-white/10 hover:text-white group-hover:opacity-100"
-                    aria-label="Project settings"
+                    className="rounded-lg p-2 text-slate-500 transition hover:bg-white/10 hover:text-white"
+                    aria-label={`Settings for ${project.name}`}
                   >
                     <Settings className="size-4" />
                   </Link>
@@ -73,7 +74,7 @@ export default function ProjectsPage() {
                   {project.description ?? 'No description yet.'}
                 </p>
                 <div className="mt-5 flex items-center justify-between text-xs text-slate-500">
-                  <span className="capitalize">{project.visibility}</span>
+                  <span>{project.key}</span>
                   <span className="flex items-center gap-1 capitalize">
                     {project.status === 'archived' ? <Archive className="size-3.5" /> : null}
                     {project.status}
@@ -86,7 +87,7 @@ export default function ProjectsPage() {
           <EmptyState
             icon={<FolderKanban className="mx-auto size-8 text-emerald-300" />}
             title="No projects yet"
-            description="Create the first project for this workspace."
+            description="Create a project to get its board."
           />
         )}
       </div>

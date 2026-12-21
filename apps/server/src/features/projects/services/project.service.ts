@@ -8,6 +8,7 @@ import {
 } from '../../../utils/workspace-access.js';
 import { realtimeService } from '../../../sockets/realtime.service.js';
 import { WorkspaceMemberModel } from '../../workspaces/models/workspace-member.model.js';
+import { BoardService } from '../../boards/services/board.service.js';
 import { notificationService } from '../../notifications/services/notification.service.js';
 import type { ProjectDocument } from '../models/project.model.js';
 import { ProjectRepository } from '../repositories/project.repository.js';
@@ -19,6 +20,7 @@ export class ProjectService {
   public constructor(
     private readonly projects = new ProjectRepository(),
     private readonly workspaces = new WorkspaceRepository(),
+    private readonly boards = new BoardService(),
   ) {}
 
   public async createProject(
@@ -47,6 +49,7 @@ export class ProjectService {
       ownerId: userId,
       createdBy: userId,
     });
+    await this.boards.createBoard(project);
     const summary = this.toProjectSummary(project);
     realtimeService.emitMutation({
       resource: 'project',
@@ -162,7 +165,7 @@ export class ProjectService {
 
   public async deleteProject(projectId: Types.ObjectId, userId: Types.ObjectId): Promise<void> {
     const project = await this.requireProjectWriteAccess(projectId, userId);
-    await this.projects.delete(projectId);
+    await this.projects.deleteWithContents(projectId);
     realtimeService.emitMutation({
       resource: 'project',
       action: 'deleted',

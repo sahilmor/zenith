@@ -39,10 +39,10 @@ const createTaskFixture = async (user: UserDocument) => {
     user._id,
     { name: 'Web', key: 'WEB', visibility: 'private' },
   );
-  const board = await boardService.createBoard(new mongoose.Types.ObjectId(project.id), user._id, {
-    name: 'Delivery',
-    isDefault: true,
-  });
+  const board = await boardService.getProjectBoard(
+    new mongoose.Types.ObjectId(project.id),
+    user._id,
+  );
   const column = await ColumnModel.findOne({ boardId: board.id }).sort({ order: 1 });
   if (!column) throw new Error('Expected default column');
   const task = await taskService.createTask(column._id, user._id, {

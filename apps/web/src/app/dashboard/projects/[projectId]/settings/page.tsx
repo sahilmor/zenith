@@ -1,6 +1,5 @@
 'use client';
 
-import type { ProjectVisibility } from '@pm/types';
 import Link from 'next/link';
 import { ArrowLeft, Archive, RotateCcw, Save, Trash2 } from 'lucide-react';
 import { useParams, useRouter } from 'next/navigation';
@@ -35,29 +34,20 @@ export default function ProjectSettingsPage() {
   const [dangerAction, setDangerAction] = useState<DangerAction | null>(null);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
-  const [icon, setIcon] = useState('');
   const [color, setColor] = useState('#22c55e');
-  const [coverImage, setCoverImage] = useState('');
-  const [visibility, setVisibility] = useState<ProjectVisibility>('private');
 
   useEffect(() => {
     if (!project.data) return;
     setName(project.data.name);
     setDescription(project.data.description ?? '');
-    setIcon(project.data.icon ?? '');
     setColor(project.data.color ?? '#22c55e');
-    setCoverImage(project.data.coverImage ?? '');
-    setVisibility(project.data.visibility);
   }, [project.data]);
 
   const save = () => {
     updateProject.mutate({
       name,
       description: description.trim() ? description : null,
-      icon: icon.trim() ? icon : null,
       color,
-      coverImage: coverImage.trim() ? coverImage : null,
-      visibility,
     });
   };
 
@@ -95,18 +85,20 @@ export default function ProjectSettingsPage() {
             href={project.data ? `/dashboard/projects/${project.data.id}` : '/dashboard/projects'}
           >
             <ArrowLeft className="size-4" />
-            Project
+            Board
           </Link>
         </Button>
         <PageHeader
           eyebrow="Project"
           title="Settings"
-          description="Manage project identity, visibility, and lifecycle."
+          description="Rename, archive or delete this project."
           actions={
             <Button
               onClick={save}
               loading={updateProject.isPending}
-              disabled={!project.data || project.data.status === 'archived'}
+              disabled={
+                !project.data || project.data.status === 'archived' || name.trim().length < 2
+              }
             >
               <Save className="size-4" />
               Save
@@ -142,35 +134,13 @@ export default function ProjectSettingsPage() {
                   value={name}
                   onChange={(event) => setName(event.target.value)}
                 />
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <Input
-                    label="Icon"
-                    value={icon}
-                    onChange={(event) => setIcon(event.target.value)}
-                  />
-                  <Input
-                    label="Color"
-                    value={color}
-                    onChange={(event) => setColor(event.target.value)}
-                  />
-                </div>
                 <Input
-                  label="Cover image"
-                  value={coverImage}
-                  onChange={(event) => setCoverImage(event.target.value)}
-                  placeholder="https://..."
+                  label="Color"
+                  type="color"
+                  className="w-20 p-1"
+                  value={color}
+                  onChange={(event) => setColor(event.target.value)}
                 />
-                <label className="block space-y-2">
-                  <span className="text-sm font-medium text-slate-200">Visibility</span>
-                  <select
-                    value={visibility}
-                    onChange={(event) => setVisibility(event.target.value as ProjectVisibility)}
-                    className="h-11 w-full rounded-xl border border-white/10 bg-slate-950 px-3 text-sm text-white outline-none transition focus:border-white/30 focus:ring-2 focus:ring-white/10"
-                  >
-                    <option value="private">private</option>
-                    <option value="public">public</option>
-                  </select>
-                </label>
                 <label className="block space-y-2">
                   <span className="text-sm font-medium text-slate-200">Description</span>
                   <textarea
@@ -182,10 +152,10 @@ export default function ProjectSettingsPage() {
               </div>
             </Card>
             <Card className="rounded-lg border-red-400/20 p-6">
-              <h2 className="font-semibold text-red-200">Project lifecycle</h2>
+              <h2 className="font-semibold text-red-200">Archive or delete</h2>
               <p className="mt-2 text-sm leading-6 text-slate-400">
-                Archive projects to freeze changes, restore them when work resumes, or delete
-                records that are no longer needed.
+                Archiving makes the project read-only until you restore it. Deleting removes its
+                board and every task for good.
               </p>
               <div className="mt-4 flex flex-wrap gap-3">
                 {project.data.status === 'archived' ? (

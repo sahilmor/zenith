@@ -17,7 +17,7 @@ import {
 import { completeMention, suggestMentions } from '../mentions';
 import type { Task, TaskComment } from '../types';
 
-export function TaskComments({ task }: Readonly<{ task: Task }>) {
+export function TaskComments({ task, canEdit }: Readonly<{ task: Task; canEdit: boolean }>) {
   const userId = useAuthStore((state) => state.user?.id);
   const members = useMembers(task.workspaceId).data ?? [];
   const comments = useComments(task.id);
@@ -65,7 +65,7 @@ export function TaskComments({ task }: Readonly<{ task: Task }>) {
               {item.content}
             </p>
           )}
-          <div className="mt-1 flex gap-3 text-xs text-[var(--app-subtle)]">
+          <div className="mt-1 flex gap-3 text-xs text-[var(--app-subtle)]" hidden={!canEdit}>
             {isReply ? null : (
               <TextButton onClick={() => setActive({ id: item.id, mode: 'reply' })}>
                 Reply
@@ -97,13 +97,15 @@ export function TaskComments({ task }: Readonly<{ task: Task }>) {
         <MessageSquare className="size-4" />
         Comments
       </h3>
-      <CommentForm
-        label="Comment"
-        submitLabel="Comment"
-        members={members}
-        pending={createComment.isPending}
-        onSubmit={(content, reset) => createComment.mutate({ content }, { onSuccess: reset })}
-      />
+      {canEdit ? (
+        <CommentForm
+          label="Comment"
+          submitLabel="Comment"
+          members={members}
+          pending={createComment.isPending}
+          onSubmit={(content, reset) => createComment.mutate({ content }, { onSuccess: reset })}
+        />
+      ) : null}
       <div className="mt-4 space-y-4">
         {all
           .filter((item) => !item.parentCommentId)

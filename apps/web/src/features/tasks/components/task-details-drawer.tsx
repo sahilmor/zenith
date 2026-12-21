@@ -11,6 +11,7 @@ import {
   useCreateSubtask,
   useDeleteSubtask,
   useDeleteTask,
+  useRestoreTask,
   useSubtasks,
   useUpdateSubtask,
   useUpdateTask,
@@ -22,12 +23,13 @@ import { TaskFields } from './task-fields';
 
 interface TaskDetailsDrawerProps {
   task: Task | null;
+  canEdit: boolean;
   onClose: () => void;
 }
 
-export function TaskDetailsDrawer({ task, onClose }: TaskDetailsDrawerProps) {
+export function TaskDetailsDrawer({ task, canEdit, onClose }: TaskDetailsDrawerProps) {
   // Keyed by task, so live updates to the open task never reset what is being typed.
-  return task ? <TaskDrawer key={task.id} task={task} onClose={onClose} /> : null;
+  return task ? <TaskDrawer key={task.id} task={task} canEdit={canEdit} onClose={onClose} /> : null;
 }
 
 const activityText: Record<string, string> = {
@@ -44,12 +46,17 @@ const activityText: Record<string, string> = {
 
 const sectionClass = 'rounded-lg border border-[var(--app-border)] bg-[var(--app-panel-soft)] p-4';
 
-function TaskDrawer({ task, onClose }: Readonly<{ task: Task; onClose: () => void }>) {
+function TaskDrawer({
+  task,
+  canEdit,
+  onClose,
+}: Readonly<{ task: Task; canEdit: boolean; onClose: () => void }>) {
   const [opened] = useState(task);
   const [draft, setDraft] = useState(() => toTaskDraft(task));
   const [subtaskTitle, setSubtaskTitle] = useState('');
   const updateTask = useUpdateTask();
   const deleteTask = useDeleteTask();
+  const restoreTask = useRestoreTask();
   const subtasks = useSubtasks(task.id);
   const createSubtask = useCreateSubtask(task.id);
   const updateSubtask = useUpdateSubtask(task.id);
@@ -57,6 +64,8 @@ function TaskDrawer({ task, onClose }: Readonly<{ task: Task; onClose: () => voi
   const activity = useActivity(task.id);
   const members = useMembers(task.workspaceId);
   useRealtimeRoom('task', task.id);
+
+  const editable = canEdit && !task.archived;
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -94,8 +103,10 @@ function TaskDrawer({ task, onClose }: Readonly<{ task: Task; onClose: () => voi
         </Button>
       </header>
       <div className="app-scrollbar flex-1 space-y-5 overflow-y-auto px-5 py-5">
-        <TaskFields draft={draft} onChange={setDraft} workspaceId={task.workspaceId} />
-        <section className={sectionClass}>
+        <fieldset disabled={!editable}>
+          <TaskFields draft={draft} onChange={setDraft} workspaceId={task.workspaceId} />
+        </fieldset>
+        <fieldset disabled={!editable} className={sectionClass}>
           <div className="flex items-center justify-between gap-3">
             <h3 className="text-sm font-semibold">Subtasks</h3>
             <span className="text-xs text-[var(--app-subtle)]">
@@ -172,8 +183,8 @@ function TaskDrawer({ task, onClose }: Readonly<{ task: Task; onClose: () => voi
               </div>
             ))}
           </div>
-        </section>
-        <TaskComments task={task} />
+        </fieldset>
+        <TaskComments task={task} canEdit={editable} />
         <section className={sectionClass}>
           <h3 className="text-sm font-semibold">History</h3>
           <ul className="mt-3 space-y-2 text-sm text-[var(--app-muted)]">
@@ -192,25 +203,41 @@ function TaskDrawer({ task, onClose }: Readonly<{ task: Task; onClose: () => voi
           </ul>
         </section>
       </div>
-      <footer className="flex flex-wrap justify-between gap-3 border-t border-[var(--app-border)] px-5 py-4">
-        <Button
-          type="button"
-          variant="destructive"
-          onClick={archive}
-          loading={deleteTask.isPending}
-        >
-          <Archive className="size-4" />
-          Archive
-        </Button>
-        <Button
-          type="button"
-          onClick={save}
-          loading={updateTask.isPending}
-          disabled={draft.title.trim().length < 2}
-        >
-          Save
-        </Button>
-      </footer>
+      {editable ? (
+        <footer className="flex flex-wrap justify-between gap-3 border-t border-[var(--app-border)] px-5 py-4">
+          <Button
+            type="button"
+            variant="destructive"
+            onClick={archive}
+            loading={deleteTask.isPending}
+          >
+            <Archive className="size-4" />
+            Archive
+          </Button>
+          <Button
+            type="button"
+            onClick={save}
+            loading={updateTask.isPending}
+            disabled={draft.title.trim().length < 2}
+          >
+            Save
+          </Button>
+        </footer>
+      ) : task.archived ? (
+        <footer className="flex items-center justify-between gap-3 border-t border-[var(--app-border)] px-5 py-4 text-sm text-[var(--app-muted)]">
+          This task is archived.
+          {canEdit ? (
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => restoreTask.mutate(task)}
+              loading={restoreTask.isPending}
+            >
+              Restore
+            </Button>
+          ) : null}
+        </footer>
+      ) : null}
     </aside>
   );
 }

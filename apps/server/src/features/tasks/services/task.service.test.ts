@@ -38,10 +38,10 @@ const createBoardWithColumns = async (user: UserDocument) => {
     user._id,
     { name: 'Web', key: 'WEB', visibility: 'private' },
   );
-  const board = await boardService.createBoard(new mongoose.Types.ObjectId(project.id), user._id, {
-    name: 'Delivery',
-    isDefault: true,
-  });
+  const board = await boardService.getProjectBoard(
+    new mongoose.Types.ObjectId(project.id),
+    user._id,
+  );
   const columns = await ColumnModel.find({ boardId: board.id }).sort({ order: 1 });
   return { workspace, project, board, columns };
 };

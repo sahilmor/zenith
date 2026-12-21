@@ -657,13 +657,6 @@ export interface BoardSummary {
   readonly id: EntityId;
   readonly workspaceId: EntityId;
   readonly projectId: EntityId;
-  readonly name: string;
-  readonly description: string | null;
-  readonly isDefault: boolean;
-  readonly archived: boolean;
-  readonly createdBy: EntityId;
-  readonly createdAt: ISODateString;
-  readonly updatedAt: ISODateString;
 }
 
 export interface ColumnSummary {

@@ -1,6 +1,7 @@
 'use client';
 
 import { Plus } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
@@ -19,23 +20,32 @@ export function CreateProjectDialog({ open, workspaceId, onClose }: CreateProjec
   const [description, setDescription] = useState('');
   const [color, setColor] = useState('#22c55e');
   const createProject = useCreateProject(workspaceId);
+  const router = useRouter();
+  // Suggested from the name until someone types their own.
+  const projectKey =
+    key ||
+    name
+      .replace(/^[^a-z]+|[^a-z0-9]/gi, '')
+      .slice(0, 4)
+      .toUpperCase();
 
   const submit = () => {
     createProject.mutate(
       {
         name,
-        key,
+        key: projectKey,
         description: description.trim() ? description : null,
         color,
         visibility: 'private',
       },
       {
-        onSuccess: () => {
+        onSuccess: (project) => {
           setName('');
           setKey('');
           setDescription('');
           setColor('#22c55e');
           onClose();
+          router.push(`/dashboard/projects/${project.id}`);
         },
       },
     );
@@ -46,13 +56,19 @@ export function CreateProjectDialog({ open, workspaceId, onClose }: CreateProjec
       <div className="space-y-4">
         <Input label="Name" value={name} onChange={(event) => setName(event.target.value)} />
         <Input
-          label="Key"
-          value={key}
+          label="Short key"
+          value={projectKey}
           onChange={(event) => setKey(event.target.value.toUpperCase())}
           maxLength={10}
           placeholder="WEB"
         />
-        <Input label="Color" value={color} onChange={(event) => setColor(event.target.value)} />
+        <Input
+          label="Color"
+          type="color"
+          className="w-20 p-1"
+          value={color}
+          onChange={(event) => setColor(event.target.value)}
+        />
         <label className="block space-y-2">
           <span className="text-sm font-medium text-slate-200">Description</span>
           <textarea
@@ -64,7 +80,7 @@ export function CreateProjectDialog({ open, workspaceId, onClose }: CreateProjec
         <Button
           type="button"
           className="w-full"
-          disabled={!workspaceId || name.trim().length < 2 || key.trim().length < 2}
+          disabled={!workspaceId || name.trim().length < 2 || projectKey.trim().length < 2}
           loading={createProject.isPending}
           onClick={submit}
         >

@@ -11,6 +11,8 @@ import type { Task } from '../types';
 
 interface TaskCardProps {
   task: Task;
+  disabled?: boolean;
+  done?: boolean;
   onOpen: (task: Task) => void;
 }
 
@@ -21,10 +23,11 @@ const priorityStyles = {
   urgent: 'bg-red-500/15 text-red-200',
 };
 
-export function TaskCard({ task, onOpen }: TaskCardProps) {
+export function TaskCard({ task, disabled = false, done = false, onOpen }: TaskCardProps) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: task.id,
     data: { type: 'task', task },
+    disabled,
   });
   const members = useMembers(task.workspaceId);
   const assignees = (members.data ?? []).filter((member) =>
@@ -45,15 +48,17 @@ export function TaskCard({ task, onOpen }: TaskCardProps) {
       )}
     >
       <div className="flex items-start gap-2">
-        <button
-          type="button"
-          className="mt-0.5 rounded-md p-1 text-slate-500 outline-none transition hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40"
-          aria-label={`Drag ${task.title}`}
-          {...attributes}
-          {...listeners}
-        >
-          <GripVertical className="size-4" />
-        </button>
+        {disabled ? null : (
+          <button
+            type="button"
+            className="mt-0.5 rounded-md p-1 text-slate-500 outline-none transition hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40"
+            aria-label={`Drag ${task.title}`}
+            {...attributes}
+            {...listeners}
+          >
+            <GripVertical className="size-4" />
+          </button>
+        )}
         <button
           type="button"
           className="min-w-0 flex-1 text-left"
@@ -81,7 +86,7 @@ export function TaskCard({ task, onOpen }: TaskCardProps) {
           <span
             className={cn(
               'inline-flex items-center gap-1 rounded-md bg-white/[0.04] px-2 py-1 text-[11px] text-slate-300',
-              isOverdue(task) && 'bg-red-500/15 text-red-200',
+              !done && isOverdue(task) && 'bg-red-500/15 text-red-200',
             )}
           >
             <CalendarClock className="size-3" />

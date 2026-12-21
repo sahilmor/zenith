@@ -32,7 +32,7 @@ const copy = {
   },
   delete: {
     title: 'Delete project',
-    body: 'Deleting removes this project record. This action cannot be undone.',
+    body: 'This deletes the project, its board and every task. It cannot be undone.',
     button: 'Delete',
     icon: Trash2,
     variant: 'destructive' as const,
