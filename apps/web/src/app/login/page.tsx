@@ -6,7 +6,7 @@ export default function LoginPage() {
   return (
     <AuthShell
       title="Sign in"
-      description="Access your project management command center with a secure session."
+      description="Welcome back. Your board is where you left it."
       footer={
         <span>
           New here?{' '}

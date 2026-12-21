@@ -10,8 +10,8 @@ export default function GlobalError({
     <main className="grid min-h-screen place-items-center bg-slate-950 p-6">
       <div className="w-full max-w-lg">
         <ErrorState
-          title="Application error"
-          description="The frontend shell hit an unexpected error."
+          title="Something went wrong"
+          description="This page could not be shown. Trying again usually fixes it."
         />
         <Button className="mt-6" onClick={reset}>
           Try again

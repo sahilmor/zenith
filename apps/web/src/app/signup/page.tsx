@@ -6,7 +6,7 @@ export default function SignupPage() {
   return (
     <AuthShell
       title="Create account"
-      description="Create your account, verify your email, and start managing workspace projects."
+      description="You get a workspace and a ready-to-use board straight away."
       footer={
         <span>
           Already have an account?{' '}

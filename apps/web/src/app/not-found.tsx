@@ -7,11 +7,9 @@ export default function NotFoundPage() {
       <div>
         <p className="text-sm font-semibold uppercase tracking-[0.35em] text-indigo-300">404</p>
         <h1 className="mt-4 text-4xl font-semibold">Page not found</h1>
-        <p className="mt-3 max-w-md text-slate-400">
-          The page you requested does not exist in this phase of the product.
-        </p>
+        <p className="mt-3 max-w-md text-slate-400">This page does not exist or has moved.</p>
         <Button asChild className="mt-8">
-          <Link href="/dashboard">Back to dashboard</Link>
+          <Link href="/dashboard">Back to your board</Link>
         </Button>
       </div>
     </main>

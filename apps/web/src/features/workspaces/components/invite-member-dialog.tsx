@@ -8,7 +8,12 @@ import { Dialog } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { useInviteMember } from '../api/workspace-hooks';
 
-const inviteRoles = ['admin', 'manager', 'member', 'guest'] satisfies WorkspaceRole[];
+const inviteRoles = {
+  member: 'Member: works on tasks',
+  guest: 'Guest: can only view',
+  manager: 'Manager: also manages projects and columns',
+  admin: 'Admin: also manages members',
+} satisfies Partial<Record<WorkspaceRole, string>>;
 
 interface InviteMemberDialogProps {
   open: boolean;
@@ -50,9 +55,9 @@ export function InviteMemberDialog({ open, workspaceId, onClose }: InviteMemberD
             onChange={(event) => setRole(event.target.value as WorkspaceRole)}
             className="h-11 w-full rounded-xl border border-white/10 bg-slate-950 px-3 text-sm text-white outline-none transition focus:border-white/30 focus:ring-2 focus:ring-white/10"
           >
-            {inviteRoles.map((item) => (
-              <option key={item} value={item}>
-                {item}
+            {Object.entries(inviteRoles).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
               </option>
             ))}
           </select>

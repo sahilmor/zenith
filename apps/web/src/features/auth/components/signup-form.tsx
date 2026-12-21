@@ -23,7 +23,7 @@ export function SignupForm() {
     meta: {
       loadingTitle: 'Creating account',
       successTitle: 'Account created',
-      successDescription: 'Your workspace foundation is ready.',
+      successDescription: 'Your board is ready.',
       errorTitle: 'Unable to create account',
     },
     mutationFn: (values: SignupFormValues) =>

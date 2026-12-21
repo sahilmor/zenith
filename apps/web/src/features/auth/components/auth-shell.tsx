@@ -16,24 +16,20 @@ export function AuthShell({
             Zenith
           </Link>
           <div>
-            <p className="mb-4 text-xs font-semibold uppercase tracking-[0.35em] text-indigo-300">
-              Project command center
-            </p>
             <h1 className="max-w-xl text-5xl font-semibold tracking-tight text-white">
-              Plan work with the calm precision of a modern product team.
+              One live task board for your whole team
             </h1>
             <p className="mt-6 max-w-lg text-base leading-7 text-slate-400">
-              A clean workspace for teams, projects, boards, task collaboration, and delivery
-              workflows.
+              Drag a task and everyone sees it move. Assign it, date it, and talk about it in one
+              place.
             </p>
           </div>
-          <p className="text-sm text-slate-500">Inspired by Linear, Notion, Jira, and Vercel.</p>
+          <span />
         </section>
         <section className="flex items-center justify-center">
           <div className="w-full max-w-md rounded-[2rem] border border-white/10 bg-white/[0.05] p-6 shadow-2xl shadow-black/30 backdrop-blur md:p-8">
             <div className="mb-8">
-              <p className="text-sm text-slate-400">Welcome to Zenith</p>
-              <h2 className="mt-2 text-3xl font-semibold tracking-tight">{title}</h2>
+              <h2 className="text-3xl font-semibold tracking-tight">{title}</h2>
               <p className="mt-3 text-sm leading-6 text-slate-400">{description}</p>
             </div>
             {children}

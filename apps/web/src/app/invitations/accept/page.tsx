@@ -135,7 +135,7 @@ export default function AcceptInvitationPage() {
             <h1 className="mt-4 text-xl font-semibold">Invitation accepted</h1>
             <p className="mt-2 text-sm leading-6 text-slate-400">Your workspace is ready.</p>
             <Button asChild className="mt-5">
-              <Link href="/dashboard">Open dashboard</Link>
+              <Link href="/dashboard">Open the board</Link>
             </Button>
           </>
         ) : (

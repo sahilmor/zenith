@@ -25,7 +25,7 @@ export function LoginForm() {
     meta: {
       loadingTitle: 'Signing in',
       successTitle: 'Signed in',
-      successDescription: 'Welcome back to your dashboard.',
+      successDescription: 'Opening your board.',
       errorTitle: 'Unable to sign in',
     },
     mutationFn: (values: LoginFormValues) =>

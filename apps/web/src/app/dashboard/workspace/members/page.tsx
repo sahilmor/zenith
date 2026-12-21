@@ -15,8 +15,10 @@ import {
   useMembers,
   useRemoveMember,
   useUpdateMemberRole,
+  useWorkspaceRole,
 } from '@/features/workspaces/api/workspace-hooks';
 import { InviteMemberDialog } from '@/features/workspaces/components/invite-member-dialog';
+import { useAuthStore } from '@/stores/auth-store';
 import { useWorkspaceStore } from '@/stores/workspace-store';
 
 const roleOptions = ['owner', 'admin', 'manager', 'member', 'guest'] satisfies WorkspaceRole[];
@@ -28,12 +30,18 @@ export default function WorkspaceMembersPage() {
   const updateRole = useUpdateMemberRole(workspaceId);
   const removeMember = useRemoveMember(workspaceId);
 
+  const myUserId = useAuthStore((state) => state.user?.id);
+  const myRole = useWorkspaceRole(workspaceId);
+  const canManage = myRole === 'owner' || myRole === 'admin';
+  // Only an owner can hand out, change or remove the owner role.
+  const roles = roleOptions.filter((role) => role !== 'owner' || myRole === 'owner');
+
   const changeRole = (memberId: string, role: WorkspaceRole) => {
     updateRole.mutate({ memberId, input: { role } });
   };
 
-  const remove = (memberId: string) => {
-    removeMember.mutate(memberId);
+  const remove = (memberId: string, name: string) => {
+    if (window.confirm(`Remove ${name} from this workspace?`)) removeMember.mutate(memberId);
   };
 
   return (
@@ -42,12 +50,14 @@ export default function WorkspaceMembersPage() {
         <PageHeader
           eyebrow="Workspace"
           title="Members"
-          description="Invite teammates and manage workspace roles."
+          description="Everyone here can open every board in this workspace."
           actions={
-            <Button onClick={() => setInviteOpen(true)} disabled={!workspaceId}>
-              <Plus className="size-4" />
-              Invite
-            </Button>
+            canManage ? (
+              <Button onClick={() => setInviteOpen(true)}>
+                <Plus className="size-4" />
+                Invite
+              </Button>
+            ) : null
           }
         />
         {members.isLoading ? (
@@ -81,30 +91,36 @@ export default function WorkspaceMembersPage() {
                     <Shield className="size-3.5" />
                     {member.role}
                   </div>
-                  <Dropdown trigger={<MoreHorizontal className="size-5 text-slate-400" />}>
-                    <div className="px-2 py-1 text-xs uppercase tracking-wide text-slate-500">
-                      Role
-                    </div>
-                    {roleOptions.map((role) => (
-                      <button
-                        type="button"
-                        key={role}
-                        onClick={() => changeRole(member.id, role)}
-                        className="flex w-full rounded-lg px-3 py-2 text-left text-sm capitalize text-slate-300 hover:bg-white/10 hover:text-white"
-                      >
-                        {role}
-                      </button>
-                    ))}
-                    <div className="my-1 h-px bg-white/10" />
-                    <button
-                      type="button"
-                      onClick={() => remove(member.id)}
-                      className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-red-200 hover:bg-red-500/10"
-                    >
-                      <Trash2 className="size-4" />
-                      Remove
-                    </button>
-                  </Dropdown>
+                  {canManage && (member.role !== 'owner' || myRole === 'owner') ? (
+                    <Dropdown trigger={<MoreHorizontal className="size-5 text-slate-400" />}>
+                      <div className="px-2 py-1 text-xs uppercase tracking-wide text-slate-500">
+                        Role
+                      </div>
+                      {roles.map((role) => (
+                        <button
+                          type="button"
+                          key={role}
+                          onClick={() => changeRole(member.id, role)}
+                          className="flex w-full rounded-lg px-3 py-2 text-left text-sm capitalize text-slate-300 hover:bg-white/10 hover:text-white"
+                        >
+                          {role}
+                        </button>
+                      ))}
+                      {member.userId === myUserId ? null : (
+                        <>
+                          <div className="my-1 h-px bg-white/10" />
+                          <button
+                            type="button"
+                            onClick={() => remove(member.id, member.user?.name ?? 'this member')}
+                            className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-red-200 hover:bg-red-500/10"
+                          >
+                            <Trash2 className="size-4" />
+                            Remove
+                          </button>
+                        </>
+                      )}
+                    </Dropdown>
+                  ) : null}
                 </div>
               ))}
             </div>

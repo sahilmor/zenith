@@ -24,25 +24,25 @@ export default function WorkspaceSettingsPage() {
   const deleteWorkspace = useDeleteWorkspace();
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
-  const [allowPublicDiscovery, setAllowPublicDiscovery] = useState(false);
 
   useEffect(() => {
     if (!workspace.data) return;
     setName(workspace.data.name);
     setDescription(workspace.data.description ?? '');
-    setAllowPublicDiscovery(workspace.data.settings.allowPublicDiscovery);
   }, [workspace.data]);
+
+  const canManage = ['owner', 'admin'].includes(workspace.data?.currentUserRole ?? '');
 
   const save = () => {
     updateWorkspace.mutate({
       name,
       description: description.trim() ? description : null,
-      settings: { allowPublicDiscovery },
     });
   };
 
   const archive = () => {
-    if (!workspaceId) return;
+    if (!workspaceId || !window.confirm('Archive this workspace? Everyone in it loses access.'))
+      return;
     deleteWorkspace.mutate(workspaceId, {
       onSuccess: () => setCurrentWorkspaceId(null),
     });
@@ -54,9 +54,13 @@ export default function WorkspaceSettingsPage() {
         <PageHeader
           eyebrow="Workspace"
           title="Settings"
-          description="Manage organization identity and workspace-level preferences."
+          description="Name and describe this workspace."
           actions={
-            <Button onClick={save} loading={updateWorkspace.isPending} disabled={!workspace.data}>
+            <Button
+              onClick={save}
+              loading={updateWorkspace.isPending}
+              disabled={!canManage || name.trim().length < 2}
+            >
               <Save className="size-4" />
               Save
             </Button>
@@ -100,38 +104,27 @@ export default function WorkspaceSettingsPage() {
                     className="min-h-28 w-full rounded-xl border border-white/10 bg-white/[0.04] px-3 py-3 text-sm text-white outline-none transition focus:border-white/30 focus:ring-2 focus:ring-white/10"
                   />
                 </label>
-                <label className="flex items-center justify-between gap-4 rounded-lg border border-white/10 bg-white/[0.03] p-4">
-                  <span>
-                    <span className="block text-sm font-medium">Public discovery</span>
-                    <span className="text-xs text-slate-400">
-                      Allow the workspace to be discoverable when public visibility is enabled.
-                    </span>
-                  </span>
-                  <input
-                    type="checkbox"
-                    checked={allowPublicDiscovery}
-                    onChange={(event) => setAllowPublicDiscovery(event.target.checked)}
-                    className="size-4 accent-emerald-400"
-                  />
-                </label>
               </div>
             </Card>
-            <Card className="rounded-lg border-red-400/20 p-6">
-              <h2 className="font-semibold text-red-200">Archive workspace</h2>
-              <p className="mt-2 text-sm leading-6 text-slate-400">
-                Archiving hides the workspace from active lists while preserving its records.
-              </p>
-              <Button
-                type="button"
-                variant="destructive"
-                className="mt-4"
-                loading={deleteWorkspace.isPending}
-                onClick={archive}
-              >
-                <Archive className="size-4" />
-                Archive
-              </Button>
-            </Card>
+            {canManage ? (
+              <Card className="rounded-lg border-red-400/20 p-6">
+                <h2 className="font-semibold text-red-200">Archive workspace</h2>
+                <p className="mt-2 text-sm leading-6 text-slate-400">
+                  Everyone in the workspace loses access to its boards. The data is kept, but it
+                  cannot be restored from the app.
+                </p>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  className="mt-4"
+                  loading={deleteWorkspace.isPending}
+                  onClick={archive}
+                >
+                  <Archive className="size-4" />
+                  Archive
+                </Button>
+              </Card>
+            ) : null}
           </div>
         ) : null}
       </div>
