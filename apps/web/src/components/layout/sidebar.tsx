@@ -4,12 +4,10 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   CalendarDays,
-  ChartNoAxesCombined,
   CreditCard,
   FolderKanban,
   GanttChart,
   LayoutDashboard,
-  NotebookTabs,
   Workflow,
   Settings,
   Table2,
@@ -41,12 +39,7 @@ const navGroups = [
   },
   {
     label: 'Intelligence',
-    items: [
-      { label: 'Insights', href: '/dashboard/insights', icon: ChartNoAxesCombined },
-      { label: 'Analytics', href: '/dashboard/analytics', icon: ChartNoAxesCombined },
-      { label: 'Reports', href: '/dashboard/reports', icon: NotebookTabs },
-      { label: 'Automations', href: '/dashboard/automations', icon: Workflow },
-    ],
+    items: [{ label: 'Automations', href: '/dashboard/automations', icon: Workflow }],
   },
   {
     label: 'Admin',
