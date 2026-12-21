@@ -6,7 +6,6 @@ import {
   CalendarDays,
   ChartNoAxesCombined,
   CreditCard,
-  FileText,
   FolderKanban,
   GanttChart,
   LayoutDashboard,
@@ -29,7 +28,6 @@ const navGroups = [
     items: [
       { label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
       { label: 'Projects', href: '/dashboard/projects', icon: FolderKanban },
-      { label: 'Documents', href: '/dashboard/documents', icon: FileText },
     ],
   },
   {

@@ -2,8 +2,6 @@ import type { BillingUsage } from '@pm/types';
 import type { Types } from 'mongoose';
 import { AutomationRuleModel } from '../../automations/models/automation-rule.model.js';
 import { BoardModel } from '../../boards/models/board.model.js';
-import { DocumentPageModel } from '../../documents/models/document-page.model.js';
-import { DocumentSpaceModel } from '../../documents/models/document-space.model.js';
 import { ApiKeyModel } from '../../ops/models/api-key.model.js';
 import { WebhookEndpointModel } from '../../ops/models/webhook-endpoint.model.js';
 import { ProjectModel } from '../../projects/models/project.model.js';
@@ -70,41 +68,29 @@ export class UsageService {
   }
 
   public async getWorkspaceUsage(workspaceId: Types.ObjectId): Promise<BillingUsage> {
-    const [
-      members,
-      projects,
-      boards,
-      tasks,
-      storage,
-      automations,
-      apiKeys,
-      webhooks,
-      documentSpaces,
-      documentPages,
-    ] = await Promise.all([
-      WorkspaceMemberModel.countDocuments({ workspaceId, status: 'active' }),
-      ProjectModel.countDocuments({ workspaceId, status: 'active' }),
-      BoardModel.countDocuments({ workspaceId, archived: false }),
-      TaskModel.countDocuments({ workspaceId, archived: false }),
-      AttachmentModel.aggregate<{ total: number }>([
-        {
-          $lookup: {
-            from: 'tasks',
-            localField: 'taskId',
-            foreignField: '_id',
-            as: 'task',
+    const [members, projects, boards, tasks, storage, automations, apiKeys, webhooks] =
+      await Promise.all([
+        WorkspaceMemberModel.countDocuments({ workspaceId, status: 'active' }),
+        ProjectModel.countDocuments({ workspaceId, status: 'active' }),
+        BoardModel.countDocuments({ workspaceId, archived: false }),
+        TaskModel.countDocuments({ workspaceId, archived: false }),
+        AttachmentModel.aggregate<{ total: number }>([
+          {
+            $lookup: {
+              from: 'tasks',
+              localField: 'taskId',
+              foreignField: '_id',
+              as: 'task',
+            },
           },
-        },
-        { $unwind: '$task' },
-        { $match: { 'task.workspaceId': workspaceId } },
-        { $group: { _id: null, total: { $sum: '$fileSize' } } },
-      ]),
-      AutomationRuleModel.countDocuments({ workspaceId }),
-      ApiKeyModel.countDocuments({ workspaceId, revokedAt: null }),
-      WebhookEndpointModel.countDocuments({ workspaceId }),
-      DocumentSpaceModel.countDocuments({ workspaceId, archived: false }),
-      DocumentPageModel.countDocuments({ workspaceId, status: { $ne: 'deleted' } }),
-    ]);
+          { $unwind: '$task' },
+          { $match: { 'task.workspaceId': workspaceId } },
+          { $group: { _id: null, total: { $sum: '$fileSize' } } },
+        ]),
+        AutomationRuleModel.countDocuments({ workspaceId }),
+        ApiKeyModel.countDocuments({ workspaceId, revokedAt: null }),
+        WebhookEndpointModel.countDocuments({ workspaceId }),
+      ]);
 
     const counters = await UsageCounterModel.find({ workspaceId }).lean().exec();
     const tracked = Object.fromEntries(counters.map((counter) => [counter.metric, counter.value]));
@@ -118,8 +104,8 @@ export class UsageService {
       apiKeys,
       webhooks,
       reportExports: tracked.reportExports ?? 0,
-      documentSpaces,
-      documentPages,
+      documentSpaces: 0,
+      documentPages: 0,
     };
   }
 }

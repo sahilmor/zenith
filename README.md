@@ -54,8 +54,6 @@ credentials. See `apps/server/.env.example` for the complete list. Keep server s
 - [Architecture](docs/architecture.md)
 - [Deployment](docs/deployment.md)
 - [Billing](docs/billing.md)
-- [Documents](docs/documents.md)
-- [Search](docs/search.md)
 
 ## Common checks
 
