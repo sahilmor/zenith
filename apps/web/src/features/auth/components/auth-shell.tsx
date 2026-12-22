@@ -73,6 +73,8 @@ const passwordRules = [
   ['At least one number', (value: string) => /\d/.test(value)],
 ] as const;
 
+export const isStrongPassword = (value: string) => passwordRules.every(([, test]) => test(value));
+
 export function PasswordRules({ value }: Readonly<{ value: string }>) {
   return (
     <ul aria-label="Password rules" className="-mt-3 flex flex-col gap-1.5 text-[13px] font-medium">
@@ -109,7 +111,10 @@ export function WakingNotice({ pending }: Readonly<{ pending: boolean }>) {
     <div role="status" className="flex flex-col gap-2.5 border-t-[3px] border-accent pt-3">
       <p className="font-semibold">Waking up the server</p>
       <div className="h-1.5 bg-track">
-        <div className="h-1.5 bg-accent" style={{ width: `${Math.min(95, (seconds / 60) * 100)}%` }} />
+        <div
+          className="h-1.5 bg-accent"
+          style={{ width: `${Math.min(95, (seconds / 60) * 100)}%` }}
+        />
       </div>
       <p className="text-sm leading-normal text-muted">
         After a quiet spell this takes up to a minute. You don&apos;t need to refresh; it carries on
