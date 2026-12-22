@@ -19,8 +19,9 @@ export class BoardRepository {
 
   /** Prefers an active, default board, then the oldest, so everyone gets the same one. */
   public async findByProject(projectId: Types.ObjectId): Promise<BoardDocument | null> {
-    return BoardModel.findOne({ projectId })
-      .sort({ archived: 1, isDefault: -1, createdAt: 1 })
+    // Archived boards stay read-only and hidden: a project with only those gets a new board.
+    return BoardModel.findOne({ projectId, archived: false })
+      .sort({ isDefault: -1, createdAt: 1 })
       .exec() as Promise<BoardDocument | null>;
   }
 }

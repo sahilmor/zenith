@@ -84,6 +84,11 @@ describe('Board and Column module', () => {
 
     expect((await service.getProjectBoard(projectId, user._id)).id).toBe(preferred.id);
 
+    // Only archived boards left: a new active board is made rather than reopening one.
+    await BoardModel.deleteMany({ projectId, archived: false });
+    const replacement = await service.getProjectBoard(projectId, user._id);
+    expect(await BoardModel.findById(replacement.id)).toMatchObject({ archived: false });
+
     await BoardModel.deleteMany({ projectId });
     const created = await service.getProjectBoard(projectId, user._id);
     expect(await ColumnModel.countDocuments({ boardId: created.id })).toBe(4);
