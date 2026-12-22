@@ -28,8 +28,60 @@ import {
   moveTaskInColumns,
   type TasksByColumn,
 } from '../dnd/task-ordering';
+import { useCreateTask } from '../api/task-hooks';
+import { emptyTaskDraft, toTaskInput } from '../task-draft';
 import type { Task } from '../types';
 import { TaskCard } from './task-card';
+
+/** Type a title and press Enter: the card is made at the bottom of the column, no dialog. */
+function QuickAdd({ column, onMore }: Readonly<{ column: BoardColumn; onMore: () => void }>) {
+  const [title, setTitle] = useState('');
+  const createTask = useCreateTask(column.id);
+  const add = () => {
+    const typed = title.trim();
+    if (typed.length < 2) return;
+    setTitle('');
+    createTask.mutate(toTaskInput({ ...emptyTaskDraft, title: typed }), {
+      onError: () => setTitle(typed),
+    });
+  };
+
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        add();
+      }}
+      className="mt-0.5 flex items-center border-2 border-ink bg-surface focus-within:border-accent"
+    >
+      <PlusIcon weight="bold" aria-hidden className="ml-3 size-3.5 shrink-0" />
+      <input
+        value={title}
+        maxLength={180}
+        onChange={(event) => setTitle(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') setTitle('');
+        }}
+        aria-label={`Add a card to ${column.name}`}
+        placeholder="Add a card"
+        className="min-w-0 flex-1 bg-transparent px-2 py-2.5 font-semibold outline-none placeholder:text-ink"
+      />
+      {title.trim().length >= 2 ? (
+        <button type="submit" className="cursor-pointer px-3 py-2.5 text-sm font-semibold">
+          Add
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={onMore}
+          className="cursor-pointer px-3 py-2.5 text-sm font-medium text-muted hover:text-ink"
+        >
+          Details
+        </button>
+      )}
+    </form>
+  );
+}
 
 interface KanbanBoardProps {
   boardId: string;
@@ -183,16 +235,7 @@ function KanbanColumn({
           ) : null}
         </div>
       </SortableContext>
-      {canEdit ? (
-        <button
-          type="button"
-          className="mt-0.5 flex w-full cursor-pointer items-center gap-2 border-2 border-ink px-3 py-2.5 text-left font-semibold hover:bg-ink hover:text-bg"
-          onClick={() => onCreateTask(column.id)}
-        >
-          <PlusIcon weight="bold" className="size-3.5" />
-          Add a card
-        </button>
-      ) : null}
+      {canEdit ? <QuickAdd column={column} onMore={() => onCreateTask(column.id)} /> : null}
     </section>
   );
 }
