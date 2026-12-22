@@ -1,11 +1,10 @@
 'use client';
 
-import { Plus } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
+import { Input, Textarea } from '@/components/ui/input';
 import { useWorkspaceStore } from '@/stores/workspace-store';
 import { useCreateWorkspace } from '../api/workspace-hooks';
 
@@ -41,28 +40,33 @@ export function CreateWorkspaceDialog({ open, onClose }: CreateWorkspaceDialogPr
   };
 
   return (
-    <Dialog open={open} title="Create workspace" onClose={onClose}>
-      <div className="space-y-4">
-        <Input label="Name" value={name} onChange={(event) => setName(event.target.value)} />
-        <label className="block space-y-2">
-          <span className="text-sm font-medium text-slate-200">Description</span>
-          <textarea
-            value={description}
-            onChange={(event) => setDescription(event.target.value)}
-            className="min-h-24 w-full rounded-xl border border-white/10 bg-white/[0.04] px-3 py-3 text-sm text-white outline-none transition placeholder:text-slate-500 focus:border-white/30 focus:ring-2 focus:ring-white/10"
-          />
-        </label>
-        <Button
-          type="button"
-          className="w-full"
-          disabled={name.trim().length < 2}
-          loading={createWorkspace.isPending}
-          onClick={submit}
-        >
-          <Plus className="size-4" />
-          Create workspace
-        </Button>
-      </div>
+    <Dialog
+      open={open}
+      title="New workspace"
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="outline" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button disabled={name.trim().length < 2} loading={createWorkspace.isPending} onClick={submit}>
+            Create workspace
+          </Button>
+        </>
+      }
+    >
+      <Input
+        label="Name"
+        hint="Usually your team or company name."
+        value={name}
+        maxLength={80}
+        onChange={(event) => setName(event.target.value)}
+      />
+      <Textarea
+        label="Description"
+        value={description}
+        onChange={(event) => setDescription(event.target.value)}
+      />
     </Dialog>
   );
 }

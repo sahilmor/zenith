@@ -1,7 +1,11 @@
 'use client';
 
-import { Input } from '@/components/ui/input';
+import type { ReactNode } from 'react';
+import { Avatar } from '@/components/ui/avatar';
+import { controlClass } from '@/components/ui/input';
+import { Segmented } from '@/components/ui/segmented';
 import { useMembers } from '@/features/workspaces/api/workspace-hooks';
+import { cn } from '@/lib/utils';
 import type { TaskDraft } from '../task-draft';
 import type { TaskPriority } from '../types';
 
@@ -9,88 +13,145 @@ interface TaskFieldsProps {
   draft: TaskDraft;
   onChange: (draft: TaskDraft) => void;
   workspaceId: string | undefined;
+  /** The open card shows its title big, like a heading. */
+  bigTitle?: boolean;
+  /** A first row, such as the column the card is in. */
+  first?: ReactNode;
+  disabled?: boolean;
 }
 
-export function TaskFields({ draft, onChange, workspaceId }: TaskFieldsProps) {
+const priorities = [
+  { value: 'low', label: 'Low' },
+  { value: 'medium', label: 'Medium' },
+  { value: 'high', label: 'High' },
+  { value: 'urgent', label: 'Urgent' },
+] as const satisfies readonly { value: TaskPriority; label: string }[];
+
+export function FieldRow({ label, children }: Readonly<{ label: string; children: ReactNode }>) {
+  return (
+    <div className="contents">
+      <dt className="border-b border-soft py-2.5 text-xs font-medium text-muted">{label}</dt>
+      <dd className="min-w-0 border-b border-soft py-2">{children}</dd>
+    </div>
+  );
+}
+
+export function TaskFields({
+  draft,
+  onChange,
+  workspaceId,
+  bigTitle,
+  first,
+  disabled,
+}: TaskFieldsProps) {
   const members = useMembers(workspaceId);
   const activeMembers = (members.data ?? []).filter((member) => member.status === 'active');
   const set = (patch: Partial<TaskDraft>) => onChange({ ...draft, ...patch });
-
-  const toggleAssignee = (userId: string, assigned: boolean) =>
+  const toggle = (userId: string) =>
     set({
-      assigneeIds: assigned
-        ? [...draft.assigneeIds, userId]
-        : draft.assigneeIds.filter((id) => id !== userId),
+      assigneeIds: draft.assigneeIds.includes(userId)
+        ? draft.assigneeIds.filter((id) => id !== userId)
+        : [...draft.assigneeIds, userId],
     });
+  const small = cn(controlClass, 'py-1.5 text-sm');
 
   return (
-    <div className="space-y-4">
-      <Input
-        label="Title"
-        value={draft.title}
-        maxLength={180}
-        onChange={(event) => set({ title: event.target.value })}
-      />
-      <label className="block space-y-2">
-        <span className="text-sm font-medium text-[var(--app-text)]">Description</span>
+    <div className="flex flex-col gap-5">
+      {bigTitle ? (
+        <textarea
+          aria-label="Title"
+          value={draft.title}
+          maxLength={180}
+          rows={2}
+          disabled={disabled}
+          onChange={(event) => set({ title: event.target.value })}
+          className="w-full resize-none bg-transparent text-[30px] font-extrabold leading-none tracking-[-0.04em] outline-none focus:bg-bg disabled:text-ink"
+        />
+      ) : (
+        <label className="flex flex-col gap-1.5">
+          <span className="text-[13px] font-semibold">Title</span>
+          <input
+            autoFocus
+            value={draft.title}
+            maxLength={180}
+            placeholder="What needs doing?"
+            onChange={(event) => set({ title: event.target.value })}
+            className={cn(controlClass, 'text-lg font-semibold')}
+          />
+        </label>
+      )}
+      <dl className="grid grid-cols-[100px_minmax(0,1fr)] border-t border-ink">
+        {first}
+        <FieldRow label="Assignees">
+          <div role="group" aria-label="Assignees" className="flex flex-wrap gap-1.5">
+            {activeMembers.map((member) => {
+              const on = draft.assigneeIds.includes(member.userId);
+              return (
+                <button
+                  key={member.userId}
+                  type="button"
+                  aria-pressed={on}
+                  disabled={disabled}
+                  onClick={() => toggle(member.userId)}
+                  className={cn(
+                    'flex cursor-pointer items-center gap-1.5 border py-0.5 pl-0.5 pr-2 text-sm disabled:cursor-default',
+                    on ? 'border-ink font-semibold' : 'border-transparent text-muted hover:border-soft',
+                  )}
+                >
+                  <Avatar name={member.user?.name} src={member.user?.avatar} className="size-5 text-[9px]" />
+                  {member.user?.name.split(' ')[0] ?? 'Member'}
+                </button>
+              );
+            })}
+            {activeMembers.length === 0 ? (
+              <span className="text-sm text-muted">
+                {members.isLoading ? 'Loading people' : 'No one to assign yet.'}
+              </span>
+            ) : null}
+          </div>
+        </FieldRow>
+        <FieldRow label="Priority">
+          <Segmented
+            label="Priority"
+            options={priorities}
+            value={draft.priority}
+            disabled={disabled}
+            onChange={(priority) => set({ priority })}
+          />
+        </FieldRow>
+        <FieldRow label="Due">
+          <input
+            type="date"
+            aria-label="Due date"
+            value={draft.dueDate}
+            disabled={disabled}
+            onChange={(event) => set({ dueDate: event.target.value })}
+            className={cn(small, 'w-auto')}
+          />
+        </FieldRow>
+        <FieldRow label="Labels">
+          <input
+            aria-label="Labels"
+            placeholder="Design, Launch"
+            value={draft.labels}
+            disabled={disabled}
+            onChange={(event) => set({ labels: event.target.value })}
+            className={small}
+          />
+        </FieldRow>
+      </dl>
+      <label className="flex flex-col gap-1.5">
+        <span className="text-[13px] font-semibold">Description</span>
         <textarea
           value={draft.description}
           maxLength={5000}
+          rows={4}
+          disabled={disabled}
+          placeholder="Add the details someone needs to do this."
           onChange={(event) => set({ description: event.target.value })}
-          className="min-h-28 w-full resize-none rounded-lg border border-[var(--app-border)] bg-[var(--app-panel-soft)] px-3 py-3 text-sm text-[var(--app-text)] outline-none transition placeholder:text-[var(--app-subtle)] focus:border-[var(--app-accent)] focus:ring-2 focus:ring-[var(--app-glow)]"
+          className={cn(controlClass, 'resize-y leading-normal')}
         />
       </label>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <label className="block space-y-2">
-          <span className="text-sm font-medium text-[var(--app-text)]">Priority</span>
-          <select
-            value={draft.priority}
-            onChange={(event) => set({ priority: event.target.value as TaskPriority })}
-            className="h-11 w-full rounded-lg border border-[var(--app-border)] bg-[var(--app-panel-soft)] px-3 text-sm text-[var(--app-text)] outline-none focus:border-[var(--app-accent)]"
-          >
-            <option value="low">Low</option>
-            <option value="medium">Medium</option>
-            <option value="high">High</option>
-            <option value="urgent">Urgent</option>
-          </select>
-        </label>
-        <Input
-          label="Due date"
-          type="date"
-          value={draft.dueDate}
-          onChange={(event) => set({ dueDate: event.target.value })}
-        />
-      </div>
-      <fieldset className="space-y-2">
-        <legend className="text-sm font-medium text-[var(--app-text)]">Assignees</legend>
-        <div className="app-scrollbar max-h-36 space-y-1 overflow-y-auto rounded-lg border border-[var(--app-border)] bg-[var(--app-panel-soft)] p-2">
-          {activeMembers.map((member) => (
-            <label
-              key={member.userId}
-              className="flex min-w-0 cursor-pointer items-center gap-3 rounded-md px-2 py-1.5 text-sm text-[var(--app-text)] hover:bg-[var(--app-bg)]/65"
-            >
-              <input
-                type="checkbox"
-                checked={draft.assigneeIds.includes(member.userId)}
-                onChange={(event) => toggleAssignee(member.userId, event.target.checked)}
-                className="size-4 accent-[var(--app-accent)]"
-              />
-              <span className="truncate">{member.user?.name ?? 'Unknown member'}</span>
-            </label>
-          ))}
-          {activeMembers.length === 0 ? (
-            <p className="px-2 py-1.5 text-sm text-[var(--app-subtle)]">
-              {members.isLoading ? 'Loading members…' : 'No members to assign.'}
-            </p>
-          ) : null}
-        </div>
-      </fieldset>
-      <Input
-        label="Labels"
-        placeholder="frontend, launch"
-        value={draft.labels}
-        onChange={(event) => set({ labels: event.target.value })}
-      />
     </div>
   );
 }

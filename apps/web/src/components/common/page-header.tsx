@@ -8,7 +8,7 @@ import { useSidebarStore } from '@/stores/sidebar-store';
 interface PageHeaderProps {
   crumb?: string;
   title: string;
-  description?: string | null;
+  description?: string | null | undefined;
   /** Shown before search and notifications, such as who is here. */
   lead?: ReactNode;
   /** Shown after them, such as the page's main button. */

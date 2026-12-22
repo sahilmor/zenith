@@ -18,3 +18,6 @@ const localToday = (): string => {
 
 export const isOverdue = (task: Pick<Task, 'dueDate' | 'status'>, today = localToday()): boolean =>
   Boolean(task.dueDate) && task.status !== 'done' && toDateInput(task.dueDate) < today;
+
+export const isDueToday = (task: Pick<Task, 'dueDate'>, today = localToday()): boolean =>
+  toDateInput(task.dueDate) === today;
