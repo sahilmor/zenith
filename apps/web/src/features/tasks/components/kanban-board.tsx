@@ -36,6 +36,8 @@ interface KanbanBoardProps {
   columns: BoardColumn[];
   tasks: Task[];
   canEdit: boolean;
+  /** Off while some cards are hidden, so a drag never saves an order missing them. */
+  canDrag?: boolean | undefined;
   canManage: boolean;
   selectedTaskId?: string | null | undefined;
   onCreateTask: (columnId: string) => void;
@@ -50,6 +52,7 @@ interface KanbanColumnProps {
   column: BoardColumn;
   tasks: Task[];
   canEdit: boolean;
+  canDrag: boolean;
   canManage: boolean;
   shownOnPhone: boolean;
   selectedTaskId?: string | null | undefined;
@@ -63,6 +66,7 @@ function KanbanColumn({
   column,
   tasks,
   canEdit,
+  canDrag,
   canManage,
   shownOnPhone,
   selectedTaskId,
@@ -74,7 +78,7 @@ function KanbanColumn({
   const { setNodeRef, isOver } = useDroppable({
     id: column.id,
     data: { type: 'column', columnId: column.id },
-    disabled: !canEdit,
+    disabled: !canDrag,
   });
 
   // ponytail: goes by the column's name; add a "done" setting if teams rename it.
@@ -162,7 +166,7 @@ function KanbanColumn({
             <TaskCard
               key={task.id}
               task={task}
-              disabled={!canEdit}
+              disabled={!canDrag}
               done={isDone}
               selected={task.id === selectedTaskId}
               onOpen={onOpenTask}
@@ -194,6 +198,7 @@ export function KanbanBoard({
   columns,
   tasks,
   canEdit,
+  canDrag = canEdit,
   canManage,
   selectedTaskId,
   onCreateTask,
@@ -298,6 +303,7 @@ export function KanbanBoard({
             column={column}
             tasks={tasksByColumn[column.id] ?? []}
             canEdit={canEdit}
+            canDrag={canDrag}
             canManage={canManage}
             shownOnPhone={column.id === shownId}
             selectedTaskId={selectedTaskId}
