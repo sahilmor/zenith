@@ -30,4 +30,20 @@ describe('EmailService', () => {
 
     expect(fetchMock).toHaveBeenCalledWith('https://api.resend.com/emails', expect.anything());
   });
+
+  it('reports a failed delivery as a server error, not a bad request', async () => {
+    Object.assign(env, { RESEND_API_KEY: 're_test_key', SMTP_FROM: 'Zenith <team@example.com>' });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.reject(new Error('Connection timeout'))),
+    );
+
+    await expect(
+      new EmailService().sendPasswordReset({
+        to: 'ada@example.com',
+        name: 'Ada',
+        url: 'http://localhost:3000/reset-password?token=abc',
+      }),
+    ).rejects.toMatchObject({ statusCode: 502 });
+  });
 });
