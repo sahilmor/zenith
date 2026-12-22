@@ -12,6 +12,7 @@ const archivo = Archivo({
 export const metadata: Metadata = {
   title: 'Zenith',
   description: 'A live task board for small teams.',
+  appleWebApp: { capable: true, title: 'Zenith' },
 };
 
 // Sets dark mode before the first paint, so a dark choice never flashes light.

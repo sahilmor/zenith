@@ -120,6 +120,8 @@ export interface TaskSummary {
   readonly title: string;
   readonly description: string | null;
   readonly order: number;
+  /** Shown with the project key, e.g. WEB-14. Null only until an old card is numbered. */
+  readonly number: number | null;
   readonly priority: TaskPriority;
   readonly status: TaskStatus;
   readonly assigneeIds: EntityId[];

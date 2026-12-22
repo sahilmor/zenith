@@ -2,13 +2,16 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { CheckIcon, TrashIcon, XIcon } from '@/components/ui/icons';
+import { Avatar } from '@/components/ui/avatar';
+import { CheckIcon, LinkSimpleIcon, TrashIcon, WarningIcon, XIcon } from '@/components/ui/icons';
+import { toastManager } from '@/lib/feedback/toast-manager';
 import { controlClass } from '@/components/ui/input';
 import { Segmented } from '@/components/ui/segmented';
 import type { BoardColumn } from '@/features/boards/types';
 import { cn } from '@/lib/utils';
-import { useRealtimeRoom } from '@/features/realtime/hooks';
+import { usePresence, useRealtimeRoom } from '@/features/realtime/hooks';
 import { useMembers } from '@/features/workspaces/api/workspace-hooks';
+import { useAuthStore } from '@/stores/auth-store';
 import { useActivity } from '../api/task-collaboration-hooks';
 import {
   useCreateSubtask,
@@ -19,8 +22,15 @@ import {
   useUpdateSubtask,
   useUpdateTask,
 } from '../api/task-hooks';
-import { changedTaskInput, toTaskDraft } from '../task-draft';
+import {
+  changedTaskInput,
+  clashingFields,
+  draftFieldNames,
+  followLive,
+  toTaskDraft,
+} from '../task-draft';
 import type { Task } from '../types';
+import { cardKey } from './task-card';
 import { TaskComments } from './task-comments';
 import { FieldRow, TaskFields } from './task-fields';
 
@@ -61,6 +71,12 @@ function TaskDrawer({
   const [opened] = useState(task);
   const [tab, setTab] = useState<'comments' | 'activity'>('comments');
   const [draft, setDraft] = useState(() => toTaskDraft(task));
+  // A teammate's save updates the fields you have not touched; yours stay as typed.
+  const [seen, setSeen] = useState(task);
+  if (seen !== task) {
+    setSeen(task);
+    setDraft((current) => followLive(current, toTaskDraft(seen), toTaskDraft(task)));
+  }
   const [subtaskTitle, setSubtaskTitle] = useState('');
   const updateTask = useUpdateTask();
   const deleteTask = useDeleteTask();
@@ -72,6 +88,16 @@ function TaskDrawer({
   const activity = useActivity(task.id);
   const members = useMembers(task.workspaceId);
   useRealtimeRoom('task', task.id);
+  const me = useAuthStore((state) => state.user?.id);
+  const others = (usePresence('task', task.id)?.users ?? []).filter((user) => user.userId !== me);
+  const clash = clashingFields(opened, task, draft);
+  const useTheirs = () => {
+    const live = toTaskDraft(task);
+    setDraft((current) => ({
+      ...current,
+      ...Object.fromEntries(clash.map((key) => [key, live[key]])),
+    }));
+  };
 
   const editable = canEdit && !task.archived;
   const column = columns.find((item) => item.id === task.columnId);
@@ -80,7 +106,7 @@ function TaskDrawer({
 
   const ref = useRef<HTMLElement>(null);
   const close = () => {
-    const unsaved = Object.keys(changedTaskInput(opened, draft)).length > 0;
+    const unsaved = Object.keys(changedTaskInput(task, draft)).length > 0;
     if (!unsaved || window.confirm('Discard your unsaved changes to this task?')) onClose();
   };
 
@@ -101,9 +127,18 @@ function TaskDrawer({
 
   const save = () => {
     // Send only what was changed here, so a teammate's edit to another field is not overwritten.
-    const input = changedTaskInput(opened, draft);
+    const input = changedTaskInput(task, draft);
     if (Object.keys(input).length === 0) return onClose();
     updateTask.mutate({ taskId: task.id, input }, { onSuccess: onClose });
+  };
+
+  const key = cardKey(projectKey, task.number);
+  const copyLink = () => {
+    const url = new URL(window.location.pathname, window.location.origin);
+    url.searchParams.set(key ? 'card' : 'taskId', key ?? task.id);
+    void navigator.clipboard
+      .writeText(url.toString())
+      .then(() => toastManager.show({ title: 'Link copied', variant: 'success' }));
   };
 
   const archive = () => {
@@ -120,11 +155,38 @@ function TaskDrawer({
       aria-label={`Card: ${task.title}`}
       className="fixed inset-y-0 right-0 z-40 flex w-full min-w-0 flex-col border-l-[3px] border-ink bg-surface text-ink outline-none md:w-[460px]"
     >
-      <header className="flex min-w-0 items-center justify-between gap-3 border-b border-ink px-5 py-3">
+      <header className="flex min-w-0 items-center gap-2 border-b border-ink px-5 py-3">
         <p className="truncate text-sm font-semibold">
-          {projectKey}
+          {key ?? projectKey}
           <span className="font-medium text-muted"> in {column?.name ?? 'a column'}</span>
         </p>
+        <button
+          type="button"
+          onClick={copyLink}
+          aria-label="Copy link to this card"
+          title="Copy link"
+          className="cursor-pointer p-1 text-muted hover:text-ink"
+        >
+          <LinkSimpleIcon className="size-4" />
+        </button>
+        <span className="flex-1" />
+        {others.length > 0 ? (
+          <span className="flex shrink-0 items-center gap-2 text-xs font-medium text-muted">
+            <span className="flex -space-x-1">
+              {others.slice(0, 3).map((user) => (
+                <Avatar
+                  key={user.userId}
+                  name={user.name}
+                  src={user.avatar}
+                  className="size-6 text-[10px] ring-2 ring-accent"
+                />
+              ))}
+            </span>
+            {others.length === 1
+              ? `${others[0]?.name.split(' ')[0] ?? 'Someone'} is here too`
+              : `${others.length} others here`}
+          </span>
+        ) : null}
         <button
           type="button"
           onClick={close}
@@ -287,6 +349,25 @@ function TaskDrawer({
           )}
         </section>
       </div>
+      {editable && clash.length > 0 ? (
+        <div role="alert" className="flex gap-3 bg-ink px-5 py-3 text-sm text-bg">
+          <WarningIcon className="mt-0.5 size-5 shrink-0" />
+          <p className="min-w-0 flex-1">
+            <b className="font-semibold">
+              Someone else changed the {clash.map((key) => draftFieldNames[key]).join(', ')} while
+              you were editing.
+            </b>{' '}
+            Saving will replace their version.
+          </p>
+          <button
+            type="button"
+            onClick={useTheirs}
+            className="shrink-0 cursor-pointer self-start font-semibold underline"
+          >
+            Use theirs
+          </button>
+        </div>
+      ) : null}
       {editable ? (
         <footer className="flex flex-wrap justify-between gap-3 border-t-2 border-ink px-5 py-3">
           <Button

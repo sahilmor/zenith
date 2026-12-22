@@ -9,7 +9,7 @@ import { Skeleton } from '@/components/common/skeleton';
 import { isTyping, NEW_TASK_EVENT } from '@/components/layout/command-menu';
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
-import { PlusIcon, WifiSlashIcon } from '@/components/ui/icons';
+import { GearIcon, PlusIcon, WifiSlashIcon } from '@/components/ui/icons';
 import {
   useColumns,
   useDeleteColumn,
@@ -21,26 +21,31 @@ import { useProject } from '@/features/projects/api/project-hooks';
 import { usePresence, useRealtimeRoom } from '@/features/realtime/hooks';
 import { useRealtimeContext } from '@/features/realtime/realtime-provider';
 import { useBoardTasks, useReorderTasks, useTask } from '@/features/tasks/api/task-hooks';
+import { filterTasks, isFiltering, noFilter } from '@/features/tasks/board-filter';
+import { BoardFilters } from '@/features/tasks/components/board-filters';
 import { CreateTaskDialog } from '@/features/tasks/components/create-task-dialog';
 import { KanbanBoard } from '@/features/tasks/components/kanban-board';
+import { cardKey } from '@/features/tasks/components/task-card';
 import { TaskDetailsDrawer } from '@/features/tasks/components/task-details-drawer';
 import {
   groupTasksByColumn,
   moveTaskInColumns,
   toReorderColumnsInput,
 } from '@/features/tasks/dnd/task-ordering';
+import { localToday } from '@/features/tasks/due-date';
 import type { Task } from '@/features/tasks/types';
-import { useWorkspaceRole, useWorkspaces } from '@/features/workspaces/api/workspace-hooks';
+import {
+  useMembers,
+  useWorkspaceRole,
+  useWorkspaces,
+} from '@/features/workspaces/api/workspace-hooks';
+import { useAuthStore } from '@/stores/auth-store';
 import { useWorkspaceStore } from '@/stores/workspace-store';
 
-// The open task lives in the address, so notification links and the Back button both work.
-const showTask = (taskId: string | null) =>
-  window.history.pushState(
-    null,
-    '',
-    taskId ? `${window.location.pathname}?taskId=${taskId}` : window.location.pathname,
-  );
-const closeTask = () => showTask(null);
+// The open card lives in the address, as ?card=WEB-14 or ?taskId=, so links and Back both work.
+const showTask = (query: string) =>
+  window.history.pushState(null, '', `${window.location.pathname}${query}`);
+const closeTask = () => showTask('');
 
 /** True once the live connection has been down for a few seconds. */
 function useConnectionLost() {
@@ -56,7 +61,8 @@ function useConnectionLost() {
 
 export default function ProjectBoardPage() {
   const { projectId } = useParams<{ projectId: string }>();
-  const taskId = useSearchParams().get('taskId');
+  const searchParams = useSearchParams();
+  const cardNumber = Number(searchParams.get('card')?.split('-').pop());
   const [columnDialogOpen, setColumnDialogOpen] = useState(false);
   const [taskColumnId, setTaskColumnId] = useState<string | null>(null);
   const setLastProjectId = useWorkspaceStore((state) => state.setLastProjectId);
@@ -76,11 +82,27 @@ export default function ProjectBoardPage() {
     board.data?.id,
   );
   const reorderTasks = useReorderTasks();
+  const taskId =
+    searchParams.get('taskId') ??
+    (cardNumber ? boardTasks.data.find((item) => item.number === cardNumber)?.id : null) ??
+    null;
   const openTask = useTask(taskId);
   const task = openTask.data ?? boardTasks.data.find((item) => item.id === taskId) ?? null;
   useRealtimeRoom('board', board.data?.id);
   const here = usePresence('board', board.data?.id)?.users ?? [];
   const connection = useConnectionLost();
+  const me = useAuthStore((state) => state.user?.id);
+  const members = useMembers(project.data?.workspaceId);
+  const [filter, setFilter] = useState(noFilter);
+  const filtering = isFiltering(filter);
+  const shownTasks = useMemo(
+    () => (filtering ? filterTasks(boardTasks.data, filter, me, localToday()) : boardTasks.data),
+    [boardTasks.data, filter, filtering, me],
+  );
+  const labels = useMemo(
+    () => [...new Set(boardTasks.data.flatMap((item) => item.labels))].sort(),
+    [boardTasks.data],
+  );
 
   useEffect(() => {
     if (board.data) setLastProjectId(projectId);
@@ -171,12 +193,19 @@ export default function ProjectBoardPage() {
         actions={
           <>
             <Button asChild variant="outline">
-              <Link href={`/dashboard/projects/${projectId}/settings`}>Settings</Link>
+              <Link href={`/dashboard/projects/${projectId}/settings`} aria-label="Settings">
+                <GearIcon className="size-4 sm:hidden" />
+                <span className="hidden sm:inline">Settings</span>
+              </Link>
             </Button>
             {canEdit && firstColumnId ? (
-              <Button onClick={() => setTaskColumnId(firstColumnId)} aria-keyshortcuts="N">
+              <Button
+                onClick={() => setTaskColumnId(firstColumnId)}
+                aria-keyshortcuts="N"
+                aria-label="New task"
+              >
                 <PlusIcon weight="bold" className="size-4" />
-                New task
+                <span className="hidden sm:inline">New task</span>
               </Button>
             ) : null}
           </>
@@ -217,6 +246,16 @@ export default function ProjectBoardPage() {
           </div>
         </div>
       ) : null}
+      {!loading && !failed && boardTasks.data.length > 0 ? (
+        <BoardFilters
+          filter={filter}
+          onChange={setFilter}
+          members={(members.data ?? []).filter((member) => member.status === 'active')}
+          labels={labels}
+          shown={shownTasks.length}
+          total={boardTasks.data.length}
+        />
+      ) : null}
       {loading ? (
         <div aria-busy="true" className="flex gap-5 overflow-hidden px-4 pt-5 md:px-7">
           <span className="sr-only">Loading the board</span>
@@ -246,16 +285,22 @@ export default function ProjectBoardPage() {
       ) : board.data ? (
         <KanbanBoard
           boardId={board.data.id}
+          projectKey={project.data?.key}
           columns={activeColumns}
-          tasks={boardTasks.data}
+          tasks={shownTasks}
           canEdit={canEdit}
+          canDrag={canEdit && !filtering}
           canManage={canManage}
           selectedTaskId={task?.id}
           onCreateTask={setTaskColumnId}
-          onOpenTask={(item) => showTask(item.id)}
+          onOpenTask={(item) => {
+            const key = cardKey(project.data?.key, item.number);
+            showTask(key ? `?card=${key}` : `?taskId=${item.id}`);
+          }}
           onRenameColumn={(columnId, name) => updateColumn.mutate({ columnId, input: { name } })}
           onArchiveColumn={(columnId) => deleteColumn.mutate(columnId)}
           onAddColumn={() => setColumnDialogOpen(true)}
+          onMoveTask={canEdit ? moveTask : undefined}
           onReorder={(changed) =>
             reorderTasks.mutate({
               boardId: board.data.id,

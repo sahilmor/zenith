@@ -2,6 +2,7 @@ import { createServer } from 'node:http';
 import { createApp } from './app.js';
 import { env } from './config/env.js';
 import { connectDatabase, disconnectDatabase } from './db/connection.js';
+import { numberOldTasks } from './features/tasks/number-old-tasks.js';
 import { initializeSocketServer } from './sockets/index.js';
 import { logger } from './utils/logger.js';
 
@@ -30,6 +31,8 @@ const startServer = async (): Promise<void> => {
 
   await connectDatabase();
   databaseConnected = true;
+  const numbered = await numberOldTasks();
+  if (numbered) logger.info(`Gave card numbers to ${numbered} older cards`);
   const app = createApp();
   const httpServer = createServer(app);
   const io = initializeSocketServer(httpServer);

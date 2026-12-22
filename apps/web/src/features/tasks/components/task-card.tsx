@@ -3,15 +3,25 @@
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { Avatar } from '@/components/ui/avatar';
+import type { BoardColumn } from '@/features/boards/types';
 import { DotsSixVerticalIcon } from '@/components/ui/icons';
 import { Tag } from '@/components/ui/tag';
+import { usePresence } from '@/features/realtime/hooks';
 import { useMembers } from '@/features/workspaces/api/workspace-hooks';
+import { useAuthStore } from '@/stores/auth-store';
 import { cn } from '@/lib/utils';
 import { formatDueDate, isDueToday, isOverdue } from '../due-date';
 import type { Task } from '../types';
 
+/** WEB-14, or null for a card that has no number yet. */
+export const cardKey = (projectKey: string | undefined, number: number | null) =>
+  projectKey && number ? `${projectKey}-${number}` : null;
+
 interface TaskCardProps {
   task: Task;
+  projectKey?: string | undefined;
+  /** Shown on phones, where dragging is clumsy: a Move to picker. */
+  moveTo?: { columns: BoardColumn[]; onMove: (task: Task, columnId: string) => void } | undefined;
   disabled?: boolean;
   done?: boolean;
   selected?: boolean;
@@ -20,6 +30,8 @@ interface TaskCardProps {
 
 export function TaskCard({
   task,
+  projectKey,
+  moveTo,
   disabled = false,
   done = false,
   selected,
@@ -34,6 +46,8 @@ export function TaskCard({
   const assignees = (members.data ?? []).filter((member) =>
     task.assigneeIds.includes(member.userId),
   );
+  const me = useAuthStore((state) => state.user?.id);
+  const viewers = (usePresence('task', task.id)?.users ?? []).filter((user) => user.userId !== me);
   const late = !done && isOverdue(task);
   const today = !done && !late && isDueToday(task);
 
@@ -48,24 +62,47 @@ export function TaskCard({
       )}
     >
       <div className="flex min-h-5 items-center justify-between gap-2">
-        <span className="flex min-w-0 flex-wrap gap-1">
+        <span className="flex min-w-0 flex-wrap items-center gap-1">
+          {cardKey(projectKey, task.number) ? (
+            <span className="mr-1 text-xs font-semibold text-muted">
+              {cardKey(projectKey, task.number)}
+            </span>
+          ) : null}
           {task.labels.slice(0, 2).map((label) => (
             <Tag key={label} tone={selected ? 'accent' : 'ink'}>
               {label}
             </Tag>
           ))}
         </span>
-        {disabled ? null : (
-          <button
-            type="button"
-            className="-mr-1 cursor-grab touch-none p-0.5 text-muted hover:text-ink"
-            aria-label={`Drag ${task.title}`}
-            {...attributes}
-            {...listeners}
-          >
-            <DotsSixVerticalIcon weight="bold" className="size-4" />
-          </button>
-        )}
+        <span className="flex items-center gap-1.5">
+          {viewers.length > 0 ? (
+            <span
+              className="flex -space-x-1"
+              role="img"
+              aria-label={`Open now by ${viewers.map((user) => user.name).join(', ')}`}
+            >
+              {viewers.slice(0, 3).map((user) => (
+                <Avatar
+                  key={user.userId}
+                  name={user.name}
+                  src={user.avatar}
+                  className="size-5 text-[9px] ring-2 ring-accent"
+                />
+              ))}
+            </span>
+          ) : null}
+          {disabled ? null : (
+            <button
+              type="button"
+              className="-mr-1 cursor-grab touch-none p-0.5 text-muted hover:text-ink"
+              aria-label={`Drag ${task.title}`}
+              {...attributes}
+              {...listeners}
+            >
+              <DotsSixVerticalIcon weight="bold" className="size-4" />
+            </button>
+          )}
+        </span>
       </div>
       <button
         type="button"
@@ -112,6 +149,25 @@ export function TaskCard({
           ) : null}
         </span>
       </div>
+      {moveTo ? (
+        <select
+          aria-label={`Move ${task.title} to`}
+          value=""
+          onChange={(event) => moveTo.onMove(task, event.target.value)}
+          className="mt-3 w-full cursor-pointer border-t border-soft bg-surface pt-2 text-sm font-semibold md:hidden"
+        >
+          <option value="" disabled>
+            Move to
+          </option>
+          {moveTo.columns
+            .filter((column) => column.id !== task.columnId)
+            .map((column) => (
+              <option key={column.id} value={column.id}>
+                {column.name}
+              </option>
+            ))}
+        </select>
+      ) : null}
     </article>
   );
 }

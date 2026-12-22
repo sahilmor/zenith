@@ -9,6 +9,8 @@ export {
   CheckIcon,
   CircleNotchIcon,
   DotsSixVerticalIcon,
+  GearIcon,
+  LinkSimpleIcon,
   ListIcon,
   MagnifyingGlassIcon,
   MoonIcon,

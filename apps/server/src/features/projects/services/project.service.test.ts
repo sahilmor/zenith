@@ -171,7 +171,8 @@ describe('ProjectService', () => {
     const tasks = new TaskService();
     for (const project of [kept, doomed]) {
       const board = await BoardModel.findOne({ projectId: project.id });
-      const column = await ColumnModel.findOne({ boardId: board?._id });
+      if (!board) throw new Error('Expected default board');
+      const column = await ColumnModel.findOne({ boardId: board._id });
       if (!column) throw new Error('Expected default column');
       const task = await tasks.createTask(column._id, user._id, {
         title: 'A task',

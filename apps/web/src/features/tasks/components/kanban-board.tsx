@@ -28,14 +28,69 @@ import {
   moveTaskInColumns,
   type TasksByColumn,
 } from '../dnd/task-ordering';
+import { useCreateTask } from '../api/task-hooks';
+import { emptyTaskDraft, toTaskInput } from '../task-draft';
 import type { Task } from '../types';
 import { TaskCard } from './task-card';
 
+/** Type a title and press Enter: the card is made at the bottom of the column, no dialog. */
+function QuickAdd({ column, onMore }: Readonly<{ column: BoardColumn; onMore: () => void }>) {
+  const [title, setTitle] = useState('');
+  const createTask = useCreateTask(column.id);
+  const add = () => {
+    const typed = title.trim();
+    if (typed.length < 2) return;
+    setTitle('');
+    createTask.mutate(toTaskInput({ ...emptyTaskDraft, title: typed }), {
+      onError: () => setTitle(typed),
+    });
+  };
+
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        add();
+      }}
+      className="mt-0.5 flex items-center border-2 border-ink bg-surface focus-within:border-accent"
+    >
+      <PlusIcon weight="bold" aria-hidden className="ml-3 size-3.5 shrink-0" />
+      <input
+        value={title}
+        maxLength={180}
+        onChange={(event) => setTitle(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') setTitle('');
+        }}
+        aria-label={`Add a card to ${column.name}`}
+        placeholder="Add a card"
+        className="min-w-0 flex-1 bg-transparent px-2 py-2.5 font-semibold outline-none placeholder:text-ink"
+      />
+      {title.trim().length >= 2 ? (
+        <button type="submit" className="cursor-pointer px-3 py-2.5 text-sm font-semibold">
+          Add
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={onMore}
+          className="cursor-pointer px-3 py-2.5 text-sm font-medium text-muted hover:text-ink"
+        >
+          Details
+        </button>
+      )}
+    </form>
+  );
+}
+
 interface KanbanBoardProps {
   boardId: string;
+  projectKey?: string | undefined;
   columns: BoardColumn[];
   tasks: Task[];
   canEdit: boolean;
+  /** Off while some cards are hidden, so a drag never saves an order missing them. */
+  canDrag?: boolean | undefined;
   canManage: boolean;
   selectedTaskId?: string | null | undefined;
   onCreateTask: (columnId: string) => void;
@@ -44,12 +99,15 @@ interface KanbanBoardProps {
   onArchiveColumn: (columnId: string) => void;
   onAddColumn?: () => void;
   onReorder: (tasksByColumn: TasksByColumn) => void;
+  onMoveTask?: ((task: Task, columnId: string) => void) | undefined;
 }
 
 interface KanbanColumnProps {
   column: BoardColumn;
+  projectKey: string | undefined;
   tasks: Task[];
   canEdit: boolean;
+  canDrag: boolean;
   canManage: boolean;
   shownOnPhone: boolean;
   selectedTaskId?: string | null | undefined;
@@ -57,12 +115,15 @@ interface KanbanColumnProps {
   onOpenTask: (task: Task) => void;
   onRenameColumn: (columnId: string, name: string) => void;
   onArchiveColumn: (columnId: string) => void;
+  moveTo: Parameters<typeof TaskCard>[0]['moveTo'];
 }
 
 function KanbanColumn({
   column,
+  projectKey,
   tasks,
   canEdit,
+  canDrag,
   canManage,
   shownOnPhone,
   selectedTaskId,
@@ -70,11 +131,12 @@ function KanbanColumn({
   onOpenTask,
   onRenameColumn,
   onArchiveColumn,
+  moveTo,
 }: KanbanColumnProps) {
   const { setNodeRef, isOver } = useDroppable({
     id: column.id,
     data: { type: 'column', columnId: column.id },
-    disabled: !canEdit,
+    disabled: !canDrag,
   });
 
   // ponytail: goes by the column's name; add a "done" setting if teams rename it.
@@ -162,7 +224,9 @@ function KanbanColumn({
             <TaskCard
               key={task.id}
               task={task}
-              disabled={!canEdit}
+              projectKey={projectKey}
+              moveTo={moveTo}
+              disabled={!canDrag}
               done={isDone}
               selected={task.id === selectedTaskId}
               onOpen={onOpenTask}
@@ -175,25 +239,18 @@ function KanbanColumn({
           ) : null}
         </div>
       </SortableContext>
-      {canEdit ? (
-        <button
-          type="button"
-          className="mt-0.5 flex w-full cursor-pointer items-center gap-2 border-2 border-ink px-3 py-2.5 text-left font-semibold hover:bg-ink hover:text-bg"
-          onClick={() => onCreateTask(column.id)}
-        >
-          <PlusIcon weight="bold" className="size-3.5" />
-          Add a card
-        </button>
-      ) : null}
+      {canEdit ? <QuickAdd column={column} onMore={() => onCreateTask(column.id)} /> : null}
     </section>
   );
 }
 
 export function KanbanBoard({
   boardId,
+  projectKey,
   columns,
   tasks,
   canEdit,
+  canDrag = canEdit,
   canManage,
   selectedTaskId,
   onCreateTask,
@@ -202,6 +259,7 @@ export function KanbanBoard({
   onArchiveColumn,
   onAddColumn,
   onReorder,
+  onMoveTask,
 }: KanbanBoardProps) {
   const activeColumns = useMemo(() => columns.filter((column) => !column.archived), [columns]);
   const [tasksByColumn, setTasksByColumn] = useState<TasksByColumn>(() =>
@@ -296,8 +354,10 @@ export function KanbanBoard({
           <KanbanColumn
             key={column.id}
             column={column}
+            projectKey={projectKey}
             tasks={tasksByColumn[column.id] ?? []}
             canEdit={canEdit}
+            canDrag={canDrag}
             canManage={canManage}
             shownOnPhone={column.id === shownId}
             selectedTaskId={selectedTaskId}
@@ -305,6 +365,7 @@ export function KanbanBoard({
             onOpenTask={onOpenTask}
             onRenameColumn={onRenameColumn}
             onArchiveColumn={onArchiveColumn}
+            moveTo={onMoveTask ? { columns: activeColumns, onMove: onMoveTask } : undefined}
           />
         ))}
         {canManage && onAddColumn ? (
@@ -321,7 +382,7 @@ export function KanbanBoard({
       <DragOverlay>
         {activeTask ? (
           <div className="w-[272px]">
-            <TaskCard task={activeTask} onOpen={onOpenTask} />
+            <TaskCard task={activeTask} projectKey={projectKey} onOpen={onOpenTask} />
           </div>
         ) : null}
       </DragOverlay>

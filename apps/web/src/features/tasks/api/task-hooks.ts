@@ -8,6 +8,7 @@ import {
   type UseQueryResult,
 } from '@tanstack/react-query';
 import { apiRequest } from '@/lib/api/client';
+import { toastManager } from '@/lib/feedback/toast-manager';
 import type {
   CreateSubtaskInput,
   CreateTaskInput,
@@ -92,12 +93,14 @@ export function useUpdateTask() {
 
 export function useDeleteTask() {
   const queryClient = useQueryClient();
+  const restore = useRestoreTask();
   return useMutation({
     mutationKey: ['task-delete'],
     meta: {
       loadingTitle: 'Archiving task',
       successTitle: 'Task archived',
       errorTitle: 'Task archive failed',
+      undo: (task: unknown) => restore.mutate(task as Task),
     },
     mutationFn: (task: Task) => apiRequest<unknown>(`/api/tasks/${task.id}`, { method: 'DELETE' }),
     onSuccess: (_data, task) => {
@@ -125,9 +128,12 @@ export function useRestoreTask() {
   });
 }
 
+// Putting a move back is not itself offered for undo.
+const undoMoves = new WeakSet<ReorderTasksInput>();
+
 export function useReorderTasks() {
   const queryClient = useQueryClient();
-  return useMutation({
+  const reorder = useMutation({
     mutationKey: ['task-reorder'],
     meta: { feedback: false },
     mutationFn: (input: ReorderTasksInput) =>
@@ -162,7 +168,34 @@ export function useReorderTasks() {
       });
       void queryClient.invalidateQueries({ queryKey: ['columns'] });
     },
-    onSuccess: (tasks) => {
+    onSuccess: (tasks, input, context) => {
+      const before = context?.previous ?? [];
+      const moved = before.some(({ columnId, tasks: was }) => {
+        const now = input.columns.find((column) => column.columnId === columnId)?.taskIds ?? [];
+        return was.some((task) => !now.includes(task.id));
+      });
+      if (moved && !undoMoves.has(input)) {
+        const back: ReorderTasksInput = {
+          boardId: input.boardId,
+          columns: before.map(({ columnId, tasks: was }) => ({
+            columnId,
+            taskIds: was.map((task) => task.id),
+          })),
+        };
+        undoMoves.add(back);
+        const id = toastManager.show({
+          title: 'Card moved',
+          variant: 'success',
+          durationMs: 8000,
+          undo: {
+            label: 'Undo',
+            onClick: () => {
+              toastManager.dismiss(id);
+              reorder.mutate(back);
+            },
+          },
+        });
+      }
       const grouped = new Map<string, Task[]>();
       tasks.forEach((task) => {
         grouped.set(task.columnId, [...(grouped.get(task.columnId) ?? []), task]);
@@ -176,6 +209,7 @@ export function useReorderTasks() {
       });
     },
   });
+  return reorder;
 }
 
 export function useSubtasks(taskId: string | null | undefined, enabled = true) {

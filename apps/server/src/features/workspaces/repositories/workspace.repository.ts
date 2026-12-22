@@ -1,5 +1,5 @@
 import type { WorkspaceRole } from '@pm/types';
-import type { FilterQuery, Types } from 'mongoose';
+import type { QueryFilter, Types } from 'mongoose';
 import { UserModel } from '../../users/models/user.model.js';
 import { WorkspaceInvitationModel } from '../models/workspace-invitation.model.js';
 import {
@@ -159,7 +159,7 @@ export class WorkspaceRepository {
     return WorkspaceInvitationModel.find({ workspaceId }).sort({ createdAt: -1 }).exec();
   }
 
-  public async updateInvitation(filter: FilterQuery<unknown>, update: Record<string, unknown>) {
+  public async updateInvitation(filter: QueryFilter<unknown>, update: Record<string, unknown>) {
     return WorkspaceInvitationModel.findOneAndUpdate(filter, update, { new: true }).exec();
   }
 }

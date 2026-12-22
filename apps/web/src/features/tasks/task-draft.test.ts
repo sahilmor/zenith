@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isOverdue } from './due-date';
-import { changedTaskInput, toTaskDraft } from './task-draft';
+import { changedTaskInput, clashingFields, followLive, toTaskDraft } from './task-draft';
 import type { Task } from './types';
 
 const task = {
@@ -37,5 +37,29 @@ describe('task draft', () => {
     expect(isOverdue(task, '2026-03-10')).toBe(false);
     expect(isOverdue(task, '2026-03-11')).toBe(true);
     expect(isOverdue({ ...task, status: 'done' }, '2026-03-11')).toBe(false);
+  });
+
+  it('flags only fields both people changed to different values', () => {
+    const live = { ...task, title: 'Ship it today', priority: 'high' } as Task;
+    const draft = {
+      ...toTaskDraft(task),
+      title: 'Ship it now',
+      priority: 'high' as const,
+      labels: 'web',
+    };
+    // Same new priority is no clash, and labels only changed here.
+    expect(clashingFields(task, live, draft)).toEqual(['title']);
+    expect(clashingFields(task, task, draft)).toEqual([]);
+  });
+
+  it('lets untouched fields follow the live card and keeps edited ones', () => {
+    const before = toTaskDraft(task);
+    const draft = { ...before, title: 'Mine' };
+    const live = { ...before, title: 'Theirs', priority: 'urgent' as const };
+    expect(followLive(draft, before, live)).toEqual({
+      ...before,
+      title: 'Mine',
+      priority: 'urgent',
+    });
   });
 });

@@ -9,6 +9,8 @@ interface FeedbackMeta {
   readonly successTitle?: string;
   readonly errorTitle?: string;
   readonly successDescription?: string;
+  /** Offers Undo on the success notice, called with the mutation's variables. */
+  readonly undo?: (variables: unknown) => void;
 }
 
 type FeedbackMutation = Mutation<unknown, unknown, unknown, unknown>;
@@ -40,14 +42,27 @@ export const createMutationFeedbackCache = (): MutationCache =>
       });
       mutationToToast.set(mutation, id);
     },
-    onSuccess: (_data, _variables, _context, mutation) => {
+    onSuccess: (_data, variables, _context, mutation) => {
       if (shouldSkip(mutation)) return;
       const id = mutationToToast.get(mutation);
       const meta = metaFor(mutation);
+      const { undo } = meta;
       const input = {
         title: meta.successTitle ?? `${actionName(mutation)} complete`,
         ...(meta.successDescription ? { description: meta.successDescription } : {}),
         variant: 'success' as const,
+        ...(undo
+          ? {
+              durationMs: 8000,
+              undo: {
+                label: 'Undo',
+                onClick: () => {
+                  if (id) toastManager.dismiss(id);
+                  undo(variables);
+                },
+              },
+            }
+          : {}),
       };
       if (id) toastManager.update(id, input);
       else toastManager.show(input);
