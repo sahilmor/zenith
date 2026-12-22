@@ -22,7 +22,13 @@ import {
   useUpdateSubtask,
   useUpdateTask,
 } from '../api/task-hooks';
-import { changedTaskInput, clashingFields, draftFieldNames, toTaskDraft } from '../task-draft';
+import {
+  changedTaskInput,
+  clashingFields,
+  draftFieldNames,
+  followLive,
+  toTaskDraft,
+} from '../task-draft';
 import type { Task } from '../types';
 import { cardKey } from './task-card';
 import { TaskComments } from './task-comments';
@@ -65,6 +71,12 @@ function TaskDrawer({
   const [opened] = useState(task);
   const [tab, setTab] = useState<'comments' | 'activity'>('comments');
   const [draft, setDraft] = useState(() => toTaskDraft(task));
+  // A teammate's save updates the fields you have not touched; yours stay as typed.
+  const [seen, setSeen] = useState(task);
+  if (seen !== task) {
+    setSeen(task);
+    setDraft((current) => followLive(current, toTaskDraft(seen), toTaskDraft(task)));
+  }
   const [subtaskTitle, setSubtaskTitle] = useState('');
   const updateTask = useUpdateTask();
   const deleteTask = useDeleteTask();
@@ -94,7 +106,7 @@ function TaskDrawer({
 
   const ref = useRef<HTMLElement>(null);
   const close = () => {
-    const unsaved = Object.keys(changedTaskInput(opened, draft)).length > 0;
+    const unsaved = Object.keys(changedTaskInput(task, draft)).length > 0;
     if (!unsaved || window.confirm('Discard your unsaved changes to this task?')) onClose();
   };
 
@@ -115,7 +127,7 @@ function TaskDrawer({
 
   const save = () => {
     // Send only what was changed here, so a teammate's edit to another field is not overwritten.
-    const input = changedTaskInput(opened, draft);
+    const input = changedTaskInput(task, draft);
     if (Object.keys(input).length === 0) return onClose();
     updateTask.mutate({ taskId: task.id, input }, { onSuccess: onClose });
   };

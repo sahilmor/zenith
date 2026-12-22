@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isOverdue } from './due-date';
-import { changedTaskInput, clashingFields, toTaskDraft } from './task-draft';
+import { changedTaskInput, clashingFields, followLive, toTaskDraft } from './task-draft';
 import type { Task } from './types';
 
 const task = {
@@ -50,5 +50,16 @@ describe('task draft', () => {
     // Same new priority is no clash, and labels only changed here.
     expect(clashingFields(task, live, draft)).toEqual(['title']);
     expect(clashingFields(task, task, draft)).toEqual([]);
+  });
+
+  it('lets untouched fields follow the live card and keeps edited ones', () => {
+    const before = toTaskDraft(task);
+    const draft = { ...before, title: 'Mine' };
+    const live = { ...before, title: 'Theirs', priority: 'urgent' as const };
+    expect(followLive(draft, before, live)).toEqual({
+      ...before,
+      title: 'Mine',
+      priority: 'urgent',
+    });
   });
 });

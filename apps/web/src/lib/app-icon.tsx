@@ -1,6 +1,6 @@
 import { ImageResponse } from 'next/og';
 
-/** The Zenith mark: a white Z of three bars on cobalt. Kept in the middle 60%, so round masks keep it. */
+/** The Zenith mark: a white Z of three bars on cobalt. Kept in the middle 52%, so round masks keep it. */
 export function appIcon(size: number) {
   const pad = size * 0.24;
   const bar = size * 0.13;
@@ -11,17 +11,30 @@ export function appIcon(size: number) {
   const line = { position: 'absolute', background: '#ffffff', height: bar } as const;
   return new ImageResponse(
     <div style={{ display: 'flex', width: '100%', height: '100%', background: '#1f3bff' }}>
-      <div style={{ ...line, left: pad, top: pad, width }} />
+      {/* The box clips the diagonal's ends flush with the bars. */}
       <div
         style={{
-          ...line,
-          left: (size - length) / 2,
-          top: (size - bar) / 2,
-          width: length,
-          transform: `rotate(-${angle}deg)`,
+          display: 'flex',
+          position: 'absolute',
+          left: pad,
+          top: pad,
+          width,
+          height: width,
+          overflow: 'hidden',
         }}
-      />
-      <div style={{ ...line, left: pad, bottom: pad, width }} />
+      >
+        <div style={{ ...line, left: 0, top: 0, width }} />
+        <div
+          style={{
+            ...line,
+            left: (width - length) / 2,
+            top: (width - bar) / 2,
+            width: length,
+            transform: `rotate(-${angle}deg)`,
+          }}
+        />
+        <div style={{ ...line, left: 0, bottom: 0, width }} />
+      </div>
     </div>,
     { width: size, height: size },
   );
