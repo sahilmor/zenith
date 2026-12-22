@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { ThemeButton } from '@/components/common/theme-button';
 
 export const kickerClass = 'border-t border-ink pt-2 text-[15px] font-medium';
 export const gridClass = 'grid grid-cols-1 gap-x-6 md:grid-cols-12';
@@ -20,6 +21,7 @@ export function PublicHeader() {
         <Link href="/login" className="hover:underline">
           Sign in
         </Link>
+        <ThemeButton className="grid size-11 cursor-pointer place-items-center border-2 border-ink hover:bg-ink hover:text-bg" />
         <Link
           href="/signup"
           className="bg-accent px-5 py-3 text-accent-ink hover:bg-ink hover:text-bg"

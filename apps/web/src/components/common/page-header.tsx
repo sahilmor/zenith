@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react';
 import { ListIcon, MagnifyingGlassIcon } from '@/components/ui/icons';
 import { NotificationBell } from '@/features/notifications/components/notification-bell';
+import { ThemeButton } from './theme-button';
 import { useSidebarStore } from '@/stores/sidebar-store';
 
 interface PageHeaderProps {
@@ -54,6 +55,7 @@ export function PageHeader({ crumb, title, description, lead, actions }: PageHea
           <MagnifyingGlassIcon className="size-4" />
           <span className="hidden sm:inline">Ctrl K</span>
         </button>
+        <ThemeButton className={toolClass} />
         <NotificationBell />
         {actions}
       </div>
