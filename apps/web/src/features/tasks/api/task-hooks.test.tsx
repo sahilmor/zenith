@@ -3,6 +3,7 @@ import { renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiRequest } from '@/lib/api/client';
+import { toastManager } from '@/lib/feedback/toast-manager';
 import { taskKeys, useCreateTask, useReorderTasks } from './task-hooks';
 import type { Task } from '../types';
 
@@ -80,5 +81,43 @@ describe('task hooks', () => {
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(queryClient.getQueryData(taskKeys.byColumn('todo'))).toEqual(todo);
     expect(queryClient.getQueryData(taskKeys.byColumn('done'))).toEqual(done);
+  });
+
+  it('offers Undo after a card changes column, and Undo puts it back', async () => {
+    const shown = vi.spyOn(toastManager, 'show');
+    const { queryClient, wrapper } = createWrapper();
+    queryClient.setQueryData(taskKeys.byColumn('todo'), [makeTask('task-1', 'todo', 0)]);
+    queryClient.setQueryData(taskKeys.byColumn('done'), []);
+    mockedApiRequest
+      .mockResolvedValueOnce([makeTask('task-1', 'done', 0)])
+      .mockResolvedValueOnce([makeTask('task-1', 'todo', 0)]);
+
+    const { result } = renderHook(() => useReorderTasks(), { wrapper });
+    result.current.mutate({
+      boardId: 'board',
+      columns: [
+        { columnId: 'todo', taskIds: [] },
+        { columnId: 'done', taskIds: ['task-1'] },
+      ],
+    });
+    await waitFor(() => expect(shown).toHaveBeenCalledTimes(1));
+    expect(shown.mock.calls[0]?.[0].title).toBe('Card moved');
+
+    shown.mock.calls[0]?.[0].undo?.onClick();
+    await waitFor(() => expect(mockedApiRequest).toHaveBeenCalledTimes(2));
+    expect(mockedApiRequest.mock.calls[1]?.[1]).toMatchObject({
+      body: {
+        columns: [
+          { columnId: 'todo', taskIds: ['task-1'] },
+          { columnId: 'done', taskIds: [] },
+        ],
+      },
+    });
+    // Putting it back does not offer another Undo.
+    await waitFor(() =>
+      expect(queryClient.getQueryData<Task[]>(taskKeys.byColumn('todo'))?.[0]?.id).toBe('task-1'),
+    );
+    expect(shown).toHaveBeenCalledTimes(1);
+    shown.mockRestore();
   });
 });
