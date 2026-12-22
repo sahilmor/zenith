@@ -2,7 +2,6 @@
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation } from '@tanstack/react-query';
-import Link from 'next/link';
 import { useForm } from 'react-hook-form';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -43,10 +42,7 @@ export function ForgotPasswordForm() {
           >
             try again
           </button>
-          .{' '}
-          <Link href="/login" className="font-medium text-white underline">
-            Back to sign in
-          </Link>
+          .
         </p>
       </div>
     );
