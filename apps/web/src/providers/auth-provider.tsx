@@ -14,6 +14,8 @@ const publicRoutes = new Set([
   '/verify-email',
   '/unauthorized',
   '/invitations/accept',
+  '/privacy',
+  '/terms',
 ]);
 
 /** Where to go after signing in: only a path on this site, never another site. */
