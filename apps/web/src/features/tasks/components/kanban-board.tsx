@@ -33,6 +33,7 @@ import { TaskCard } from './task-card';
 
 interface KanbanBoardProps {
   boardId: string;
+  projectKey?: string | undefined;
   columns: BoardColumn[];
   tasks: Task[];
   canEdit: boolean;
@@ -50,6 +51,7 @@ interface KanbanBoardProps {
 
 interface KanbanColumnProps {
   column: BoardColumn;
+  projectKey: string | undefined;
   tasks: Task[];
   canEdit: boolean;
   canDrag: boolean;
@@ -64,6 +66,7 @@ interface KanbanColumnProps {
 
 function KanbanColumn({
   column,
+  projectKey,
   tasks,
   canEdit,
   canDrag,
@@ -166,6 +169,7 @@ function KanbanColumn({
             <TaskCard
               key={task.id}
               task={task}
+              projectKey={projectKey}
               disabled={!canDrag}
               done={isDone}
               selected={task.id === selectedTaskId}
@@ -195,6 +199,7 @@ function KanbanColumn({
 
 export function KanbanBoard({
   boardId,
+  projectKey,
   columns,
   tasks,
   canEdit,
@@ -301,6 +306,7 @@ export function KanbanBoard({
           <KanbanColumn
             key={column.id}
             column={column}
+            projectKey={projectKey}
             tasks={tasksByColumn[column.id] ?? []}
             canEdit={canEdit}
             canDrag={canDrag}
@@ -327,7 +333,7 @@ export function KanbanBoard({
       <DragOverlay>
         {activeTask ? (
           <div className="w-[272px]">
-            <TaskCard task={activeTask} onOpen={onOpenTask} />
+            <TaskCard task={activeTask} projectKey={projectKey} onOpen={onOpenTask} />
           </div>
         ) : null}
       </DragOverlay>

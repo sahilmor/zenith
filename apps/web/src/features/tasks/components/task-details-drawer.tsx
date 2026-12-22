@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Avatar } from '@/components/ui/avatar';
-import { CheckIcon, TrashIcon, WarningIcon, XIcon } from '@/components/ui/icons';
+import { CheckIcon, LinkSimpleIcon, TrashIcon, WarningIcon, XIcon } from '@/components/ui/icons';
+import { toastManager } from '@/lib/feedback/toast-manager';
 import { controlClass } from '@/components/ui/input';
 import { Segmented } from '@/components/ui/segmented';
 import type { BoardColumn } from '@/features/boards/types';
@@ -23,6 +24,7 @@ import {
 } from '../api/task-hooks';
 import { changedTaskInput, clashingFields, draftFieldNames, toTaskDraft } from '../task-draft';
 import type { Task } from '../types';
+import { cardKey } from './task-card';
 import { TaskComments } from './task-comments';
 import { FieldRow, TaskFields } from './task-fields';
 
@@ -118,6 +120,15 @@ function TaskDrawer({
     updateTask.mutate({ taskId: task.id, input }, { onSuccess: onClose });
   };
 
+  const key = cardKey(projectKey, task.number);
+  const copyLink = () => {
+    const url = new URL(window.location.pathname, window.location.origin);
+    url.searchParams.set(key ? 'card' : 'taskId', key ?? task.id);
+    void navigator.clipboard
+      .writeText(url.toString())
+      .then(() => toastManager.show({ title: 'Link copied', variant: 'success' }));
+  };
+
   const archive = () => {
     if (window.confirm('Archive this task? It will be removed from the board.'))
       deleteTask.mutate(task, { onSuccess: onClose });
@@ -132,13 +143,23 @@ function TaskDrawer({
       aria-label={`Card: ${task.title}`}
       className="fixed inset-y-0 right-0 z-40 flex w-full min-w-0 flex-col border-l-[3px] border-ink bg-surface text-ink outline-none md:w-[460px]"
     >
-      <header className="flex min-w-0 items-center justify-between gap-3 border-b border-ink px-5 py-3">
+      <header className="flex min-w-0 items-center gap-2 border-b border-ink px-5 py-3">
         <p className="truncate text-sm font-semibold">
-          {projectKey}
+          {key ?? projectKey}
           <span className="font-medium text-muted"> in {column?.name ?? 'a column'}</span>
         </p>
+        <button
+          type="button"
+          onClick={copyLink}
+          aria-label="Copy link to this card"
+          title="Copy link"
+          className="cursor-pointer p-1 text-muted hover:text-ink"
+        >
+          <LinkSimpleIcon className="size-4" />
+        </button>
+        <span className="flex-1" />
         {others.length > 0 ? (
-          <span className="ml-auto flex shrink-0 items-center gap-2 text-xs font-medium text-muted">
+          <span className="flex shrink-0 items-center gap-2 text-xs font-medium text-muted">
             <span className="flex -space-x-1">
               {others.slice(0, 3).map((user) => (
                 <Avatar

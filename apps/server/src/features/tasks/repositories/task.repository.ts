@@ -18,6 +18,7 @@ export class TaskRepository {
     reporterId: Types.ObjectId;
     labels?: string[];
     dueDate?: Date | null;
+    number?: number | null;
     createdBy: Types.ObjectId;
   }): Promise<TaskDocument> {
     return TaskModel.create(input) as Promise<TaskDocument>;

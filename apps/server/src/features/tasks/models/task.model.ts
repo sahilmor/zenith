@@ -9,6 +9,8 @@ const taskSchema = new Schema(
     title: { type: String, required: true, trim: true, minlength: 2, maxlength: 180 },
     description: { type: String, default: null, trim: true, maxlength: 5000 },
     order: { type: Number, required: true, min: 0 },
+    /** Shown as KEY-number, e.g. WEB-14. Unique within its project. */
+    number: { type: Number, default: null },
     priority: {
       type: String,
       enum: ['low', 'medium', 'high', 'urgent'],

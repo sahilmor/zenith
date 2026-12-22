@@ -53,6 +53,7 @@ export class TaskService {
     await this.requireProject(board.projectId);
     await this.requireAssignableMembers(board.workspaceId, input.assigneeIds);
     const order = await this.tasks.nextOrder(columnId);
+    const number = await this.projects.reserveTaskNumbers(board.projectId);
     const task = await this.tasks.create({
       workspaceId: board.workspaceId,
       projectId: board.projectId,
@@ -61,6 +62,7 @@ export class TaskService {
       title: input.title,
       description: input.description ?? null,
       order,
+      number,
       priority: input.priority,
       status: input.status,
       assigneeIds: input.assigneeIds.map((id) => new Types.ObjectId(id)),
@@ -528,6 +530,7 @@ export class TaskService {
       title: task.title,
       description: task.description ?? null,
       order: task.order,
+      number: task.number ?? null,
       priority: task.priority as TaskPriority,
       status: task.status as TaskStatus,
       assigneeIds: task.assigneeIds.map((id) => id.toString()),

@@ -25,6 +25,7 @@ import { filterTasks, isFiltering, noFilter } from '@/features/tasks/board-filte
 import { BoardFilters } from '@/features/tasks/components/board-filters';
 import { CreateTaskDialog } from '@/features/tasks/components/create-task-dialog';
 import { KanbanBoard } from '@/features/tasks/components/kanban-board';
+import { cardKey } from '@/features/tasks/components/task-card';
 import { TaskDetailsDrawer } from '@/features/tasks/components/task-details-drawer';
 import {
   groupTasksByColumn,
@@ -41,14 +42,10 @@ import {
 import { useAuthStore } from '@/stores/auth-store';
 import { useWorkspaceStore } from '@/stores/workspace-store';
 
-// The open task lives in the address, so notification links and the Back button both work.
-const showTask = (taskId: string | null) =>
-  window.history.pushState(
-    null,
-    '',
-    taskId ? `${window.location.pathname}?taskId=${taskId}` : window.location.pathname,
-  );
-const closeTask = () => showTask(null);
+// The open card lives in the address, as ?card=WEB-14 or ?taskId=, so links and Back both work.
+const showTask = (query: string) =>
+  window.history.pushState(null, '', `${window.location.pathname}${query}`);
+const closeTask = () => showTask('');
 
 /** True once the live connection has been down for a few seconds. */
 function useConnectionLost() {
@@ -64,7 +61,8 @@ function useConnectionLost() {
 
 export default function ProjectBoardPage() {
   const { projectId } = useParams<{ projectId: string }>();
-  const taskId = useSearchParams().get('taskId');
+  const searchParams = useSearchParams();
+  const cardNumber = Number(searchParams.get('card')?.split('-').pop());
   const [columnDialogOpen, setColumnDialogOpen] = useState(false);
   const [taskColumnId, setTaskColumnId] = useState<string | null>(null);
   const setLastProjectId = useWorkspaceStore((state) => state.setLastProjectId);
@@ -84,6 +82,10 @@ export default function ProjectBoardPage() {
     board.data?.id,
   );
   const reorderTasks = useReorderTasks();
+  const taskId =
+    searchParams.get('taskId') ??
+    (cardNumber ? boardTasks.data.find((item) => item.number === cardNumber)?.id : null) ??
+    null;
   const openTask = useTask(taskId);
   const task = openTask.data ?? boardTasks.data.find((item) => item.id === taskId) ?? null;
   useRealtimeRoom('board', board.data?.id);
@@ -276,6 +278,7 @@ export default function ProjectBoardPage() {
       ) : board.data ? (
         <KanbanBoard
           boardId={board.data.id}
+          projectKey={project.data?.key}
           columns={activeColumns}
           tasks={shownTasks}
           canEdit={canEdit}
@@ -283,7 +286,10 @@ export default function ProjectBoardPage() {
           canManage={canManage}
           selectedTaskId={task?.id}
           onCreateTask={setTaskColumnId}
-          onOpenTask={(item) => showTask(item.id)}
+          onOpenTask={(item) => {
+            const key = cardKey(project.data?.key, item.number);
+            showTask(key ? `?card=${key}` : `?taskId=${item.id}`);
+          }}
           onRenameColumn={(columnId, name) => updateColumn.mutate({ columnId, input: { name } })}
           onArchiveColumn={(columnId) => deleteColumn.mutate(columnId)}
           onAddColumn={() => setColumnDialogOpen(true)}

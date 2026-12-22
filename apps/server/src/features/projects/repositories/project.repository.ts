@@ -9,6 +9,16 @@ import { TaskModel } from '../../tasks/models/task.model.js';
 import { ProjectModel, type ProjectDocument } from '../models/project.model.js';
 
 export class ProjectRepository {
+  /** Reserves the next `count` card numbers and returns the first. Atomic, so two cards never share one. */
+  public async reserveTaskNumbers(projectId: Types.ObjectId, count = 1): Promise<number | null> {
+    const project = await ProjectModel.findByIdAndUpdate(
+      projectId,
+      { $inc: { taskCount: count } },
+      { new: true },
+    );
+    return project ? project.taskCount - count + 1 : null;
+  }
+
   public async create(input: {
     workspaceId: Types.ObjectId;
     name: string;

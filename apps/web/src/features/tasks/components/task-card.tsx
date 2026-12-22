@@ -12,8 +12,13 @@ import { cn } from '@/lib/utils';
 import { formatDueDate, isDueToday, isOverdue } from '../due-date';
 import type { Task } from '../types';
 
+/** WEB-14, or null for a card that has no number yet. */
+export const cardKey = (projectKey: string | undefined, number: number | null) =>
+  projectKey && number ? `${projectKey}-${number}` : null;
+
 interface TaskCardProps {
   task: Task;
+  projectKey?: string | undefined;
   disabled?: boolean;
   done?: boolean;
   selected?: boolean;
@@ -22,6 +27,7 @@ interface TaskCardProps {
 
 export function TaskCard({
   task,
+  projectKey,
   disabled = false,
   done = false,
   selected,
@@ -52,7 +58,12 @@ export function TaskCard({
       )}
     >
       <div className="flex min-h-5 items-center justify-between gap-2">
-        <span className="flex min-w-0 flex-wrap gap-1">
+        <span className="flex min-w-0 flex-wrap items-center gap-1">
+          {cardKey(projectKey, task.number) ? (
+            <span className="mr-1 text-xs font-semibold text-muted">
+              {cardKey(projectKey, task.number)}
+            </span>
+          ) : null}
           {task.labels.slice(0, 2).map((label) => (
             <Tag key={label} tone={selected ? 'accent' : 'ink'}>
               {label}

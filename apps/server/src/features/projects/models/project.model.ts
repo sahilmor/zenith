@@ -14,6 +14,8 @@ const projectSchema = new Schema(
     ownerId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     createdBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     archivedAt: { type: Date, default: null },
+    /** The last card number given out, so the next card is taskCount + 1. */
+    taskCount: { type: Number, default: 0 },
   },
   { timestamps: true },
 );

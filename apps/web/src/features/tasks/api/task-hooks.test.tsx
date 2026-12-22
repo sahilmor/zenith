@@ -22,6 +22,7 @@ const makeTask = (id: string, columnId: string, order: number): Task => ({
   title: id,
   description: null,
   order,
+  number: null,
   priority: 'medium',
   status: 'open',
   assigneeIds: [],
