@@ -1,18 +1,17 @@
 'use client';
 
 import type { WorkspaceRole } from '@pm/types';
-import { Send } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
+import { Select, Textarea } from '@/components/ui/input';
 import { useInviteMember } from '../api/workspace-hooks';
 
 const inviteRoles = {
-  member: 'Member: works on tasks',
+  member: 'Member: works on cards',
   guest: 'Guest: can only view',
   manager: 'Manager: also manages projects and columns',
-  admin: 'Admin: also manages members',
+  admin: 'Admin: also manages people',
 } satisfies Partial<Record<WorkspaceRole, string>>;
 
 interface InviteMemberDialogProps {
@@ -21,58 +20,73 @@ interface InviteMemberDialogProps {
   onClose: () => void;
 }
 
-export function InviteMemberDialog({ open, workspaceId, onClose }: InviteMemberDialogProps) {
-  const [email, setEmail] = useState('');
-  const [role, setRole] = useState<WorkspaceRole>('member');
-  const invite = useInviteMember(workspaceId);
+export const parseEmails = (text: string): string[] => [
+  ...new Set(
+    text
+      .split(/[\s,;]+/)
+      .map((email) => email.trim().toLowerCase())
+      .filter((email) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)),
+  ),
+];
 
-  const submit = () => {
-    invite.mutate(
-      { email, role: role as Exclude<WorkspaceRole, 'owner'> },
-      {
-        onSuccess: () => {
-          setEmail('');
-          setRole('member');
-          onClose();
-        },
-      },
-    );
+export function InviteMemberDialog({ open, workspaceId, onClose }: InviteMemberDialogProps) {
+  const [text, setText] = useState('');
+  const [role, setRole] = useState<keyof typeof inviteRoles>('member');
+  const [sending, setSending] = useState(false);
+  const invite = useInviteMember(workspaceId);
+  const emails = parseEmails(text);
+
+  const submit = async () => {
+    setSending(true);
+    // One at a time; any that fail stay in the box to try again.
+    const failed: string[] = [];
+    for (const email of emails) {
+      await invite.mutateAsync({ email, role }).catch(() => failed.push(email));
+    }
+    setSending(false);
+    setText(failed.join('\n'));
+    if (failed.length === 0) onClose();
   };
 
   return (
-    <Dialog open={open} title="Invite member" onClose={onClose}>
-      <div className="space-y-4">
-        <Input
-          label="Email"
-          type="email"
-          value={email}
-          onChange={(event) => setEmail(event.target.value)}
-        />
-        <label className="block space-y-2">
-          <span className="text-sm font-medium text-slate-200">Role</span>
-          <select
-            value={role}
-            onChange={(event) => setRole(event.target.value as WorkspaceRole)}
-            className="h-11 w-full rounded-xl border border-white/10 bg-slate-950 px-3 text-sm text-white outline-none transition focus:border-white/30 focus:ring-2 focus:ring-white/10"
-          >
-            {Object.entries(inviteRoles).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <Button
-          type="button"
-          className="w-full"
-          disabled={!workspaceId || !email.includes('@')}
-          loading={invite.isPending}
-          onClick={submit}
-        >
-          <Send className="size-4" />
-          Send invitation
-        </Button>
-      </div>
+    <Dialog
+      open={open}
+      title="Invite people"
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="outline" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button disabled={!workspaceId || emails.length === 0} loading={sending} onClick={submit}>
+            {emails.length > 1 ? `Send ${emails.length} invites` : 'Send invite'}
+          </Button>
+        </>
+      }
+    >
+      <Textarea
+        label="Email addresses"
+        hint="One per line, or separated by commas."
+        placeholder={'noor@company.com\neli@company.com'}
+        rows={4}
+        value={text}
+        onChange={(event) => setText(event.target.value)}
+      />
+      <Select
+        label="Role"
+        value={role}
+        onChange={(event) => setRole(event.target.value as keyof typeof inviteRoles)}
+      >
+        {Object.entries(inviteRoles).map(([value, label]) => (
+          <option key={value} value={value}>
+            {label}
+          </option>
+        ))}
+      </Select>
+      <p className="border-t border-ink pt-3 text-sm leading-normal">
+        Each person gets an email with a link. Invites work for seven days. You can change roles
+        later.
+      </p>
     </Dialog>
   );
 }

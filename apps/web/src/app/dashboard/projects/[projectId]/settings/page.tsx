@@ -1,15 +1,21 @@
 'use client';
 
-import Link from 'next/link';
-import { ArrowLeft, Archive, RotateCcw, Save, Trash2 } from 'lucide-react';
 import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { ErrorState } from '@/components/common/error-state';
 import { PageHeader } from '@/components/common/page-header';
+import { SettingsSection } from '@/components/common/settings-section';
 import { Skeleton } from '@/components/common/skeleton';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
+import { controlClass, Input, Textarea } from '@/components/ui/input';
+import { tableClass, tdClass, thClass } from '@/components/ui/table';
+import {
+  useColumns,
+  useDeleteColumn,
+  useProjectBoard,
+  useUpdateColumn,
+} from '@/features/boards/api/board-hooks';
+import { CreateColumnDialog } from '@/features/boards/components/create-column-dialog';
 import {
   useArchiveProject,
   useDeleteProject,
@@ -17,10 +23,9 @@ import {
   useRestoreProject,
   useUpdateProject,
 } from '@/features/projects/api/project-hooks';
-import { ProjectBadge } from '@/features/projects/components/project-badge';
 import { ProjectDangerDialog } from '@/features/projects/components/project-danger-dialog';
-import type { Project } from '@/features/projects/types';
-import { useWorkspaceRole } from '@/features/workspaces/api/workspace-hooks';
+import { useWorkspaceRole, useWorkspaces } from '@/features/workspaces/api/workspace-hooks';
+import { cn } from '@/lib/utils';
 
 type DangerAction = 'archive' | 'restore' | 'delete';
 
@@ -28,188 +33,239 @@ export default function ProjectSettingsPage() {
   const params = useParams<{ projectId: string }>();
   const router = useRouter();
   const project = useProject(params.projectId);
+  const workspace = useWorkspaces().data?.find((item) => item.id === project.data?.workspaceId);
   const updateProject = useUpdateProject(params.projectId);
   const archiveProject = useArchiveProject();
   const restoreProject = useRestoreProject();
   const deleteProject = useDeleteProject();
+  const board = useProjectBoard(params.projectId);
+  const columns = (useColumns(board.data?.id).data ?? []).filter((column) => !column.archived);
+  const updateColumn = useUpdateColumn(board.data?.id);
+  const deleteColumn = useDeleteColumn(board.data?.id);
   const role = useWorkspaceRole(project.data?.workspaceId);
   // Members and guests can look, but only managers can change the project.
   const canManage = ['owner', 'admin', 'manager'].includes(role ?? '');
+  const archived = project.data?.status === 'archived';
   const [dangerAction, setDangerAction] = useState<DangerAction | null>(null);
+  const [columnOpen, setColumnOpen] = useState(false);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
-  const [color, setColor] = useState('#22c55e');
 
   useEffect(() => {
     if (!project.data) return;
     setName(project.data.name);
     setDescription(project.data.description ?? '');
-    setColor(project.data.color ?? '#22c55e');
   }, [project.data]);
-
-  const save = () => {
-    updateProject.mutate({
-      name,
-      description: description.trim() ? description : null,
-      color,
-    });
-  };
 
   const confirmDanger = () => {
     if (!project.data || !dangerAction) return;
-    const currentProject = project.data;
-    if (dangerAction === 'archive') {
-      archiveProject.mutate(currentProject, {
-        onSuccess: () => setDangerAction(null),
+    const done = { onSuccess: () => setDangerAction(null) };
+    if (dangerAction === 'archive') archiveProject.mutate(project.data, done);
+    else if (dangerAction === 'restore') restoreProject.mutate(project.data, done);
+    else
+      deleteProject.mutate(project.data, {
+        onSuccess: () => router.replace('/dashboard/projects'),
       });
-      return;
-    }
-    if (dangerAction === 'restore') {
-      restoreProject.mutate(currentProject, {
-        onSuccess: () => setDangerAction(null),
-      });
-      return;
-    }
-    deleteProject.mutate(currentProject, {
-      onSuccess: () => {
-        router.replace('/dashboard/projects');
-      },
-    });
   };
 
-  const currentProject: Project | null = project.data ?? null;
-  const dangerLoading =
-    archiveProject.isPending || restoreProject.isPending || deleteProject.isPending;
-
   return (
-    <main className="px-4 py-6 text-white md:px-8 lg:px-10">
-      <div className="mx-auto max-w-4xl space-y-6">
-        <Button asChild variant="ghost" size="sm">
-          <Link
-            href={project.data ? `/dashboard/projects/${project.data.id}` : '/dashboard/projects'}
+    <main>
+      <PageHeader
+        crumb={`${workspace?.name ?? 'Workspace'} / Projects / ${project.data?.key ?? ''}`}
+        title="Project settings"
+        description={
+          canManage ? null : 'Only workspace owners, admins and managers can change this project.'
+        }
+        actions={
+          <Button
+            variant="outline"
+            onClick={() => router.push(`/dashboard/projects/${params.projectId}`)}
           >
-            <ArrowLeft className="size-4" />
-            Board
-          </Link>
-        </Button>
-        <PageHeader
-          eyebrow="Project"
-          title="Settings"
-          description={
-            canManage
-              ? 'Rename, archive or delete this project.'
-              : 'Only workspace owners, admins and managers can change this project.'
-          }
-          actions={
-            canManage ? (
-              <Button
-                onClick={save}
-                loading={updateProject.isPending}
-                disabled={
-                  !project.data || project.data.status === 'archived' || name.trim().length < 2
-                }
-              >
-                <Save className="size-4" />
-                Save
-              </Button>
-            ) : null
-          }
-        />
+            Back to board
+          </Button>
+        }
+      />
+      <div className="flex max-w-5xl flex-col gap-10 px-4 py-6 md:px-7">
         {project.isLoading ? (
-          <Card className="rounded-lg p-6">
-            <Skeleton className="size-12 rounded-lg" />
-            <Skeleton className="mt-5 h-8 w-1/2" />
-            <Skeleton className="mt-4 h-4 w-full" />
-          </Card>
+          <Skeleton className="h-40 w-full" />
         ) : project.isError ? (
           <ErrorState title="Unable to load project" description="Please refresh and try again." />
         ) : project.data ? (
-          <div className="grid gap-6">
-            <Card className="rounded-lg p-6">
-              <div className="mb-6 flex items-center gap-4">
-                <ProjectBadge
-                  name={project.data.name}
-                  icon={project.data.icon}
-                  color={project.data.color}
-                  className="size-12"
-                />
-                <div>
-                  <h2 className="font-semibold">{project.data.name}</h2>
-                  <p className="text-sm text-slate-400">{project.data.key}</p>
-                </div>
-              </div>
-              <div className="grid gap-4">
-                <fieldset disabled={!canManage} className="grid gap-4">
+          <>
+            <SettingsSection title="General">
+              <fieldset disabled={!canManage || archived} className="flex flex-col gap-4">
+                <div className="grid grid-cols-[minmax(0,1fr)_120px] gap-4">
                   <Input
                     label="Name"
                     value={name}
+                    maxLength={120}
                     onChange={(event) => setName(event.target.value)}
                   />
                   <Input
-                    label="Color"
-                    type="color"
-                    className="w-20 p-1"
-                    value={color}
-                    onChange={(event) => setColor(event.target.value)}
+                    label="Short key"
+                    value={project.data.key}
+                    disabled
+                    hint="Can't be changed."
                   />
-                  <label className="block space-y-2">
-                    <span className="text-sm font-medium text-slate-200">Description</span>
-                    <textarea
-                      value={description}
-                      onChange={(event) => setDescription(event.target.value)}
-                      className="min-h-28 w-full rounded-xl border border-white/10 bg-white/[0.04] px-3 py-3 text-sm text-white outline-none transition focus:border-white/30 focus:ring-2 focus:ring-white/10"
-                    />
-                  </label>
-                </fieldset>
+                </div>
+                <Textarea
+                  label="Description"
+                  value={description}
+                  onChange={(event) => setDescription(event.target.value)}
+                />
+              </fieldset>
+              {canManage && !archived ? (
+                <Button
+                  className="self-start"
+                  loading={updateProject.isPending}
+                  disabled={name.trim().length < 2}
+                  onClick={() =>
+                    updateProject.mutate({
+                      name: name.trim(),
+                      description: description.trim() ? description : null,
+                    })
+                  }
+                >
+                  Save changes
+                </Button>
+              ) : null}
+            </SettingsSection>
+
+            <SettingsSection
+              title="Columns"
+              description="Rename a column or set a card limit. The count on the board turns red past the limit."
+            >
+              <div className="app-scrollbar overflow-x-auto">
+                <table className={tableClass}>
+                  <thead>
+                    <tr>
+                      <th scope="col" className={cn(thClass, 'w-[60%]')}>
+                        Name
+                      </th>
+                      <th scope="col" className={thClass}>
+                        Card limit
+                      </th>
+                      <th scope="col" className={thClass}>
+                        <span className="sr-only">Actions</span>
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {columns.map((column) => (
+                      <tr key={`${column.id}${column.name}${column.limit}`}>
+                        <td className={tdClass}>
+                          <input
+                            aria-label={`Name of ${column.name}`}
+                            defaultValue={column.name}
+                            disabled={!canManage || archived}
+                            maxLength={80}
+                            onBlur={(event) => {
+                              const value = event.target.value.trim();
+                              if (value === column.name) return;
+                              if (value.length < 2) event.target.value = column.name;
+                              else
+                                updateColumn.mutate({
+                                  columnId: column.id,
+                                  input: { name: value },
+                                });
+                            }}
+                            className={cn(controlClass, 'py-1.5 font-semibold')}
+                          />
+                        </td>
+                        <td className={tdClass}>
+                          <input
+                            aria-label={`Card limit for ${column.name}`}
+                            type="number"
+                            min={1}
+                            placeholder="None"
+                            defaultValue={column.limit ?? ''}
+                            disabled={!canManage || archived}
+                            onBlur={(event) => {
+                              const limit = event.target.value ? Number(event.target.value) : null;
+                              if (limit !== column.limit)
+                                updateColumn.mutate({ columnId: column.id, input: { limit } });
+                            }}
+                            className={cn(controlClass, 'w-24 py-1.5')}
+                          />
+                        </td>
+                        <td className={cn(tdClass, 'pr-0 text-right')}>
+                          {canManage && !archived ? (
+                            <Button
+                              variant="quiet"
+                              size="sm"
+                              className="text-danger"
+                              onClick={() => {
+                                if (window.confirm(`Archive the column "${column.name}"?`))
+                                  deleteColumn.mutate(column.id);
+                              }}
+                            >
+                              Archive
+                            </Button>
+                          ) : null}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
-            </Card>
+              {canManage && !archived ? (
+                <Button
+                  variant="outline"
+                  className="self-start"
+                  onClick={() => setColumnOpen(true)}
+                >
+                  Add column
+                </Button>
+              ) : null}
+            </SettingsSection>
+
             {canManage ? (
-              <Card className="rounded-lg border-red-400/20 p-6">
-                <h2 className="font-semibold text-red-200">Archive or delete</h2>
-                <p className="mt-2 text-sm leading-6 text-slate-400">
-                  Archiving makes the project read-only until you restore it. Deleting removes its
-                  board and every task for good.
-                </p>
-                <div className="mt-4 flex flex-wrap gap-3">
-                  {project.data.status === 'archived' ? (
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      onClick={() => setDangerAction('restore')}
-                    >
-                      <RotateCcw className="size-4" />
-                      Restore
-                    </Button>
-                  ) : (
-                    <Button
-                      type="button"
-                      variant="destructive"
-                      onClick={() => setDangerAction('archive')}
-                    >
-                      <Archive className="size-4" />
-                      Archive
-                    </Button>
-                  )}
+              <>
+                <SettingsSection
+                  title={archived ? 'Restore' : 'Archive'}
+                  description={
+                    archived
+                      ? 'Make the board editable again.'
+                      : 'The board stays visible, but read-only, until you restore it.'
+                  }
+                >
                   <Button
-                    type="button"
-                    variant="destructive"
+                    variant={archived ? 'primary' : 'danger-outline'}
+                    className="self-start"
+                    onClick={() => setDangerAction(archived ? 'restore' : 'archive')}
+                  >
+                    {archived ? 'Restore project' : 'Archive project'}
+                  </Button>
+                </SettingsSection>
+                <SettingsSection
+                  danger
+                  title="Delete"
+                  description="Removes the board and every card for good."
+                >
+                  <Button
+                    variant="danger"
+                    className="self-start"
                     onClick={() => setDangerAction('delete')}
                   >
-                    <Trash2 className="size-4" />
-                    Delete
+                    Delete project
                   </Button>
-                </div>
-              </Card>
+                </SettingsSection>
+              </>
             ) : null}
-          </div>
+          </>
         ) : null}
       </div>
       <ProjectDangerDialog
         action={dangerAction}
-        project={currentProject}
-        loading={dangerLoading}
+        project={project.data ?? null}
+        loading={archiveProject.isPending || restoreProject.isPending || deleteProject.isPending}
         onClose={() => setDangerAction(null)}
         onConfirm={confirmDanger}
+      />
+      <CreateColumnDialog
+        open={columnOpen}
+        boardId={board.data?.id ?? null}
+        onClose={() => setColumnOpen(false)}
       />
     </main>
   );

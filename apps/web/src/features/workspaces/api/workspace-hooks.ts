@@ -184,3 +184,26 @@ export function useAcceptInvitation() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: workspaceKeys.all }),
   });
 }
+
+export function useInvitations(workspaceId: string | null | undefined, enabled = true) {
+  return useQuery({
+    queryKey: workspaceKeys.invitations(workspaceId),
+    queryFn: () => apiRequest<WorkspaceInvitation[]>(`/api/workspaces/${workspaceId}/invitations`),
+    enabled: enabled && Boolean(workspaceId),
+  });
+}
+
+export function useLeaveWorkspace() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: ['workspace-leave'],
+    meta: {
+      loadingTitle: 'Leaving workspace',
+      successTitle: 'You left the workspace',
+      errorTitle: "Couldn't leave the workspace",
+    },
+    mutationFn: (workspaceId: string) =>
+      apiRequest<unknown>(`/api/workspaces/${workspaceId}/leave`, { method: 'POST' }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: workspaceKeys.all }),
+  });
+}
