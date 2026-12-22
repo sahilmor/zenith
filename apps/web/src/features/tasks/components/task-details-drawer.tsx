@@ -2,13 +2,15 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { CheckIcon, TrashIcon, XIcon } from '@/components/ui/icons';
+import { Avatar } from '@/components/ui/avatar';
+import { CheckIcon, TrashIcon, WarningIcon, XIcon } from '@/components/ui/icons';
 import { controlClass } from '@/components/ui/input';
 import { Segmented } from '@/components/ui/segmented';
 import type { BoardColumn } from '@/features/boards/types';
 import { cn } from '@/lib/utils';
-import { useRealtimeRoom } from '@/features/realtime/hooks';
+import { usePresence, useRealtimeRoom } from '@/features/realtime/hooks';
 import { useMembers } from '@/features/workspaces/api/workspace-hooks';
+import { useAuthStore } from '@/stores/auth-store';
 import { useActivity } from '../api/task-collaboration-hooks';
 import {
   useCreateSubtask,
@@ -19,7 +21,7 @@ import {
   useUpdateSubtask,
   useUpdateTask,
 } from '../api/task-hooks';
-import { changedTaskInput, toTaskDraft } from '../task-draft';
+import { changedTaskInput, clashingFields, draftFieldNames, toTaskDraft } from '../task-draft';
 import type { Task } from '../types';
 import { TaskComments } from './task-comments';
 import { FieldRow, TaskFields } from './task-fields';
@@ -72,6 +74,16 @@ function TaskDrawer({
   const activity = useActivity(task.id);
   const members = useMembers(task.workspaceId);
   useRealtimeRoom('task', task.id);
+  const me = useAuthStore((state) => state.user?.id);
+  const others = (usePresence('task', task.id)?.users ?? []).filter((user) => user.userId !== me);
+  const clash = clashingFields(opened, task, draft);
+  const useTheirs = () => {
+    const live = toTaskDraft(task);
+    setDraft((current) => ({
+      ...current,
+      ...Object.fromEntries(clash.map((key) => [key, live[key]])),
+    }));
+  };
 
   const editable = canEdit && !task.archived;
   const column = columns.find((item) => item.id === task.columnId);
@@ -125,6 +137,23 @@ function TaskDrawer({
           {projectKey}
           <span className="font-medium text-muted"> in {column?.name ?? 'a column'}</span>
         </p>
+        {others.length > 0 ? (
+          <span className="ml-auto flex shrink-0 items-center gap-2 text-xs font-medium text-muted">
+            <span className="flex -space-x-1">
+              {others.slice(0, 3).map((user) => (
+                <Avatar
+                  key={user.userId}
+                  name={user.name}
+                  src={user.avatar}
+                  className="size-6 text-[10px] ring-2 ring-accent"
+                />
+              ))}
+            </span>
+            {others.length === 1
+              ? `${others[0]?.name.split(' ')[0] ?? 'Someone'} is here too`
+              : `${others.length} others here`}
+          </span>
+        ) : null}
         <button
           type="button"
           onClick={close}
@@ -287,6 +316,25 @@ function TaskDrawer({
           )}
         </section>
       </div>
+      {editable && clash.length > 0 ? (
+        <div role="alert" className="flex gap-3 bg-ink px-5 py-3 text-sm text-bg">
+          <WarningIcon className="mt-0.5 size-5 shrink-0" />
+          <p className="min-w-0 flex-1">
+            <b className="font-semibold">
+              Someone else changed the {clash.map((key) => draftFieldNames[key]).join(', ')} while
+              you were editing.
+            </b>{' '}
+            Saving will replace their version.
+          </p>
+          <button
+            type="button"
+            onClick={useTheirs}
+            className="shrink-0 cursor-pointer self-start font-semibold underline"
+          >
+            Use theirs
+          </button>
+        </div>
+      ) : null}
       {editable ? (
         <footer className="flex flex-wrap justify-between gap-3 border-t-2 border-ink px-5 py-3">
           <Button

@@ -1,13 +1,28 @@
 import { connectionManager } from './connection-manager.js';
-import { roomName, userRoom } from './rooms.js';
+import { boardRoom, roomName, userRoom } from './rooms.js';
 import { SocketAuthorizationService } from './authorization.service.js';
 import type { AuthenticatedSocket, JoinRoomPayload, LeaveRoomPayload } from './socket.types.js';
 
 const authorization = new SocketAuthorizationService();
 
+// Who has a card open is also told to its board, so the board can show it on the card.
+// ponytail: in-memory, like connectionManager; move both to Redis if the server ever scales out.
+const boardOfTaskRoom = new Map<string, string>();
+
 const emitPresenceSnapshot = (socket: AuthenticatedSocket, room: string): void => {
   const snapshot = connectionManager.snapshot(room);
-  if (snapshot) socket.nsp.to(room).emit('presence:snapshot', snapshot);
+  if (!snapshot) return;
+  const board = boardOfTaskRoom.get(room);
+  socket.nsp.to(board ? [room, board] : room).emit('presence:snapshot', snapshot);
+  if (board && snapshot.users.length === 0) boardOfTaskRoom.delete(room);
+};
+
+// Someone opening a board late still sees the cards that are already open.
+const sendOpenCards = (socket: AuthenticatedSocket, board: string): void => {
+  boardOfTaskRoom.forEach((taskBoard, taskRoom) => {
+    const snapshot = taskBoard === board ? connectionManager.snapshot(taskRoom) : null;
+    if (snapshot) socket.emit('presence:snapshot', snapshot);
+  });
 };
 
 const isValidRoomPayload = (
@@ -47,7 +62,12 @@ export const registerSocketHandlers = (socket: AuthenticatedSocket): void => {
       if (joined) await socket.join(room);
       socket.data.joinedRooms.add(room);
       if (workspaceId) socket.data.roomWorkspaceIds.set(room, workspaceId.toString());
+      if (payload.scope === 'task') {
+        const boardId = await authorization.getTaskBoardId(payload.id);
+        if (boardId) boardOfTaskRoom.set(room, boardRoom(boardId.toString()));
+      }
       emitPresenceSnapshot(socket, room);
+      if (payload.scope === 'board') sendOpenCards(socket, room);
       ack?.({ ok: true });
     })().catch(() => ack?.({ ok: false, message: 'Unable to join room' }));
   });

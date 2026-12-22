@@ -5,7 +5,9 @@ import { CSS } from '@dnd-kit/utilities';
 import { Avatar } from '@/components/ui/avatar';
 import { DotsSixVerticalIcon } from '@/components/ui/icons';
 import { Tag } from '@/components/ui/tag';
+import { usePresence } from '@/features/realtime/hooks';
 import { useMembers } from '@/features/workspaces/api/workspace-hooks';
+import { useAuthStore } from '@/stores/auth-store';
 import { cn } from '@/lib/utils';
 import { formatDueDate, isDueToday, isOverdue } from '../due-date';
 import type { Task } from '../types';
@@ -34,6 +36,8 @@ export function TaskCard({
   const assignees = (members.data ?? []).filter((member) =>
     task.assigneeIds.includes(member.userId),
   );
+  const me = useAuthStore((state) => state.user?.id);
+  const viewers = (usePresence('task', task.id)?.users ?? []).filter((user) => user.userId !== me);
   const late = !done && isOverdue(task);
   const today = !done && !late && isDueToday(task);
 
@@ -55,17 +59,35 @@ export function TaskCard({
             </Tag>
           ))}
         </span>
-        {disabled ? null : (
-          <button
-            type="button"
-            className="-mr-1 cursor-grab touch-none p-0.5 text-muted hover:text-ink"
-            aria-label={`Drag ${task.title}`}
-            {...attributes}
-            {...listeners}
-          >
-            <DotsSixVerticalIcon weight="bold" className="size-4" />
-          </button>
-        )}
+        <span className="flex items-center gap-1.5">
+          {viewers.length > 0 ? (
+            <span
+              className="flex -space-x-1"
+              role="img"
+              aria-label={`Open now by ${viewers.map((user) => user.name).join(', ')}`}
+            >
+              {viewers.slice(0, 3).map((user) => (
+                <Avatar
+                  key={user.userId}
+                  name={user.name}
+                  src={user.avatar}
+                  className="size-5 text-[9px] ring-2 ring-accent"
+                />
+              ))}
+            </span>
+          ) : null}
+          {disabled ? null : (
+            <button
+              type="button"
+              className="-mr-1 cursor-grab touch-none p-0.5 text-muted hover:text-ink"
+              aria-label={`Drag ${task.title}`}
+              {...attributes}
+              {...listeners}
+            >
+              <DotsSixVerticalIcon weight="bold" className="size-4" />
+            </button>
+          )}
+        </span>
       </div>
       <button
         type="button"

@@ -38,6 +38,11 @@ export class SocketAuthorizationService {
     return this.resolveWorkspaceId(scope, objectId);
   }
 
+  public async getTaskBoardId(id: string): Promise<Types.ObjectId | null> {
+    if (!Types.ObjectId.isValid(id)) return null;
+    return (await this.tasks.findById(new Types.ObjectId(id)))?.boardId ?? null;
+  }
+
   private async resolveWorkspaceId(
     scope: RealtimeRoomScope,
     id: Types.ObjectId,

@@ -192,6 +192,38 @@ describe('realtime socket server', () => {
     second.close();
   });
 
+  it('tells the board who has each card open', async () => {
+    await startSocketServer();
+    const owner = await createUser('owner@example.com', 'Ada Owner');
+    const { task } = await createTaskFixture(owner);
+    const watcher = await connectClient(accessToken(owner));
+    const editor = await connectClient(accessToken(owner));
+    const cardSnapshots: { users: { name: string }[] }[] = [];
+    watcher.on('presence:snapshot', (payload: { scope: string; roomId: string; users: [] }) => {
+      if (payload.scope === 'task' && payload.roomId === task.id) cardSnapshots.push(payload);
+    });
+    await emitWithAck(watcher, 'room:join', { scope: 'board', id: task.boardId });
+
+    await emitWithAck(editor, 'room:join', { scope: 'task', id: task.id });
+    await expect
+      .poll(() => cardSnapshots.at(-1)?.users.map((user) => user.name))
+      .toEqual(['Ada Owner']);
+
+    // Opening the board later still shows the card that is already open.
+    const late = await connectClient(accessToken(owner));
+    const seen: string[] = [];
+    late.on('presence:snapshot', (payload: { scope: string }) => seen.push(payload.scope));
+    await emitWithAck(late, 'room:join', { scope: 'board', id: task.boardId });
+    await expect.poll(() => seen).toContain('task');
+
+    await emitWithAck(editor, 'room:leave', { scope: 'task', id: task.id });
+    await expect.poll(() => cardSnapshots.at(-1)?.users.length).toBe(0);
+
+    watcher.close();
+    editor.close();
+    late.close();
+  });
+
   it('delivers an event once to a client that joined several of its rooms', async () => {
     await startSocketServer();
     const owner = await createUser('owner@example.com');

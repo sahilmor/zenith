@@ -56,3 +56,21 @@ export const changedTaskInput = (task: Task, draft: TaskDraft): UpdateTaskInput 
     ),
   );
 };
+
+export const draftFieldNames: Record<keyof TaskDraft, string> = {
+  title: 'title',
+  description: 'description',
+  priority: 'priority',
+  assigneeIds: 'assignees',
+  dueDate: 'due date',
+  labels: 'labels',
+};
+
+/** Fields changed here that someone else also changed, to something else, since the card was opened. */
+export const clashingFields = (opened: Task, live: Task, draft: TaskDraft): (keyof TaskDraft)[] => {
+  const mine = changedTaskInput(opened, draft) as Record<string, unknown>;
+  const theirs = changedTaskInput(opened, toTaskDraft(live)) as Record<string, unknown>;
+  return (Object.keys(mine) as (keyof TaskDraft)[]).filter(
+    (key) => key in theirs && JSON.stringify(mine[key]) !== JSON.stringify(theirs[key]),
+  );
+};
