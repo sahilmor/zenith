@@ -1,11 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import {
-  gridClass,
-  kickerClass,
-  PublicFooter,
-  PublicPage,
-} from '@/components/layout/public-page';
+import { gridClass, kickerClass, PublicFooter, PublicPage } from '@/components/layout/public-page';
 import { cn } from '@/lib/utils';
 
 export const metadata: Metadata = {
@@ -15,8 +10,14 @@ export const metadata: Metadata = {
 };
 
 const steps = [
-  ['Create a workspace', 'Name it after your team. Your first project and its board are ready at once.'],
-  ['Invite people by email', 'They follow the link, set a password and join with the role you chose.'],
+  [
+    'Create a workspace',
+    'Name it after your team. Your first project and its board are ready at once.',
+  ],
+  [
+    'Invite people by email',
+    'They follow the link, set a password and join with the role you chose.',
+  ],
   [
     'Work on it together',
     'Add cards, drag them across columns, assign and date them. Everyone sees it as it happens.',
@@ -44,7 +45,10 @@ const questions = [
     'Can I control who changes what?',
     'Yes. Choose a role per person when you invite them, and change it any time in Members.',
   ],
-  ['I forgot my password.', 'Use Forgot password on the sign-in page. The link works for one hour.'],
+  [
+    'I forgot my password.',
+    'Use Forgot password on the sign-in page. The link works for one hour.',
+  ],
 ];
 
 const sectionClass = `${gridClass} gap-y-4 border-t-[3px] border-ink pb-20 pt-4`;
@@ -119,7 +123,10 @@ export default function HomePage() {
           <h2 className={sectionHeading}>On every card</h2>
           <dl className="grid gap-x-6 sm:grid-cols-2 md:col-span-9">
             {features.map(([title, text]) => (
-              <div key={title} className="border-b border-ink py-5 first:pt-2 sm:[&:nth-child(2)]:pt-2">
+              <div
+                key={title}
+                className="border-b border-ink py-5 first:pt-2 sm:[&:nth-child(2)]:pt-2"
+              >
                 <dt className="mb-1.5 text-[22px] font-semibold tracking-[-0.01em]">{title}</dt>
                 <dd className="text-base leading-normal text-muted">{text}</dd>
               </div>

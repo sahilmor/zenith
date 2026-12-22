@@ -84,9 +84,13 @@ export default function OnboardingPage() {
             </h1>
             <ol className="mt-10 border-t-[3px] border-ink">
               <li className="flex items-baseline gap-4 border-b border-ink py-3">
-                <span className="w-10 text-[40px] font-extrabold tracking-[-0.04em] text-accent">1</span>
+                <span className="w-10 text-[40px] font-extrabold tracking-[-0.04em] text-accent">
+                  1
+                </span>
                 <span>
-                  <b className="block text-lg font-semibold">Name your workspace and first project</b>
+                  <b className="block text-lg font-semibold">
+                    Name your workspace and first project
+                  </b>
                   <span className="text-sm text-muted">You are here</span>
                 </span>
               </li>
@@ -127,7 +131,9 @@ export default function OnboardingPage() {
                 placeholder="WEB"
                 value={projectKey}
                 maxLength={10}
-                onChange={(event) => setKey(event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
+                onChange={(event) =>
+                  setKey(event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))
+                }
               />
             </div>
             <button

@@ -18,7 +18,13 @@ interface TaskCardProps {
   onOpen: (task: Task) => void;
 }
 
-export function TaskCard({ task, disabled = false, done = false, selected, onOpen }: TaskCardProps) {
+export function TaskCard({
+  task,
+  disabled = false,
+  done = false,
+  selected,
+  onOpen,
+}: TaskCardProps) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: task.id,
     data: { type: 'task', task },

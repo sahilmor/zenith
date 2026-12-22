@@ -125,7 +125,12 @@ function TaskDrawer({
           {projectKey}
           <span className="font-medium text-muted"> in {column?.name ?? 'a column'}</span>
         </p>
-        <button type="button" onClick={close} aria-label="Close card" className="cursor-pointer p-1">
+        <button
+          type="button"
+          onClick={close}
+          aria-label="Close card"
+          className="cursor-pointer p-1"
+        >
           <XIcon className="size-5" />
         </button>
       </header>

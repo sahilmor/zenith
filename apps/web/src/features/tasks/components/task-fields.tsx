@@ -95,10 +95,16 @@ export function TaskFields({
                   onClick={() => toggle(member.userId)}
                   className={cn(
                     'flex cursor-pointer items-center gap-1.5 border py-0.5 pl-0.5 pr-2 text-sm disabled:cursor-default',
-                    on ? 'border-ink font-semibold' : 'border-transparent text-muted hover:border-soft',
+                    on
+                      ? 'border-ink font-semibold'
+                      : 'border-transparent text-muted hover:border-soft',
                   )}
                 >
-                  <Avatar name={member.user?.name} src={member.user?.avatar} className="size-5 text-[9px]" />
+                  <Avatar
+                    name={member.user?.name}
+                    src={member.user?.avatar}
+                    className="size-5 text-[9px]"
+                  />
                   {member.user?.name.split(' ')[0] ?? 'Member'}
                 </button>
               );

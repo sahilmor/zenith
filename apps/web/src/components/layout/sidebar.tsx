@@ -66,7 +66,12 @@ function SidebarContent() {
               aria-current={active ? 'page' : undefined}
               className={linkClass(active)}
             >
-              <span className={cn('w-9 shrink-0 text-xs font-semibold leading-6', !active && 'text-muted')}>
+              <span
+                className={cn(
+                  'w-9 shrink-0 text-xs font-semibold leading-6',
+                  !active && 'text-muted',
+                )}
+              >
                 {project.key}
               </span>
               <span className="truncate">{project.name}</span>

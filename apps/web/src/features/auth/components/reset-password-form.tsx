@@ -83,7 +83,10 @@ export function ResetPasswordForm() {
     onSuccess: () => router.replace('/login'),
   });
 
-  if (!token || (mutation.error instanceof Error && /invalid or expired/i.test(mutation.error.message)))
+  if (
+    !token ||
+    (mutation.error instanceof Error && /invalid or expired/i.test(mutation.error.message))
+  )
     return <LinkExpired what="reset" />;
 
   return (

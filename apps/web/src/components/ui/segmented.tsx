@@ -16,7 +16,11 @@ export function Segmented<T extends string>({
   disabled,
 }: SegmentedProps<T>) {
   return (
-    <div role="group" aria-label={label} className="flex w-fit max-w-full flex-wrap border-2 border-ink">
+    <div
+      role="group"
+      aria-label={label}
+      className="flex w-fit max-w-full flex-wrap border-2 border-ink"
+    >
       {options.map((option) => (
         <button
           key={option.value}

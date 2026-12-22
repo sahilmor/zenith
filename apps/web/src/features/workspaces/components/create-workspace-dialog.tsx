@@ -49,7 +49,11 @@ export function CreateWorkspaceDialog({ open, onClose }: CreateWorkspaceDialogPr
           <Button variant="outline" onClick={onClose}>
             Cancel
           </Button>
-          <Button disabled={name.trim().length < 2} loading={createWorkspace.isPending} onClick={submit}>
+          <Button
+            disabled={name.trim().length < 2}
+            loading={createWorkspace.isPending}
+            onClick={submit}
+          >
             Create workspace
           </Button>
         </>

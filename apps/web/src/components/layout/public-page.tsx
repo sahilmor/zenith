@@ -20,7 +20,10 @@ export function PublicHeader() {
         <Link href="/login" className="hover:underline">
           Sign in
         </Link>
-        <Link href="/signup" className="bg-accent px-5 py-3 text-accent-ink hover:bg-ink hover:text-bg">
+        <Link
+          href="/signup"
+          className="bg-accent px-5 py-3 text-accent-ink hover:bg-ink hover:text-bg"
+        >
           Start a board
         </Link>
       </nav>

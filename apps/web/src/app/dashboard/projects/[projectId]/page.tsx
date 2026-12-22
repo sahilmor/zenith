@@ -157,7 +157,12 @@ export default function ProjectBoardPage() {
               {here.length} here now
               <span className="flex -space-x-1">
                 {here.slice(0, 3).map((user) => (
-                  <Avatar key={user.userId} name={user.name} src={user.avatar} className="size-7 text-[10px] ring-2 ring-bg" />
+                  <Avatar
+                    key={user.userId}
+                    name={user.name}
+                    src={user.avatar}
+                    className="size-7 text-[10px] ring-2 ring-bg"
+                  />
                 ))}
               </span>
             </span>
@@ -180,7 +185,10 @@ export default function ProjectBoardPage() {
       {archived ? (
         <p className="mx-4 mt-4 border-2 border-ink bg-surface p-3 text-[15px] md:mx-7">
           This project is archived. Restore it in{' '}
-          <Link href={`/dashboard/projects/${projectId}/settings`} className="font-semibold underline">
+          <Link
+            href={`/dashboard/projects/${projectId}/settings`}
+            className="font-semibold underline"
+          >
             Settings
           </Link>{' '}
           to make changes.
@@ -230,7 +238,10 @@ export default function ProjectBoardPage() {
         </div>
       ) : failed ? (
         <div className="px-4 pt-5 md:px-7">
-          <ErrorState title="Unable to load the board" description="Please refresh and try again." />
+          <ErrorState
+            title="Unable to load the board"
+            description="Please refresh and try again."
+          />
         </div>
       ) : board.data ? (
         <KanbanBoard

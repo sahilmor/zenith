@@ -85,7 +85,10 @@ function KanbanColumn({
   return (
     <section
       aria-label={column.name}
-      className={cn('w-full shrink-0 flex-col md:flex md:w-[272px]', shownOnPhone ? 'flex' : 'hidden')}
+      className={cn(
+        'w-full shrink-0 flex-col md:flex md:w-[272px]',
+        shownOnPhone ? 'flex' : 'hidden',
+      )}
     >
       <div
         className={cn(
@@ -128,7 +131,12 @@ function KanbanColumn({
             ) : null}
           </span>
           {column.limit ? (
-            <span className={cn('mt-0.5 block text-[11px] font-medium', over ? 'text-danger' : 'text-muted')}>
+            <span
+              className={cn(
+                'mt-0.5 block text-[11px] font-medium',
+                over ? 'text-danger' : 'text-muted',
+              )}
+            >
               {over ? `Over the limit of ${column.limit}` : `Limit ${column.limit}`}
             </span>
           ) : null}
@@ -161,7 +169,9 @@ function KanbanColumn({
             />
           ))}
           {tasks.length === 0 ? (
-            <div className="border border-dashed border-ink px-3 py-4.5 text-muted">No cards yet.</div>
+            <div className="border border-dashed border-ink px-3 py-4.5 text-muted">
+              No cards yet.
+            </div>
           ) : null}
         </div>
       </SortableContext>

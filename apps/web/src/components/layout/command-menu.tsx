@@ -163,7 +163,9 @@ export function CommandMenu() {
                     Your account
                   </Command.Item>
                   <Command.Item
-                    onSelect={() => run(() => setPreference(preference === 'dark' ? 'light' : 'dark'))}
+                    onSelect={() =>
+                      run(() => setPreference(preference === 'dark' ? 'light' : 'dark'))
+                    }
                     className={itemClass}
                   >
                     {preference === 'dark' ? 'Switch to light' : 'Switch to dark'}
@@ -201,7 +203,9 @@ export function CommandMenu() {
           { heading: 'On a board', keys: [['New task in the first column', 'N']] },
         ].map((group) => (
           <section key={group.heading}>
-            <h3 className="border-t-[3px] border-ink pt-2 text-sm font-semibold">{group.heading}</h3>
+            <h3 className="border-t-[3px] border-ink pt-2 text-sm font-semibold">
+              {group.heading}
+            </h3>
             <dl>
               {group.keys.map(([what, keys]) => (
                 <div key={what} className="flex justify-between gap-4 border-b border-soft py-2.5">

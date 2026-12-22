@@ -50,7 +50,12 @@ export function CreateColumnDialog({ open, boardId, onClose }: CreateColumnDialo
         </>
       }
     >
-      <Input label="Name" value={name} maxLength={80} onChange={(event) => setName(event.target.value)} />
+      <Input
+        label="Name"
+        value={name}
+        maxLength={80}
+        onChange={(event) => setName(event.target.value)}
+      />
       <Input
         label="Card limit"
         type="number"

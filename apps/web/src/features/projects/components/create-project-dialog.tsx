@@ -69,7 +69,12 @@ export function CreateProjectDialog({ open, workspaceId, onClose }: CreateProjec
       }
     >
       <div className="grid grid-cols-[minmax(0,1fr)_120px] gap-4">
-        <Input label="Name" value={name} maxLength={120} onChange={(event) => setName(event.target.value)} />
+        <Input
+          label="Name"
+          value={name}
+          maxLength={120}
+          onChange={(event) => setName(event.target.value)}
+        />
         <Input
           label="Short key"
           value={projectKey}

@@ -20,7 +20,9 @@ export function NotificationList({ items }: Readonly<{ items: Notification[] }>)
           key={notification.id}
           className={cn(
             'flex gap-2 border-b border-soft py-3 pl-3 pr-2 last:border-0',
-            notification.isRead ? 'border-l-[3px] border-l-transparent' : 'border-l-[3px] border-l-accent',
+            notification.isRead
+              ? 'border-l-[3px] border-l-transparent'
+              : 'border-l-[3px] border-l-accent',
           )}
         >
           <Link

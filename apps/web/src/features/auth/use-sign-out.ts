@@ -8,7 +8,11 @@ export function useSignOut() {
   const clearSession = useAuthStore((state) => state.clearSession);
   return useMutation({
     mutationKey: ['sign-out'],
-    meta: { loadingTitle: 'Signing out', successTitle: 'Signed out', errorTitle: 'Sign out failed' },
+    meta: {
+      loadingTitle: 'Signing out',
+      successTitle: 'Signed out',
+      errorTitle: 'Sign out failed',
+    },
     mutationFn: () =>
       apiRequest<unknown>('/api/auth/logout', {
         method: 'POST',

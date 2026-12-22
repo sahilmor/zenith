@@ -28,7 +28,10 @@ export function Dropdown({
   const [open, setOpen] = useState(false);
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
-      <Popover.Trigger aria-label={label} className={cn('min-w-0 cursor-pointer', triggerClassName)}>
+      <Popover.Trigger
+        aria-label={label}
+        className={cn('min-w-0 cursor-pointer', triggerClassName)}
+      >
         {trigger}
       </Popover.Trigger>
       <Popover.Portal>

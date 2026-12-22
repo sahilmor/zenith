@@ -20,7 +20,6 @@ import { useWorkspaceStore } from '@/stores/workspace-store';
 
 const normalizeEmail = (email: string): string => email.trim().toLowerCase();
 
-
 const invitedTitle = (
   <>
     You&apos;re
@@ -150,7 +149,9 @@ export default function AcceptInvitationPage() {
       <dl className="grid grid-cols-[140px_minmax(0,1fr)] border-t-[3px] border-ink">
         {rows.map(([label, value]) => (
           <div key={label} className="contents">
-            <dt className="border-b border-soft py-2.5 text-[13px] font-medium text-muted">{label}</dt>
+            <dt className="border-b border-soft py-2.5 text-[13px] font-medium text-muted">
+              {label}
+            </dt>
             <dd className="break-words border-b border-soft py-2.5 font-semibold capitalize first-letter:uppercase">
               {value}
             </dd>
@@ -165,7 +166,9 @@ export default function AcceptInvitationPage() {
             className={bigButtonClass}
             disabled={accept.isPending}
             onClick={() =>
-              accept.mutate(token, { onSuccess: (workspace) => setCurrentWorkspaceId(workspace.id) })
+              accept.mutate(token, {
+                onSuccess: (workspace) => setCurrentWorkspaceId(workspace.id),
+              })
             }
           >
             {accept.isPending ? 'Joining' : 'Accept and join'}

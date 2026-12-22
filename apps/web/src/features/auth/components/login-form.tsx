@@ -19,7 +19,11 @@ export function LoginForm() {
   });
   const mutation = useMutation({
     mutationKey: ['sign-in'],
-    meta: { loadingTitle: 'Signing in', successTitle: 'Signed in', errorTitle: 'Unable to sign in' },
+    meta: {
+      loadingTitle: 'Signing in',
+      successTitle: 'Signed in',
+      errorTitle: 'Unable to sign in',
+    },
     mutationFn: (values: LoginFormValues) =>
       apiMutation<AuthPayload, LoginFormValues>('/api/auth/login', values),
     onSuccess: (payload) => setSession(payload),
@@ -47,7 +51,10 @@ export function LoginForm() {
           error={form.formState.errors.password?.message}
           {...form.register('password')}
         />
-        <Link href="/forgot-password" className="self-end text-sm font-medium text-accent hover:underline">
+        <Link
+          href="/forgot-password"
+          className="self-end text-sm font-medium text-accent hover:underline"
+        >
           Forgot password?
         </Link>
       </div>
