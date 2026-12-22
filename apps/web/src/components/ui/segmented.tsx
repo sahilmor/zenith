@@ -1,10 +1,11 @@
+import type { MouseEvent } from 'react';
 import { cn } from '@/lib/utils';
 
 interface SegmentedProps<T extends string> {
   label: string;
   options: readonly { value: T; label: string }[];
   value: T;
-  onChange: (value: T) => void;
+  onChange: (value: T, event: MouseEvent<HTMLButtonElement>) => void;
   disabled?: boolean | undefined;
 }
 
@@ -27,7 +28,7 @@ export function Segmented<T extends string>({
           type="button"
           disabled={disabled}
           aria-pressed={option.value === value}
-          onClick={() => onChange(option.value)}
+          onClick={(event) => onChange(option.value, event)}
           className={cn(
             'cursor-pointer px-3 py-1.5 text-sm font-semibold disabled:cursor-not-allowed',
             option.value === value ? 'bg-ink text-bg' : 'hover:bg-bg',

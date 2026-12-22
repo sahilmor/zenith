@@ -11,7 +11,7 @@ import { useSignOut } from '@/features/auth/use-sign-out';
 import { useProjects } from '@/features/projects/api/project-hooks';
 import type { Task } from '@/features/tasks/types';
 import { useSidebarStore } from '@/stores/sidebar-store';
-import { useThemeStore } from '@/stores/theme-store';
+import { switchTheme } from '@/lib/theme-transition';
 import { useWorkspaceStore } from '@/stores/workspace-store';
 
 /** Typing in a field must never trigger a one-key shortcut. */
@@ -43,7 +43,6 @@ export function CommandMenu() {
   const queryClient = useQueryClient();
   const workspaceId = useWorkspaceStore((state) => state.currentWorkspaceId);
   const projects = (useProjects(workspaceId).data ?? []).filter((item) => item.status === 'active');
-  const { preference, setPreference } = useThemeStore();
   const signOut = useSignOut();
   const [tasks, setTasks] = useState<Task[]>([]);
   const onBoard = /^\/dashboard\/projects\/[^/]+$/.test(pathname);
@@ -163,12 +162,16 @@ export function CommandMenu() {
                     Your account
                   </Command.Item>
                   <Command.Item
-                    onSelect={() =>
-                      run(() => setPreference(preference === 'dark' ? 'light' : 'dark'))
-                    }
+                    onSelect={() => {
+                      const next = document.documentElement.classList.contains('dark')
+                        ? 'light'
+                        : 'dark';
+                      // After the menu has closed, so it is not in the before picture.
+                      run(() => requestAnimationFrame(() => switchTheme(next)));
+                    }}
                     className={itemClass}
                   >
-                    {preference === 'dark' ? 'Switch to light' : 'Switch to dark'}
+                    Switch theme
                   </Command.Item>
                   <Command.Item
                     onSelect={() => run(() => setShortcutsOpen(true))}
