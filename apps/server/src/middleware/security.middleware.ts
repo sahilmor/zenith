@@ -15,6 +15,9 @@ export const rateLimit = (maxRequests: number, windowMs: number): RequestHandler
     const now = Date.now();
     const bucket = buckets.get(key);
     if (!bucket || bucket.resetAt <= now) {
+      // ponytail: in-memory and per instance; move to a shared store before running several.
+      if (buckets.size > 10_000)
+        for (const [ip, old] of buckets) if (old.resetAt <= now) buckets.delete(ip);
       buckets.set(key, { count: 1, resetAt: now + windowMs });
       next();
       return;

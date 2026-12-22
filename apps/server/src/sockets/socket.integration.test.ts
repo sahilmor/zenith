@@ -1,3 +1,4 @@
+import type { NotificationSummary } from '@pm/types';
 import { createServer, type Server as HttpServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { io as createClient, type Socket as ClientSocket } from 'socket.io-client';
@@ -6,6 +7,7 @@ import mongoose from 'mongoose';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../app.js';
 import { TokenService } from '../features/auth/services/token.service.js';
+import { WorkspaceMemberModel } from '../features/workspaces/models/workspace-member.model.js';
 import { ColumnModel } from '../features/boards/models/column.model.js';
 import { BoardService } from '../features/boards/services/board.service.js';
 import { ProjectService } from '../features/projects/services/project.service.js';
@@ -208,6 +210,38 @@ describe('realtime socket server', () => {
     await expect.poll(() => received.at(-1)).toBe('archived');
 
     expect(received).toEqual(['updated', 'archived']);
+    client.close();
+  });
+
+  it('stops sending workspace events to someone removed from it', async () => {
+    await startSocketServer();
+    const owner = await createUser('owner@example.com');
+    const member = await createUser('member@example.com');
+    const { workspace, task } = await createTaskFixture(owner);
+    const workspaceId = new mongoose.Types.ObjectId(workspace.id);
+    const membership = await WorkspaceMemberModel.create({
+      workspaceId,
+      userId: member._id,
+      role: 'member',
+      status: 'active',
+      joinedAt: new Date(),
+    });
+    const client = await connectClient(accessToken(member));
+    await emitWithAck(client, 'room:join', { scope: 'workspace', id: workspace.id });
+    await emitWithAck(client, 'room:join', { scope: 'task', id: task.id });
+
+    const received: string[] = [];
+    client.on('realtime:event', (event: { action: string }) => received.push(event.action));
+    await new WorkspaceService().removeMember(workspaceId, owner._id, membership._id);
+    await new TaskService().updateTask(new mongoose.Types.ObjectId(task.id), owner._id, {
+      priority: 'high',
+    });
+    // Their own notifications still arrive, and after anything sent before them.
+    const notified = waitForEvent(client, 'notification:event');
+    realtimeService.emitNotification({ userId: member.id } as NotificationSummary);
+    await notified;
+
+    expect(received).toEqual(['removed']);
     client.close();
   });
 });

@@ -1,6 +1,7 @@
 import nodemailer, { type Transporter } from 'nodemailer';
 import { env } from '../config/env.js';
 import { BadRequestError } from '../utils/app-error.js';
+import { logger } from '../utils/logger.js';
 
 interface InvitationEmailInput {
   to: string;
@@ -17,6 +18,7 @@ interface AuthEmailInput {
 
 interface EmailMessage {
   to: string;
+  link: string;
   subject: string;
   text: string;
   html: string;
@@ -60,6 +62,7 @@ export class EmailService implements EmailSender {
     await this.send({
       to: input.to,
       subject: `Join ${input.workspaceName} on Zenith`,
+      link: input.acceptUrl,
       ...email,
     });
   }
@@ -82,6 +85,7 @@ export class EmailService implements EmailSender {
     await this.send({
       to: input.to,
       subject: 'Verify your Zenith email',
+      link: input.url,
       ...email,
     });
   }
@@ -103,6 +107,7 @@ export class EmailService implements EmailSender {
     await this.send({
       to: input.to,
       subject: 'Reset your Zenith password',
+      link: input.url,
       ...email,
     });
   }
@@ -111,7 +116,17 @@ export class EmailService implements EmailSender {
     return this.hasSmtpConfig() || this.hasResendConfig();
   }
 
-  private async send(message: EmailMessage): Promise<void> {
+  private async send({ link, ...message }: EmailMessage): Promise<void> {
+    if (!this.isConfigured()) {
+      if (env.NODE_ENV === 'production') throw new BadRequestError('Email is not set up yet');
+      // Working locally without an email provider: print the link instead of sending it.
+      logger.warn('Email not sent, as no provider is set up. Open this link instead.', {
+        to: message.to,
+        subject: message.subject,
+        link,
+      });
+      return;
+    }
     if (this.hasSmtpConfig()) {
       this.assertSmtpSenderIsProviderCompatible();
       await this.getTransporter().sendMail({
@@ -124,7 +139,7 @@ export class EmailService implements EmailSender {
     await this.sendWithResend(message);
   }
 
-  private async sendWithResend(message: EmailMessage): Promise<void> {
+  private async sendWithResend(message: Omit<EmailMessage, 'link'>): Promise<void> {
     const response = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: {

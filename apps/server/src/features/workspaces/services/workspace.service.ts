@@ -170,6 +170,13 @@ export class WorkspaceService {
     }
     const token = crypto.randomBytes(32).toString('hex');
     const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+    const acceptUrl = `${env.APP_URL.replace(/\/$/, '')}/invitations/accept?token=${token}`;
+    await this.email.sendWorkspaceInvitation({
+      to: input.email,
+      workspaceName: workspace.name,
+      invitedByName: inviter.name,
+      acceptUrl,
+    });
     const invitation = await this.workspaces.createInvitation({
       workspaceId,
       email: input.email,
@@ -177,13 +184,6 @@ export class WorkspaceService {
       role: input.role,
       invitedBy: userId,
       expiresAt,
-    });
-    const acceptUrl = `${env.APP_URL.replace(/\/$/, '')}/invitations/accept?token=${token}`;
-    await this.email.sendWorkspaceInvitation({
-      to: input.email,
-      workspaceName: workspace.name,
-      invitedByName: inviter.name,
-      acceptUrl,
     });
     const summary = this.toInvitationSummary(invitation);
     realtimeService.emitMutation({
@@ -229,8 +229,9 @@ export class WorkspaceService {
     memberId: Types.ObjectId,
     input: UpdateMemberRoleInput,
   ): Promise<WorkspaceMemberSummary> {
-    const { workspace } = await this.requireManager(workspaceId, userId);
+    const { workspace, membership } = await this.requireManager(workspaceId, userId);
     const member = await this.requireMemberInWorkspace(workspaceId, memberId);
+    if (member.role === 'owner' || input.role === 'owner') this.requireOwner(membership);
     if (member.role === 'owner' && input.role !== 'owner')
       await this.ensureAnotherOwner(workspaceId);
     const updated = await this.workspaces.updateMemberRole(memberId, input.role);
@@ -259,8 +260,9 @@ export class WorkspaceService {
     userId: Types.ObjectId,
     memberId: Types.ObjectId,
   ): Promise<void> {
-    await this.requireManager(workspaceId, userId);
+    const { membership } = await this.requireManager(workspaceId, userId);
     const member = await this.requireMemberInWorkspace(workspaceId, memberId);
+    if (member.role === 'owner') this.requireOwner(membership);
     if (member.userId.equals(userId)) {
       throw new ForbiddenError(
         'Owner cannot remove themselves; transfer ownership or leave workspace',
@@ -275,6 +277,7 @@ export class WorkspaceService {
       actorId: userId.toString(),
       data: { memberId: member.id, userId: member.userId.toString() },
     });
+    await realtimeService.removeFromWorkspace(member.userId.toString(), workspaceId.toString());
   }
 
   public async leaveWorkspace(workspaceId: Types.ObjectId, userId: Types.ObjectId): Promise<void> {
@@ -288,6 +291,7 @@ export class WorkspaceService {
       actorId: userId.toString(),
       data: { userId: userId.toString() },
     });
+    await realtimeService.removeFromWorkspace(userId.toString(), workspaceId.toString());
   }
 
   public async acceptInvitation(user: UserDocument, token: string): Promise<WorkspaceSummary> {
@@ -351,6 +355,11 @@ export class WorkspaceService {
       throw new ForbiddenError('Workspace manager access required');
     }
     return context;
+  }
+
+  private requireOwner(membership: WorkspaceMemberDocument): void {
+    if (membership.role !== 'owner')
+      throw new ForbiddenError('Only an owner can give, change or remove the owner role');
   }
 
   private async requireMemberInWorkspace(workspaceId: Types.ObjectId, memberId: Types.ObjectId) {
