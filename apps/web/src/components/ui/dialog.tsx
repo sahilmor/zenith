@@ -22,6 +22,15 @@ export function Dialog({ open, title, children, onClose, footer, className }: Di
         <RadixDialog.Overlay className="fixed inset-0 z-50 bg-scrim" />
         <RadixDialog.Content
           aria-describedby={undefined}
+          // Start in the first field, not on the Close button in the header.
+          onOpenAutoFocus={(event) => {
+            const field = (event.currentTarget as HTMLElement | null)?.querySelector<HTMLElement>(
+              'input:not([disabled]), textarea:not([disabled]), select:not([disabled])',
+            );
+            if (!field) return;
+            event.preventDefault();
+            field.focus();
+          }}
           className={cn(
             'fixed left-1/2 top-[8vh] z-50 flex max-h-[84vh] w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 flex-col border-[3px] border-ink bg-surface text-ink outline-none',
             className,

@@ -113,7 +113,7 @@ function KanbanColumn({
                 if (name.length < 2) event.target.value = column.name;
                 else onRenameColumn(column.id, name);
               }}
-              className="w-full min-w-0 bg-transparent text-sm font-semibold outline-none read-only:cursor-default"
+              className="w-full min-w-0 bg-transparent text-sm font-semibold read-only:cursor-default"
               aria-label={canManage ? `Rename ${column.name}` : column.name}
             />
             {canManage ? (

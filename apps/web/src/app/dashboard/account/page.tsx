@@ -20,7 +20,9 @@ export default function AccountPage() {
   const preference = useThemeStore((state) => state.preference);
   const setPreference = useThemeStore((state) => state.setPreference);
   const signOut = useSignOut();
-  const [name, setName] = useState(user?.name ?? '');
+  // Null until edited, so it shows the saved name once the session has loaded.
+  const [edited, setName] = useState<string | null>(null);
+  const name = edited ?? user?.name ?? '';
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
 
