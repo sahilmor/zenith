@@ -1,6 +1,6 @@
 import type { RequestHandler } from 'express';
 import { env } from '../../../config/env.js';
-import { BadRequestError } from '../../../utils/app-error.js';
+import { BadRequestError, UnauthorizedError } from '../../../utils/app-error.js';
 import { sendSuccess } from '../../../utils/api-response.js';
 import { asyncHandler } from '../../../utils/async-handler.js';
 import { AuthService } from '../services/auth.service.js';
@@ -60,4 +60,20 @@ export const verifyEmail: RequestHandler = asyncHandler(async (request, response
 export const resendVerification: RequestHandler = asyncHandler(async (request, response) => {
   await authService.resendVerification(request.body);
   sendSuccess(response, 200, 'If verification is required, a new link has been sent');
+});
+
+const userId = (request: Parameters<RequestHandler>[0]): string => {
+  if (!request.user) throw new UnauthorizedError('Authentication required');
+  return request.user.id;
+};
+
+export const updateAccount: RequestHandler = asyncHandler(async (request, response) => {
+  const user = await authService.updateAccount(userId(request), request.body);
+  sendSuccess(response, 200, 'Account updated', user);
+});
+
+export const changePassword: RequestHandler = asyncHandler(async (request, response) => {
+  const result = await authService.changePassword(userId(request), request.body);
+  response.cookie('refreshToken', result.refreshToken, refreshCookieOptions);
+  sendSuccess(response, 200, 'Password changed', result);
 });
