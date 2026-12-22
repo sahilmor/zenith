@@ -1,122 +1,164 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { ArrowRight, MessageSquare } from 'lucide-react';
-import { ThemeToggle } from '@/components/layout/theme-toggle';
-import { Avatar } from '@/components/ui/avatar';
-import { Button } from '@/components/ui/button';
+import { gridClass, kickerClass, PublicFooter, PublicPage } from '@/components/layout/public-page';
+import { cn } from '@/lib/utils';
 
 export const metadata: Metadata = {
   title: 'Zenith | A live task board for small teams',
   description:
-    'One shared board per project. Drag a task and everyone sees it move. Assign it, date it, discuss it.',
+    'One shared board per project. Move a card and it moves for everyone, right away. Assign it, date it, discuss it.',
 };
 
-const exampleBoard = [
-  {
-    name: 'Todo',
-    color: '#64748b',
-    tasks: [
-      { title: 'Write the welcome email', person: 'Asha Rao', due: 'Fri' },
-      { title: 'Pick photos for the menu', person: 'Leo Marsh', due: null },
-    ],
-  },
-  {
-    name: 'In Progress',
-    color: '#3b82f6',
-    tasks: [{ title: 'Fix sign-up on phones', person: 'Noor Haddad', due: 'Today' }],
-  },
-  {
-    name: 'Done',
-    color: '#22c55e',
-    tasks: [{ title: 'Book the launch venue', person: 'Leo Marsh', due: null }],
-  },
+const steps = [
+  [
+    'Create a workspace',
+    'Name it after your team. Your first project and its board are ready at once.',
+  ],
+  [
+    'Invite people by email',
+    'They follow the link, set a password and join with the role you chose.',
+  ],
+  [
+    'Work on it together',
+    'Add cards, drag them across columns, assign and date them. Everyone sees it as it happens.',
+  ],
 ];
 
-const points = [
-  {
-    title: 'Everyone sees the same board',
-    body: 'Move a card and it moves on every open screen. No refreshing, no asking who changed what.',
-  },
-  {
-    title: 'Every task has an owner and a date',
-    body: 'Assign teammates, set a due date and a priority, and split bigger work into subtasks.',
-  },
-  {
-    title: 'Talk where the work is',
-    body: 'Comment on the task and mention a teammate with @. They get a notification that opens it.',
-  },
+const features = [
+  ['Live updates', 'Moves, edits and new cards show for everyone without a refresh.'],
+  [
+    'People, dates, priority',
+    'Put one or more people on a card, give it a due date and a priority. Always clear who and when.',
+  ],
+  ['Subtasks', 'Split a card into steps and tick them off.'],
+  ['Comments', 'Discuss the work on the card. Mention a teammate to bring them in.'],
+  ['Notifications', "Know when you're assigned, mentioned, or your card moves."],
+  ['Roles', 'Managers and up shape projects. Members work cards. Guests view.'],
 ];
+
+const questions = [
+  [
+    'Do my teammates need an account?',
+    'Yes. They create one from the invite email. Invites work for seven days.',
+  ],
+  [
+    'Can I control who changes what?',
+    'Yes. Choose a role per person when you invite them, and change it any time in Members.',
+  ],
+  [
+    'I forgot my password.',
+    'Use Forgot password on the sign-in page. The link works for one hour.',
+  ],
+];
+
+const sectionClass = `${gridClass} gap-y-4 border-t-[3px] border-ink pb-20 pt-4`;
+const sectionHeading = 'text-[15px] font-semibold md:col-span-3';
 
 export default function HomePage() {
   return (
-    <div className="min-h-screen bg-[var(--app-bg)] text-[var(--app-text)]">
-      <header className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-5">
-        <span className="text-lg font-semibold">Zenith</span>
-        <nav className="flex items-center gap-2">
-          <ThemeToggle />
-          <Button asChild variant="ghost">
-            <Link href="/login">Sign in</Link>
-          </Button>
-        </nav>
-      </header>
-      <main className="mx-auto max-w-6xl px-5 pb-20">
-        <section className="max-w-3xl pb-12 pt-12 md:pt-20">
-          <h1 className="text-balance text-4xl font-semibold tracking-tight md:text-6xl">
-            One live task board for your whole team
+    <PublicPage>
+      <main>
+        <section className={`${gridClass} gap-y-6 pb-24 pt-10`}>
+          <p className={`${kickerClass} md:col-span-3`}>Shared task board for small teams</p>
+          <p className={`${kickerClass} hidden text-right md:col-span-9 md:block`}>
+            Every change, on every screen, at once
+          </p>
+          <h1 className="text-[64px] font-extrabold leading-[0.86] tracking-[-0.055em] sm:text-[104px] md:col-span-12 md:mb-8 lg:text-[156px]">
+            One board.
+            <br />
+            Whole team.
+            <br />
+            <span className="bg-accent px-[0.06em] text-accent-ink">Live.</span>
           </h1>
-          <p className="mt-6 max-w-2xl text-lg leading-8 text-[var(--app-muted)]">
-            Zenith gives each project a single shared board. Drag a task and your teammates see it
-            move, so everyone always knows what is happening and who has it.
+          <p className="text-xl leading-normal md:col-span-4 md:col-start-5">
+            Zenith puts your team&apos;s work on one board. Move a card and it moves for everyone,
+            right away. No refreshing, no status meetings.
           </p>
-          <Button asChild size="lg" className="mt-8">
-            <Link href="/signup">
-              Create your board
-              <ArrowRight className="size-4" />
-            </Link>
-          </Button>
-        </section>
-        <section
-          aria-label="Example board"
-          className="grid gap-4 rounded-xl border border-[var(--app-border)] bg-[var(--app-panel)] p-4 md:grid-cols-3"
-        >
-          {exampleBoard.map((column) => (
-            <div
-              key={column.name}
-              className="rounded-lg border bg-[var(--app-panel-soft)] p-3"
-              style={{ borderColor: column.color }}
+          <div className="flex flex-col gap-2.5 md:col-span-3 md:col-start-10">
+            <Link
+              href="/signup"
+              className="bg-accent px-5 py-6 text-xl font-semibold text-accent-ink hover:bg-ink hover:text-bg"
             >
-              <h2 className="px-1 text-sm font-semibold">{column.name}</h2>
-              <ul className="mt-3 space-y-3">
-                {column.tasks.map((task) => (
-                  <li
-                    key={task.title}
-                    className="rounded-lg border border-[var(--app-border)] bg-[var(--app-bg)] p-3"
-                  >
-                    <p className="text-sm font-medium">{task.title}</p>
-                    <div className="mt-3 flex items-center gap-3 text-xs text-[var(--app-muted)]">
-                      <Avatar name={task.person} className="size-6 text-[10px]" />
-                      {task.person}
-                      {task.due ? <span className="ml-auto">Due {task.due}</span> : null}
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-          <p className="flex items-center gap-2 px-1 text-sm text-[var(--app-muted)] md:col-span-3">
-            <MessageSquare className="size-4 shrink-0" />
-            Noor Haddad: “@Leo Marsh can you test this on your phone?”
-          </p>
+              Start a board
+            </Link>
+            <Link
+              href="/login"
+              className="border-2 border-ink px-5 py-3.5 font-semibold hover:bg-ink hover:text-bg"
+            >
+              Sign in
+            </Link>
+          </div>
         </section>
-        <section className="mt-16 grid gap-10 md:grid-cols-3">
-          {points.map((point) => (
-            <div key={point.title}>
-              <h2 className="text-lg font-semibold">{point.title}</h2>
-              <p className="mt-2 leading-7 text-[var(--app-muted)]">{point.body}</p>
-            </div>
-          ))}
+
+        <section id="how" className={sectionClass}>
+          <h2 className={sectionHeading}>How it works</h2>
+          <ol className="md:col-span-9">
+            {steps.map(([title, text], index) => (
+              <li
+                key={title}
+                className={cn(
+                  'grid grid-cols-[72px_minmax(0,1fr)] gap-x-6 gap-y-2 py-6 md:grid-cols-[140px_minmax(0,1fr)_minmax(0,1fr)]',
+                  index === 0 && 'pt-2',
+                  index < steps.length - 1 && 'border-b border-ink',
+                )}
+              >
+                <span
+                  className={cn(
+                    'row-span-2 text-[64px] font-extrabold leading-[0.9] tracking-[-0.05em] md:row-span-1 md:text-[96px]',
+                    index === steps.length - 1 && 'text-accent',
+                  )}
+                >
+                  {index + 1}
+                </span>
+                <h3 className="text-2xl font-semibold tracking-[-0.02em] md:mt-2.5 md:text-[28px]">
+                  {title}
+                </h3>
+                <p className="text-[17px] leading-normal text-muted md:mt-3">{text}</p>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        <section className={sectionClass}>
+          <h2 className={sectionHeading}>On every card</h2>
+          <dl className="grid gap-x-6 sm:grid-cols-2 md:col-span-9">
+            {features.map(([title, text]) => (
+              <div
+                key={title}
+                className="border-b border-ink py-5 first:pt-2 sm:[&:nth-child(2)]:pt-2"
+              >
+                <dt className="mb-1.5 text-[22px] font-semibold tracking-[-0.01em]">{title}</dt>
+                <dd className="text-base leading-normal text-muted">{text}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+
+        <section id="questions" className={sectionClass}>
+          <h2 className={sectionHeading}>Questions</h2>
+          <div className="md:col-span-9">
+            {questions.map(([question, answer]) => (
+              <div key={question} className="border-b border-ink py-5 first:pt-2 last:border-0">
+                <h3 className="mb-1.5 text-xl font-semibold">{question}</h3>
+                <p className="text-base leading-normal text-muted">{answer}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section className="-mx-5 flex flex-wrap items-end justify-between gap-8 bg-accent px-5 py-16 text-accent-ink md:-mx-12 md:px-12 md:py-20">
+          <h2 className="max-w-[820px] text-[56px] font-extrabold leading-[0.88] tracking-[-0.05em] md:text-[112px]">
+            Start your first board.
+          </h2>
+          <Link
+            href="/signup"
+            className="bg-surface px-7 py-5 text-lg font-semibold text-ink hover:bg-ink hover:text-bg"
+          >
+            Create an account
+          </Link>
         </section>
       </main>
-    </div>
+      <PublicFooter rule={false} />
+    </PublicPage>
   );
 }

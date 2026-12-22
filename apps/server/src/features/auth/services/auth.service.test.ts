@@ -165,6 +165,37 @@ describe('Authentication flows', () => {
     }
   });
 
+  it('renames the account and changes the password, signing other devices out', async () => {
+    const app = createApp();
+    const signup = await request(app)
+      .post('/api/auth/signup')
+      .send({ name: 'Ada', email: 'ada@example.com', password: 'Password1' })
+      .expect(201);
+    const auth = { Authorization: `Bearer ${signup.body.data.accessToken as string}` };
+    const other = signup.body.data.refreshToken as string;
+
+    const renamed = await request(app).patch('/api/auth/me').set(auth).send({ name: 'Ada K' });
+    expect(renamed.body.data.name).toBe('Ada K');
+
+    await request(app)
+      .post('/api/auth/change-password')
+      .set(auth)
+      .send({ currentPassword: 'wrong', newPassword: 'Password2' })
+      .expect(400);
+    const changed = await request(app)
+      .post('/api/auth/change-password')
+      .set(auth)
+      .send({ currentPassword: 'Password1', newPassword: 'Password2' })
+      .expect(200);
+    expect(changed.body.data.accessToken).toBeTruthy();
+
+    await request(app).post('/api/auth/refresh').send({ refreshToken: other }).expect(401);
+    await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'ada@example.com', password: 'Password2' })
+      .expect(200);
+  });
+
   it('revokes the refresh token on logout so it cannot be reused', async () => {
     const app = createApp();
     await request(app)

@@ -1,9 +1,9 @@
 'use client';
 
-import { MessageSquare } from 'lucide-react';
 import { useState } from 'react';
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
+import { controlClass } from '@/components/ui/input';
 import { useMembers } from '@/features/workspaces/api/workspace-hooks';
 import type { WorkspaceMember } from '@/features/workspaces/types';
 import { useAuthStore } from '@/stores/auth-store';
@@ -36,10 +36,10 @@ export function TaskComments({ task, canEdit }: Readonly<{ task: Task; canEdit: 
     const isReply = Boolean(item.parentCommentId);
     return (
       <div className="flex min-w-0 gap-3">
-        <Avatar name={author?.name} src={author?.avatar} className="size-7 text-[10px]" />
+        <Avatar name={author?.name} src={author?.avatar} className="size-6 text-[9px]" />
         <div className="min-w-0 flex-1">
-          <p className="text-xs text-[var(--app-subtle)]">
-            <span className="font-medium text-[var(--app-text)]">
+          <p className="text-xs text-muted">
+            <span className="text-sm font-semibold text-ink">
               {author?.name ?? 'Former member'}
             </span>{' '}
             {new Date(item.createdAt).toLocaleString()}
@@ -61,11 +61,11 @@ export function TaskComments({ task, canEdit }: Readonly<{ task: Task; canEdit: 
               }
             />
           ) : (
-            <p className="mt-1 whitespace-pre-wrap break-words text-sm text-[var(--app-text)]">
+            <p className="mt-0.5 whitespace-pre-wrap break-words text-[15px] leading-normal">
               {item.content}
             </p>
           )}
-          <div className="mt-1 flex gap-3 text-xs text-[var(--app-subtle)]" hidden={!canEdit}>
+          <div className="mt-1 flex gap-3 text-xs font-semibold text-muted" hidden={!canEdit}>
             {isReply ? null : (
               <TextButton onClick={() => setActive({ id: item.id, mode: 'reply' })}>
                 Reply
@@ -92,15 +92,11 @@ export function TaskComments({ task, canEdit }: Readonly<{ task: Task; canEdit: 
   };
 
   return (
-    <section className="rounded-lg border border-[var(--app-border)] bg-[var(--app-panel-soft)] p-4">
-      <h3 className="inline-flex items-center gap-2 text-sm font-semibold">
-        <MessageSquare className="size-4" />
-        Comments
-      </h3>
+    <section aria-label="Comments">
       {canEdit ? (
         <CommentForm
           label="Comment"
-          submitLabel="Comment"
+          submitLabel="Post"
           members={members}
           pending={createComment.isPending}
           onSubmit={(content, reset) => createComment.mutate({ content }, { onSuccess: reset })}
@@ -112,7 +108,7 @@ export function TaskComments({ task, canEdit }: Readonly<{ task: Task; canEdit: 
           .map((item) => (
             <div key={item.id} className="space-y-3">
               {renderComment(item)}
-              <div className="ml-10 space-y-3 empty:hidden">
+              <div className="ml-9 space-y-3 empty:hidden">
                 {all
                   .filter((reply) => reply.parentCommentId === item.id)
                   .map((reply) => (
@@ -137,9 +133,9 @@ export function TaskComments({ task, canEdit }: Readonly<{ task: Task; canEdit: 
             </div>
           ))}
         {comments.isError ? (
-          <p className="text-sm text-[var(--app-subtle)]">Comments could not be loaded.</p>
+          <p className="text-sm text-muted">Comments could not be loaded.</p>
         ) : comments.isSuccess && all.length === 0 ? (
-          <p className="text-sm text-[var(--app-subtle)]">No comments yet.</p>
+          <p className="text-sm text-muted">No comments yet.</p>
         ) : null}
       </div>
     </section>
@@ -148,7 +144,7 @@ export function TaskComments({ task, canEdit }: Readonly<{ task: Task; canEdit: 
 
 function TextButton({ children, onClick }: Readonly<{ children: string; onClick: () => void }>) {
   return (
-    <button type="button" className="hover:text-[var(--app-text)]" onClick={onClick}>
+    <button type="button" className="cursor-pointer hover:text-ink" onClick={onClick}>
       {children}
     </button>
   );
@@ -194,7 +190,7 @@ function CommentForm({
         maxLength={10000}
         rows={2}
         onChange={(event) => setContent(event.target.value)}
-        className="w-full resize-y rounded-lg border border-[var(--app-border)] bg-[var(--app-bg)]/65 px-3 py-2 text-sm text-[var(--app-text)] outline-none placeholder:text-[var(--app-subtle)] focus:border-[var(--app-accent)]"
+        className={`${controlClass} resize-y text-sm`}
       />
       {suggestions.length > 0 ? (
         <div className="flex flex-wrap gap-1.5" aria-label="Mention suggestions" role="group">
@@ -202,7 +198,7 @@ function CommentForm({
             <button
               key={name}
               type="button"
-              className="rounded-md bg-[var(--app-bg)] px-2 py-1 text-xs hover:text-[var(--app-accent)]"
+              className="cursor-pointer bg-accent px-1.5 py-0.5 text-xs font-semibold text-accent-ink"
               onClick={() => setContent(completeMention(content, name))}
             >
               @{name}
@@ -212,11 +208,11 @@ function CommentForm({
       ) : null}
       <div className="flex justify-end gap-2">
         {onCancel ? (
-          <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
+          <Button type="button" variant="quiet" size="sm" onClick={onCancel}>
             Cancel
           </Button>
         ) : null}
-        <Button type="submit" size="sm" disabled={!content.trim()} loading={pending}>
+        <Button type="submit" variant="ink" size="sm" disabled={!content.trim()} loading={pending}>
           {submitLabel}
         </Button>
       </div>

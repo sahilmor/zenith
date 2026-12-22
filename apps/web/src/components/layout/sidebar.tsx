@@ -1,74 +1,130 @@
 'use client';
 
+import * as RadixDialog from '@radix-ui/react-dialog';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { FolderKanban, Settings, Users, X } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { useState } from 'react';
+import { Avatar } from '@/components/ui/avatar';
+import { XIcon } from '@/components/ui/icons';
+import { useProjects } from '@/features/projects/api/project-hooks';
+import { CreateProjectDialog } from '@/features/projects/components/create-project-dialog';
+import { useWorkspaceRole } from '@/features/workspaces/api/workspace-hooks';
 import { WorkspaceSwitcher } from '@/features/workspaces/components/workspace-switcher';
 import { cn } from '@/lib/utils';
+import { useAuthStore } from '@/stores/auth-store';
 import { useSidebarStore } from '@/stores/sidebar-store';
+import { useWorkspaceStore } from '@/stores/workspace-store';
 
-const navItems = [
-  { label: 'Projects', href: '/dashboard/projects', icon: FolderKanban },
-  { label: 'Members', href: '/dashboard/workspace/members', icon: Users },
-  { label: 'Settings', href: '/dashboard/workspace/settings', icon: Settings },
-] as const;
+const sectionClass =
+  'flex justify-between border-t border-ink py-2 text-[11px] font-medium text-muted';
+const linkClass = (active: boolean) =>
+  cn(
+    'flex min-w-0 gap-2 px-2.5 py-2 text-[15px]',
+    active ? 'bg-accent font-semibold text-accent-ink' : 'hover:bg-bg',
+  );
 
 function SidebarContent() {
   const pathname = usePathname();
   const closeMobile = useSidebarStore((state) => state.closeMobile);
+  const workspaceId = useWorkspaceStore((state) => state.currentWorkspaceId);
+  const user = useAuthStore((state) => state.user);
+  const role = useWorkspaceRole(workspaceId);
+  const projects = (useProjects(workspaceId).data ?? []).filter((item) => item.status === 'active');
+  const [createOpen, setCreateOpen] = useState(false);
+  const canCreate = ['owner', 'admin', 'manager'].includes(role ?? '');
+  const isAt = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
+
   return (
-    <aside className="flex h-full min-w-0 flex-col bg-[var(--app-panel)] p-4 text-[var(--app-text)]">
-      <div className="mb-5 flex min-w-0 items-center justify-between gap-3">
-        <Link href="/dashboard" className="flex min-w-0 items-center gap-3">
-          <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-[linear-gradient(135deg,var(--app-accent),var(--app-accent-2))] text-sm font-bold text-slate-950 shadow-lg shadow-[var(--app-glow)]">
-            Z
-          </span>
-          <span className="truncate font-semibold">Zenith</span>
-        </Link>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="lg:hidden"
+    <aside className="app-scrollbar flex h-full w-64 flex-col gap-6 overflow-y-auto border-r border-ink bg-surface px-5 py-5 text-ink">
+      <div className="flex items-center justify-between">
+        <Link
+          href="/dashboard/projects"
           onClick={closeMobile}
-          aria-label="Close menu"
+          className="text-2xl font-extrabold tracking-[-0.04em]"
         >
-          <X className="size-4" />
-        </Button>
+          Zenith
+        </Link>
+        <RadixDialog.Close aria-label="Close menu" className="cursor-pointer p-1 lg:hidden">
+          <XIcon className="size-5" />
+        </RadixDialog.Close>
       </div>
-      <div className="mb-5">
-        <WorkspaceSwitcher />
-      </div>
-      <nav
-        aria-label="Main"
-        className="app-scrollbar -mx-1 min-h-0 flex-1 space-y-1 overflow-y-auto px-1 pb-4"
-      >
-        {navItems.map((item) => {
-          const Icon = item.icon;
-          const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+      <WorkspaceSwitcher />
+      <nav aria-label="Projects" className="flex flex-col">
+        <span className={sectionClass}>
+          Projects
+          <Link href="/dashboard/projects" onClick={closeMobile} className="font-semibold text-ink">
+            All
+          </Link>
+        </span>
+        {projects.map((project) => {
+          const active = isAt(`/dashboard/projects/${project.id}`);
           return (
             <Link
-              key={item.label}
-              href={item.href}
+              key={project.id}
+              href={`/dashboard/projects/${project.id}`}
               onClick={closeMobile}
-              className={cn(
-                'group flex min-w-0 items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-[var(--app-muted)] transition hover:bg-[var(--app-panel-soft)] hover:text-[var(--app-text)]',
-                active &&
-                  'bg-[linear-gradient(135deg,color-mix(in_srgb,var(--app-accent)_17%,transparent),color-mix(in_srgb,var(--app-accent-2)_10%,transparent))] text-[var(--app-text)] shadow-sm shadow-[var(--app-glow)]',
-              )}
+              aria-current={active ? 'page' : undefined}
+              className={linkClass(active)}
             >
-              <Icon
+              <span
                 className={cn(
-                  'size-4 shrink-0 text-[var(--app-subtle)] transition group-hover:text-[var(--app-accent)]',
-                  active && 'text-[var(--app-accent)]',
+                  'w-9 shrink-0 text-xs font-semibold leading-6',
+                  !active && 'text-muted',
                 )}
-              />
-              <span className="min-w-0 flex-1 truncate">{item.label}</span>
+              >
+                {project.key}
+              </span>
+              <span className="truncate">{project.name}</span>
             </Link>
           );
         })}
+        {canCreate ? (
+          <button
+            type="button"
+            onClick={() => setCreateOpen(true)}
+            className={cn(linkClass(false), 'cursor-pointer font-semibold')}
+          >
+            New project
+          </button>
+        ) : null}
       </nav>
+      <nav aria-label="Workspace" className="flex flex-col">
+        <span className={sectionClass}>Workspace</span>
+        {[
+          ['Members', '/dashboard/workspace/members'],
+          ['Settings', '/dashboard/workspace/settings'],
+        ].map(([label, href]) => (
+          <Link
+            key={href}
+            href={href ?? ''}
+            onClick={closeMobile}
+            aria-current={isAt(href ?? '') ? 'page' : undefined}
+            className={linkClass(isAt(href ?? ''))}
+          >
+            {label}
+          </Link>
+        ))}
+      </nav>
+      <Link
+        href="/dashboard/account"
+        onClick={closeMobile}
+        aria-current={isAt('/dashboard/account') ? 'page' : undefined}
+        className={cn(
+          'mt-auto flex min-w-0 items-center gap-2.5 border-t border-ink px-1 pt-3',
+          isAt('/dashboard/account') && 'bg-accent pb-2 text-accent-ink',
+        )}
+      >
+        <Avatar name={user?.name} src={user?.avatar} />
+        <span className="min-w-0">
+          <span className="block truncate text-sm font-semibold">{user?.name ?? 'Account'}</span>
+          <span className="block text-xs capitalize opacity-70">{role ?? 'Account'}</span>
+        </span>
+      </Link>
+      <CreateProjectDialog
+        open={createOpen}
+        workspaceId={workspaceId}
+        onClose={() => setCreateOpen(false)}
+      />
     </aside>
   );
 }
@@ -78,21 +134,24 @@ export function Sidebar() {
   const closeMobile = useSidebarStore((state) => state.closeMobile);
   return (
     <>
-      <div className="hidden h-screen w-72 shrink-0 border-r border-[var(--app-border)] lg:block">
-        <SidebarContent />
+      <div className="hidden h-screen shrink-0 lg:block">
+        {/* A dialog root, only so the close button inside has one; it is never opened. */}
+        <RadixDialog.Root>
+          <SidebarContent />
+        </RadixDialog.Root>
       </div>
-      {isMobileOpen ? (
-        <div className="fixed inset-0 z-50 lg:hidden">
-          <button
-            aria-label="Close sidebar"
-            className="absolute inset-0 bg-black/70"
-            onClick={closeMobile}
-          />
-          <div className="relative h-full w-80 max-w-[85vw] border-r border-[var(--app-border)]">
+      <RadixDialog.Root open={isMobileOpen} onOpenChange={(open) => (open ? null : closeMobile())}>
+        <RadixDialog.Portal>
+          <RadixDialog.Overlay className="fixed inset-0 z-50 bg-scrim lg:hidden" />
+          <RadixDialog.Content
+            aria-describedby={undefined}
+            className="fixed inset-y-0 left-0 z-50 max-w-[85vw] outline-none lg:hidden"
+          >
+            <RadixDialog.Title className="sr-only">Menu</RadixDialog.Title>
             <SidebarContent />
-          </div>
-        </div>
-      ) : null}
+          </RadixDialog.Content>
+        </RadixDialog.Portal>
+      </RadixDialog.Root>
     </>
   );
 }

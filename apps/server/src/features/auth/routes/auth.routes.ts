@@ -1,7 +1,9 @@
 import { Router } from 'express';
 import { rateLimit } from '../../../middleware/security.middleware.js';
 import { validate } from '../../../middleware/validate.middleware.js';
+import { verifyToken } from '../../../middleware/auth.middleware.js';
 import {
+  changePassword,
   forgotPassword,
   login,
   logout,
@@ -9,15 +11,18 @@ import {
   resendVerification,
   resetPassword,
   signup,
+  updateAccount,
   verifyEmail,
 } from '../controllers/auth.controller.js';
 import {
+  changePasswordSchema,
   forgotPasswordSchema,
   loginSchema,
   refreshTokenSchema,
   resendVerificationSchema,
   resetPasswordSchema,
   signupSchema,
+  updateAccountSchema,
   verifyEmailSchema,
 } from '../validation/auth.validation.js';
 
@@ -42,4 +47,12 @@ authRouter.post(
   credentialLimit,
   validate(resendVerificationSchema),
   resendVerification,
+);
+authRouter.patch('/me', verifyToken, validate(updateAccountSchema), updateAccount);
+authRouter.post(
+  '/change-password',
+  verifyToken,
+  credentialLimit,
+  validate(changePasswordSchema),
+  changePassword,
 );

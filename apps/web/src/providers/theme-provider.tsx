@@ -5,7 +5,7 @@ import { useThemeStore } from '@/stores/theme-store';
 
 export function ThemeProvider({ children }: Readonly<{ children: ReactNode }>) {
   const preference = useThemeStore((state) => state.preference);
-  const [systemDark, setSystemDark] = useState(true);
+  const [systemDark, setSystemDark] = useState(false);
 
   useEffect(() => {
     const query = window.matchMedia('(prefers-color-scheme: dark)');

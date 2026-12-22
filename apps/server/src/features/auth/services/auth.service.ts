@@ -7,11 +7,13 @@ import type { UserDocument } from '../../users/models/user.model.js';
 import { RefreshTokenModel } from '../models/refresh-token.model.js';
 import { UserRepository } from '../repositories/user.repository.js';
 import type {
+  ChangePasswordInput,
   ForgotPasswordInput,
   LoginInput,
   ResendVerificationInput,
   ResetPasswordInput,
   SignupInput,
+  UpdateAccountInput,
   VerifyEmailInput,
 } from '../validation/auth.validation.js';
 import { TokenService } from './token.service.js';
@@ -144,6 +146,27 @@ export class AuthService {
       return;
     }
     await send();
+  }
+
+  public async updateAccount(userId: string, input: UpdateAccountInput): Promise<SafeUser> {
+    const user = await this.users.findById(userId);
+    if (!user) throw new UnauthorizedError('User no longer exists');
+    user.name = input.name;
+    await this.users.save(user);
+    return this.toSafeUser(user);
+  }
+
+  /** Signs every other device out, and returns fresh tokens so this one stays signed in. */
+  public async changePassword(userId: string, input: ChangePasswordInput): Promise<AuthResult> {
+    const found = await this.users.findById(userId);
+    const user = found && (await this.users.findByEmail(found.email, true));
+    if (!user) throw new UnauthorizedError('User no longer exists');
+    if (!(await user.comparePassword(input.currentPassword)))
+      throw new BadRequestError('Current password is wrong');
+    user.password = input.newPassword;
+    await this.users.save(user);
+    await this.revokeAllRefreshTokens(user.id);
+    return this.createAuthResult(user);
   }
 
   public async refresh(refreshToken: string): Promise<AuthResult> {

@@ -17,10 +17,9 @@ import {
   sortableKeyboardCoordinates,
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
-import { Plus, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
+import { ArchiveIcon, PlusIcon } from '@/components/ui/icons';
+import { cn } from '@/lib/utils';
 import type { BoardColumn } from '@/features/boards/types';
 import {
   findTaskLocation,
@@ -38,10 +37,12 @@ interface KanbanBoardProps {
   tasks: Task[];
   canEdit: boolean;
   canManage: boolean;
+  selectedTaskId?: string | null | undefined;
   onCreateTask: (columnId: string) => void;
   onOpenTask: (task: Task) => void;
   onRenameColumn: (columnId: string, name: string) => void;
   onArchiveColumn: (columnId: string) => void;
+  onAddColumn?: () => void;
   onReorder: (tasksByColumn: TasksByColumn) => void;
 }
 
@@ -50,6 +51,8 @@ interface KanbanColumnProps {
   tasks: Task[];
   canEdit: boolean;
   canManage: boolean;
+  shownOnPhone: boolean;
+  selectedTaskId?: string | null | undefined;
   onCreateTask: (columnId: string) => void;
   onOpenTask: (task: Task) => void;
   onRenameColumn: (columnId: string, name: string) => void;
@@ -61,6 +64,8 @@ function KanbanColumn({
   tasks,
   canEdit,
   canManage,
+  shownOnPhone,
+  selectedTaskId,
   onCreateTask,
   onOpenTask,
   onRenameColumn,
@@ -75,57 +80,83 @@ function KanbanColumn({
   // ponytail: goes by the column's name; add a "done" setting if teams rename it.
   const isDone = /^(done|completed?)$/i.test(column.name);
 
+  const over = Boolean(column.limit && tasks.length > column.limit);
+
   return (
-    <Card
-      className="flex max-h-[calc(100vh-17rem)] min-h-[28rem] min-w-72 flex-col rounded-lg p-3"
-      style={{ borderColor: column.color ?? undefined }}
+    <section
+      aria-label={column.name}
+      className={cn(
+        'w-full shrink-0 flex-col md:flex md:w-[272px]',
+        shownOnPhone ? 'flex' : 'hidden',
+      )}
     >
-      <div className="flex items-start justify-between gap-3 px-1">
-        <div className="min-w-0">
-          <input
-            // Remounts when the name changes elsewhere; saved once, on Enter or on leaving the field.
-            key={column.name}
-            defaultValue={column.name}
-            readOnly={!canManage}
-            maxLength={80}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') event.currentTarget.blur();
-            }}
-            onBlur={(event) => {
-              const name = event.target.value.trim();
-              if (name === column.name) return;
-              if (name.length < 2) event.target.value = column.name;
-              else onRenameColumn(column.id, name);
-            }}
-            className="w-full bg-transparent text-sm font-semibold text-[var(--app-text)] outline-none"
-            aria-label={canManage ? `Rename ${column.name}` : column.name}
-          />
-          <p className="mt-1 text-xs text-slate-500">
-            {tasks.length} {tasks.length === 1 ? 'task' : 'tasks'}
-            {column.limit ? ` / ${column.limit}` : ''}
-          </p>
+      <div
+        className={cn(
+          'mb-3.5 flex items-start justify-between gap-3 border-t-[3px] pt-1.5',
+          over ? 'border-danger' : 'border-ink',
+        )}
+      >
+        <div className="min-w-0 flex-1">
+          <span className="flex items-center gap-1">
+            <input
+              // Remounts when the name changes elsewhere; saved once, on Enter or on leaving the field.
+              key={column.name}
+              defaultValue={column.name}
+              readOnly={!canManage}
+              maxLength={80}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') event.currentTarget.blur();
+              }}
+              onBlur={(event) => {
+                const name = event.target.value.trim();
+                if (name === column.name) return;
+                if (name.length < 2) event.target.value = column.name;
+                else onRenameColumn(column.id, name);
+              }}
+              className="w-full min-w-0 bg-transparent text-sm font-semibold read-only:cursor-default"
+              aria-label={canManage ? `Rename ${column.name}` : column.name}
+            />
+            {canManage ? (
+              <button
+                type="button"
+                className="cursor-pointer p-1 text-muted hover:text-ink"
+                onClick={() => {
+                  if (window.confirm(`Archive the column "${column.name}"? Its cards go with it.`))
+                    onArchiveColumn(column.id);
+                }}
+                aria-label={`Archive column ${column.name}`}
+              >
+                <ArchiveIcon className="size-4" />
+              </button>
+            ) : null}
+          </span>
+          {column.limit ? (
+            <span
+              className={cn(
+                'mt-0.5 block text-[11px] font-medium',
+                over ? 'text-danger' : 'text-muted',
+              )}
+            >
+              {over ? `Over the limit of ${column.limit}` : `Limit ${column.limit}`}
+            </span>
+          ) : null}
         </div>
-        {canManage ? (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className="size-8"
-            onClick={() => {
-              if (window.confirm(`Remove the column "${column.name}"?`)) onArchiveColumn(column.id);
-            }}
-            aria-label={`Remove column ${column.name}`}
-          >
-            <Trash2 className="size-4" />
-          </Button>
-        ) : null}
+        <span
+          className={cn(
+            'text-[44px] font-extrabold leading-[0.85] tracking-[-0.05em]',
+            over && 'text-danger',
+          )}
+        >
+          {tasks.length}
+        </span>
       </div>
       <SortableContext items={tasks.map((task) => task.id)} strategy={verticalListSortingStrategy}>
         <div
           ref={setNodeRef}
-          className={`mt-3 flex-1 space-y-3 overflow-y-auto rounded-lg border border-dashed p-2 transition ${
-            isOver ? 'border-emerald-300/60 bg-emerald-300/5' : 'border-white/5 bg-black/10'
-          }`}
+          className={cn(
+            'flex min-h-24 flex-col gap-2.5 pb-2',
+            isOver && 'outline-2 outline-offset-4 outline-accent outline-dashed',
+          )}
         >
           {tasks.map((task) => (
             <TaskCard
@@ -133,29 +164,28 @@ function KanbanColumn({
               task={task}
               disabled={!canEdit}
               done={isDone}
+              selected={task.id === selectedTaskId}
               onOpen={onOpenTask}
             />
           ))}
           {tasks.length === 0 ? (
-            <div className="grid min-h-28 place-items-center rounded-lg border border-white/5 text-xs text-slate-500">
-              Empty
+            <div className="border border-dashed border-ink px-3 py-4.5 text-muted">
+              No cards yet.
             </div>
           ) : null}
         </div>
       </SortableContext>
       {canEdit ? (
-        <Button
+        <button
           type="button"
-          variant="secondary"
-          size="sm"
-          className="mt-3"
+          className="mt-0.5 flex w-full cursor-pointer items-center gap-2 border-2 border-ink px-3 py-2.5 text-left font-semibold hover:bg-ink hover:text-bg"
           onClick={() => onCreateTask(column.id)}
         >
-          <Plus className="size-4" />
-          Task
-        </Button>
+          <PlusIcon weight="bold" className="size-3.5" />
+          Add a card
+        </button>
       ) : null}
-    </Card>
+    </section>
   );
 }
 
@@ -165,10 +195,12 @@ export function KanbanBoard({
   tasks,
   canEdit,
   canManage,
+  selectedTaskId,
   onCreateTask,
   onOpenTask,
   onRenameColumn,
   onArchiveColumn,
+  onAddColumn,
   onReorder,
 }: KanbanBoardProps) {
   const activeColumns = useMemo(() => columns.filter((column) => !column.archived), [columns]);
@@ -176,6 +208,11 @@ export function KanbanBoard({
     groupTasksByColumn(activeColumns, tasks),
   );
   const [activeTask, setActiveTask] = useState<Task | null>(null);
+  // Phones show one column at a time, picked from tabs.
+  const [phoneColumnId, setPhoneColumnId] = useState<string | null>(null);
+  const shownId = activeColumns.some((column) => column.id === phoneColumnId)
+    ? phoneColumnId
+    : (activeColumns[0]?.id ?? null);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
@@ -232,7 +269,29 @@ export function KanbanBoard({
       onDragEnd={handleDragEnd}
       onDragCancel={() => setActiveTask(null)}
     >
-      <section className="flex gap-4 overflow-x-auto pb-4" aria-label="Kanban board">
+      <nav
+        aria-label="Columns"
+        className="app-scrollbar flex gap-5 overflow-x-auto border-b border-ink px-4 md:hidden"
+      >
+        {activeColumns.map((column) => (
+          <button
+            key={column.id}
+            type="button"
+            aria-pressed={column.id === shownId}
+            onClick={() => setPhoneColumnId(column.id)}
+            className={cn(
+              'shrink-0 cursor-pointer py-2.5 text-[15px] font-semibold',
+              column.id === shownId ? 'border-b-[3px] border-accent' : 'text-muted',
+            )}
+          >
+            {column.name} {tasksByColumn[column.id]?.length ?? 0}
+          </button>
+        ))}
+      </nav>
+      <section
+        className="app-scrollbar flex flex-1 gap-5 overflow-x-auto px-4 pb-6 pt-5 md:px-7"
+        aria-label="Board"
+      >
         {activeColumns.map((column) => (
           <KanbanColumn
             key={column.id}
@@ -240,16 +299,28 @@ export function KanbanBoard({
             tasks={tasksByColumn[column.id] ?? []}
             canEdit={canEdit}
             canManage={canManage}
+            shownOnPhone={column.id === shownId}
+            selectedTaskId={selectedTaskId}
             onCreateTask={onCreateTask}
             onOpenTask={onOpenTask}
             onRenameColumn={onRenameColumn}
             onArchiveColumn={onArchiveColumn}
           />
         ))}
+        {canManage && onAddColumn ? (
+          <button
+            type="button"
+            onClick={onAddColumn}
+            className="hidden h-fit shrink-0 cursor-pointer items-center gap-2 border-t-[3px] border-soft pt-2 font-semibold text-muted hover:border-ink hover:text-ink md:flex md:w-[200px]"
+          >
+            <PlusIcon weight="bold" className="size-3.5" />
+            Add column
+          </button>
+        ) : null}
       </section>
       <DragOverlay>
         {activeTask ? (
-          <div className="w-72">
+          <div className="w-[272px]">
             <TaskCard task={activeTask} onOpen={onOpenTask} />
           </div>
         ) : null}

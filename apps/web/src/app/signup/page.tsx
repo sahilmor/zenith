@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { AuthShell } from '@/features/auth/components/auth-shell';
+import { AuthShell, linkClass } from '@/features/auth/components/auth-shell';
 import { SignupForm } from '@/features/auth/components/signup-form';
 
 // Keeps where to go next (such as an invitation) when switching between sign in and sign up.
@@ -9,18 +9,28 @@ export default async function SignupPage({
   const { next } = await searchParams;
   return (
     <AuthShell
-      title="Create account"
-      description="You get a workspace and a ready-to-use board straight away."
+      kicker={
+        next?.startsWith('/invitations')
+          ? 'Create an account to accept your invite.'
+          : 'Create an account, then name your workspace.'
+      }
+      title={
+        <>
+          Join your
+          <br />
+          team.
+        </>
+      }
       footer={
-        <span>
+        <>
           Already have an account?{' '}
           <Link
             href={next ? `/login?next=${encodeURIComponent(next)}` : '/login'}
-            className="font-medium text-white hover:underline"
+            className={linkClass}
           >
             Sign in
           </Link>
-        </span>
+        </>
       }
     >
       <SignupForm />

@@ -1,0 +1,62 @@
+import type { Metadata } from 'next';
+import { LegalPage } from '@/components/layout/legal-page';
+
+export const metadata: Metadata = { title: 'Privacy | Zenith' };
+
+const sections = [
+  [
+    'What we keep',
+    [
+      'Your account: your name, your email address, and your password, which is stored only as a one-way hash, never as the password itself.',
+      'Your work: workspaces, projects, cards, subtasks and comments, with who made or changed them and when.',
+    ],
+  ],
+  [
+    'Why we keep it',
+    [
+      'To sign you in, to show your boards to the people you work with, to notify you inside Zenith, and to send the emails you ask for: invites, email checks and password resets.',
+    ],
+  ],
+  [
+    'Who can see it',
+    [
+      'Only people in your workspace, as their role allows. Owners and admins see who the members are and what role each one has.',
+    ],
+  ],
+  [
+    'Where it is stored',
+    [
+      'The website runs on Vercel and the server on Render. Data is stored in MongoDB Atlas. Emails are sent through Resend. Each of them handles data so that Zenith can run.',
+    ],
+  ],
+  [
+    'In your browser',
+    [
+      "Zenith sets one cookie to keep you signed in, and keeps your session and display settings in your browser's storage. Signing out clears them. There are no advertising or tracking cookies.",
+    ],
+  ],
+  [
+    'Keeping and deleting',
+    [
+      'Your data stays while your account is active. You can delete cards and projects, and leave workspaces, at any time.',
+      'To delete your account, email [CONTACT EMAIL]. We remove it within [NUMBER] days.',
+    ],
+  ],
+  [
+    'Changes',
+    [
+      'If this page changes in a way that matters to you, we say so inside Zenith before the change takes effect.',
+    ],
+  ],
+  ['Contact', ['[COMPANY NAME], [POSTAL ADDRESS]. Questions about your data: [CONTACT EMAIL].']],
+] as const;
+
+export default function PrivacyPage() {
+  return (
+    <LegalPage
+      title="Privacy."
+      intro="Last updated [DATE]. What Zenith keeps about you, why, and who can see it, in plain words."
+      sections={sections}
+    />
+  );
+}

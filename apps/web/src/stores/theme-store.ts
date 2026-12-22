@@ -11,7 +11,7 @@ interface ThemeState {
 }
 
 export const useThemeStore = create<ThemeState>()(
-  persist((set) => ({ preference: 'dark', setPreference: (preference) => set({ preference }) }), {
-    name: 'pm-theme',
+  persist((set) => ({ preference: 'light', setPreference: (preference) => set({ preference }) }), {
+    name: 'zenith-theme',
   }),
 );

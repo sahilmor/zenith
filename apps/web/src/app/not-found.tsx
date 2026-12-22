@@ -1,17 +1,35 @@
 import Link from 'next/link';
+import { gridClass, kickerClass, PublicPage } from '@/components/layout/public-page';
 import { Button } from '@/components/ui/button';
 
 export default function NotFoundPage() {
   return (
-    <main className="grid min-h-screen place-items-center bg-slate-950 px-6 text-center text-white">
-      <div>
-        <p className="text-sm font-semibold uppercase tracking-[0.35em] text-indigo-300">404</p>
-        <h1 className="mt-4 text-4xl font-semibold">Page not found</h1>
-        <p className="mt-3 max-w-md text-slate-400">This page does not exist or has moved.</p>
-        <Button asChild className="mt-8">
-          <Link href="/dashboard">Back to your board</Link>
-        </Button>
-      </div>
-    </main>
+    <PublicPage>
+      <main className={`${gridClass} flex-1 content-start gap-y-6 pb-20 pt-10`}>
+        <p className={`${kickerClass} md:col-span-12`}>Error 404</p>
+        <p
+          aria-hidden="true"
+          className="text-[160px] font-extrabold leading-[0.8] tracking-[-0.06em] text-accent md:col-span-12 md:text-[300px]"
+        >
+          404
+        </p>
+        <h1 className="text-5xl font-extrabold leading-none tracking-[-0.04em] md:col-span-6">
+          This page doesn&apos;t exist.
+        </h1>
+        <div className="flex flex-col gap-5 md:col-span-6 md:col-start-7">
+          <p className="text-lg leading-normal">
+            It may have moved, or the link has a typo. Your boards are where you left them.
+          </p>
+          <div className="flex flex-wrap gap-2.5">
+            <Button asChild size="lg">
+              <Link href="/dashboard">Go to your boards</Link>
+            </Button>
+            <Button asChild size="lg" variant="outline">
+              <Link href="/">Back to home</Link>
+            </Button>
+          </div>
+        </div>
+      </main>
+    </PublicPage>
   );
 }

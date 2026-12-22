@@ -1,174 +1,95 @@
 @import 'tailwindcss';
-@plugin "tailwindcss-animate";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Swiss signal, Cobalt. Square corners, ink rules, one blue. */
 :root {
-  color-scheme: dark;
-  --app-bg: #050816;
-  --app-panel: #0d1326;
-  --app-panel-soft: rgba(255, 255, 255, 0.055);
-  --app-border: rgba(148, 163, 184, 0.18);
-  --app-text: #f8fafc;
-  --app-muted: #a7b3c7;
-  --app-subtle: #718096;
-  --app-accent: #34d399;
-  --app-accent-2: #22d3ee;
-  --app-accent-3: #a78bfa;
-  --app-danger: #fb7185;
-  --app-glow: rgba(52, 211, 153, 0.18);
-}
-
-:root.light {
   color-scheme: light;
-  --app-bg: #f6f8fb;
-  --app-panel: #ffffff;
-  --app-panel-soft: rgba(15, 23, 42, 0.045);
-  --app-border: rgba(15, 23, 42, 0.13);
-  --app-text: #0f172a;
-  --app-muted: #526173;
-  --app-subtle: #64748b;
-  --app-accent: #059669;
-  --app-accent-2: #0891b2;
-  --app-accent-3: #7c3aed;
-  --app-danger: #e11d48;
-  --app-glow: rgba(5, 150, 105, 0.12);
+  --bg: #f4f4f1;
+  --surface: #ffffff;
+  --ink: #0a0a0a;
+  --muted: #4d4d4d;
+  --soft: #dcdcd6;
+  --chip: #cfcfc9;
+  --track: #e6e6e1;
+  --accent: #1f3bff;
+  --accent-ink: #ffffff;
+  --danger: #c42b1c;
+  --scrim: rgba(10, 10, 10, 0.55);
 }
 
-* {
-  box-sizing: border-box;
+:root.dark {
+  color-scheme: dark;
+  --bg: #0f0f0e;
+  --surface: #191918;
+  --ink: #f1f1ec;
+  --muted: #a9a9a3;
+  --soft: #34342f;
+  --chip: #45453f;
+  --track: #24241f;
+  --accent: #7086ff;
+  --accent-ink: #0a0a0a;
+  --danger: #ff6b5b;
+  --scrim: rgba(0, 0, 0, 0.7);
+}
+
+@theme inline {
+  --font-sans: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-soft: var(--soft);
+  --color-chip: var(--chip);
+  --color-track: var(--track);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-danger: var(--danger);
+  --color-scrim: var(--scrim);
 }
 
 html {
   min-height: 100%;
-  background: var(--app-bg);
+  background: var(--bg);
 }
 
 body {
   min-height: 100vh;
   margin: 0;
-  background: var(--app-bg);
-  color: var(--app-text);
-  font-family: Arial, Helvetica, sans-serif;
-}
-
-body {
   overflow-x: hidden;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
 }
 
 ::selection {
-  background: color-mix(in srgb, var(--app-accent) 32%, transparent);
+  background: var(--accent);
+  color: var(--accent-ink);
 }
 
-button,
-a,
-input {
-  -webkit-tap-highlight-color: transparent;
-}
-
-button,
-a {
-  min-width: 0;
+input,
+select,
+textarea,
+button {
+  border-radius: 0;
 }
 
 input,
 textarea,
 select {
   max-width: 100%;
+  accent-color: var(--accent);
+}
+
+@layer base {
+  /* In the base layer, so a control with its own focus style (outline-none) can opt out. */
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
 }
 
 .app-scrollbar {
   scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, var(--app-muted) 35%, transparent) transparent;
-}
-
-.app-scrollbar::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
-}
-
-.app-scrollbar::-webkit-scrollbar-thumb {
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--app-muted) 28%, transparent);
-}
-
-.app-surface {
-  background:
-    radial-gradient(
-      circle at top left,
-      color-mix(in srgb, var(--app-accent) 10%, transparent),
-      transparent 32rem
-    ),
-    radial-gradient(
-      circle at top right,
-      color-mix(in srgb, var(--app-accent-3) 10%, transparent),
-      transparent 30rem
-    ),
-    var(--app-bg);
-}
-
-:root.light .bg-slate-950,
-:root.light .bg-slate-950\/80,
-:root.light .bg-slate-950\/90,
-:root.light .bg-slate-950\/95,
-:root.light .bg-slate-950\/70 {
-  background-color: var(--app-panel);
-}
-
-:root.light .bg-black\/10 {
-  background-color: rgba(15, 23, 42, 0.04);
-}
-
-:root.light .bg-black\/70 {
-  background-color: rgba(15, 23, 42, 0.35);
-}
-
-:root.light .bg-white\/\[0\.03\],
-:root.light .bg-white\/\[0\.04\],
-:root.light .bg-white\/\[0\.05\],
-:root.light .bg-white\/5,
-:root.light .bg-white\/10 {
-  background-color: var(--app-panel-soft);
-}
-
-:root.light .hover\:bg-white\/10:hover,
-:root.light .hover\:bg-white\/15:hover,
-:root.light .hover\:bg-white\/\[0\.06\]:hover {
-  background-color: rgba(15, 23, 42, 0.08);
-}
-
-:root.light .border-white\/5,
-:root.light .border-white\/10,
-:root.light .border-white\/20,
-:root.light .border-white\/30 {
-  border-color: var(--app-border);
-}
-
-:root.light .text-white,
-:root.light .text-slate-200,
-:root.light .text-slate-300 {
-  color: var(--app-text);
-}
-
-:root.light .text-slate-400 {
-  color: var(--app-muted);
-}
-
-:root.light .text-slate-500 {
-  color: var(--app-subtle);
-}
-
-:root.light .placeholder\:text-slate-500::placeholder {
-  color: #94a3b8;
-}
-
-:root.light .shadow-black\/15,
-:root.light .shadow-black\/20,
-:root.light .shadow-black\/30,
-:root.light .shadow-black\/40 {
-  --tw-shadow-color: rgba(15, 23, 42, 0.12);
-}
-
-:root.light input,
-:root.light textarea,
-:root.light select {
-  color: var(--app-text);
+  scrollbar-color: var(--chip) transparent;
 }

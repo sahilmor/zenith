@@ -1,0 +1,20 @@
+// The only icon set in the app: Phosphor, regular weight, square caps where it has them.
+export {
+  ArchiveIcon,
+  ArrowCounterClockwiseIcon,
+  BellIcon,
+  CalendarBlankIcon,
+  CaretDownIcon,
+  CaretLeftIcon,
+  CheckIcon,
+  CircleNotchIcon,
+  DotsSixVerticalIcon,
+  ListIcon,
+  MagnifyingGlassIcon,
+  PlusIcon,
+  SignOutIcon,
+  TrashIcon,
+  WarningIcon,
+  WifiSlashIcon,
+  XIcon,
+} from '@phosphor-icons/react/ssr';
