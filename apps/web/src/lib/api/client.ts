@@ -50,8 +50,9 @@ const buildHeaders = (options: RequestOptions): Headers => {
   return headers;
 };
 
+// Long enough for a sleeping server to wake up (Render's free plan takes up to about a minute).
 // ponytail: one limit for every request; give uploads their own if they come back.
-const requestTimeoutMs = 30_000;
+const requestTimeoutMs = 90_000;
 
 /** fetch that gives up after a while, so a sleeping server never leaves a button spinning. */
 const send = async (url: string, init: RequestInit): Promise<Response> => {
@@ -61,12 +62,17 @@ const send = async (url: string, init: RequestInit): Promise<Response> => {
     const timedOut = error instanceof DOMException && error.name === 'TimeoutError';
     throw new ApiError({
       message: timedOut
-        ? 'The server took too long to answer. Please try again.'
+        ? 'The server took too long to answer. It may be waking up, so try again in a moment.'
         : 'Could not reach the server. Check your connection and try again.',
       status: 0,
       errors: null,
     });
   }
+};
+
+/** A sleeping server wakes on its first request: send a cheap one while someone is still typing. */
+export const wakeServer = (): void => {
+  void fetch(buildApiUrl('/health')).catch(() => undefined);
 };
 
 const runRefresh = async (failedToken: string | null): Promise<boolean> => {
