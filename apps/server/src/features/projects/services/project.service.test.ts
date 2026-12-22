@@ -118,7 +118,7 @@ describe('ProjectService', () => {
       }),
     ).rejects.toThrow('Project manager access required');
 
-    expect(projects.map((project) => project.key).sort()).toEqual(['MAIN', 'WEB']);
+    expect(projects.map((project) => project.key).sort()).toEqual(['WEB']);
   });
 
   it('prevents updates to archived projects and restores them', async () => {
@@ -158,9 +158,10 @@ describe('ProjectService', () => {
       name: 'Acme',
       visibility: 'private',
     });
-    const [kept] = await projectService.listProjects(
+    const kept = await projectService.createProject(
       new mongoose.Types.ObjectId(workspace.id),
       user._id,
+      { name: 'Kept', key: 'KEPT', visibility: 'private' },
     );
     const doomed = await projectService.createProject(
       new mongoose.Types.ObjectId(workspace.id),
@@ -169,7 +170,7 @@ describe('ProjectService', () => {
     );
     const tasks = new TaskService();
     for (const project of [kept, doomed]) {
-      const board = await BoardModel.findOne({ projectId: project?.id });
+      const board = await BoardModel.findOne({ projectId: project.id });
       const column = await ColumnModel.findOne({ boardId: board?._id });
       if (!column) throw new Error('Expected default column');
       const task = await tasks.createTask(column._id, user._id, {
@@ -187,7 +188,7 @@ describe('ProjectService', () => {
 
     await projectService.deleteProject(new mongoose.Types.ObjectId(doomed.id), user._id);
 
-    expect((await ProjectModel.find()).map((project) => project.id)).toEqual([kept?.id]);
+    expect((await ProjectModel.find()).map((project) => project.id)).toEqual([kept.id]);
     expect(await BoardModel.countDocuments()).toBe(1);
     expect(await ColumnModel.countDocuments()).toBe(4);
     expect(await TaskModel.countDocuments()).toBe(1);

@@ -20,7 +20,6 @@ import {
 } from '../../../utils/app-error.js';
 import { EmailService, type EmailSender } from '../../../services/email.service.js';
 import { realtimeService } from '../../../sockets/realtime.service.js';
-import { ProjectService } from '../../projects/services/project.service.js';
 import { notificationService } from '../../notifications/services/notification.service.js';
 import type {
   CreateWorkspaceInput,
@@ -38,7 +37,6 @@ export class WorkspaceService {
     private readonly workspaces = new WorkspaceRepository(),
     private readonly users = new UserRepository(),
     private readonly email: EmailSender = new EmailService(),
-    private readonly projects = new ProjectService(),
   ) {}
 
   public async createWorkspace(
@@ -59,12 +57,6 @@ export class WorkspaceService {
       role: 'owner',
       status: 'active',
       joinedAt: new Date(),
-    });
-    // A new workspace opens on a board that is ready to use.
-    await this.projects.createProject(workspace._id, userId, {
-      name: 'My first project',
-      key: 'MAIN',
-      visibility: 'private',
     });
     const summary = this.toWorkspaceSummary(workspace, 'owner');
     realtimeService.emitMutation({
