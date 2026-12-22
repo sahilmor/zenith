@@ -30,6 +30,16 @@ class UnconfiguredEmailService implements EmailSender {
   }
 }
 
+class FailingEmailService extends UnconfiguredEmailService {
+  public override async sendEmailVerification(): Promise<void> {
+    await Promise.reject(new Error('You can only send testing emails to your own address'));
+  }
+
+  public override isConfigured(): boolean {
+    return true;
+  }
+}
+
 describe('Authentication flows', () => {
   let mongo: MongoMemoryServer;
 
@@ -108,6 +118,34 @@ describe('Authentication flows', () => {
       .post('/api/auth/login')
       .send({ email: 'ada@example.com', password: 'NewPassword1' })
       .expect(200);
+  });
+
+  it('still signs up when the verification email cannot be sent', async () => {
+    const service = new AuthService(undefined, undefined, new FailingEmailService());
+
+    const result = await service.signup({
+      name: 'Ada',
+      email: 'ada@fake.test',
+      password: 'Password1',
+    });
+
+    expect(result.user.isVerified).toBe(false);
+    expect(await UserModel.countDocuments({ email: 'ada@fake.test' })).toBe(1);
+  });
+
+  it('marks demo accounts verified and sends nothing when verification is skipped', async () => {
+    env.SKIP_EMAIL_VERIFICATION = true;
+    try {
+      const service = new AuthService(undefined, undefined, new FailingEmailService());
+      const result = await service.signup({
+        name: 'Demo',
+        email: 'demo@fake.test',
+        password: 'Password1',
+      });
+      expect(result.user.isVerified).toBe(true);
+    } finally {
+      env.SKIP_EMAIL_VERIFICATION = false;
+    }
   });
 
   it('does not block password reset when email is not configured', async () => {

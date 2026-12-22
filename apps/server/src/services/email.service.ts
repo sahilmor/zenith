@@ -1,6 +1,6 @@
 import nodemailer, { type Transporter } from 'nodemailer';
 import { env } from '../config/env.js';
-import { BadRequestError } from '../utils/app-error.js';
+import { AppError } from '../utils/app-error.js';
 import { logger } from '../utils/logger.js';
 
 interface InvitationEmailInput {
@@ -41,6 +41,9 @@ export interface EmailSender {
   sendPasswordReset(input: AuthEmailInput): Promise<void>;
   isConfigured(): boolean;
 }
+
+// A slow email provider must not leave signup or password reset waiting forever.
+const emailTimeoutMs = 10_000;
 
 export class EmailService implements EmailSender {
   private transporter: Transporter | null = null;
@@ -118,7 +121,7 @@ export class EmailService implements EmailSender {
 
   private async send({ link, ...message }: EmailMessage): Promise<void> {
     if (!this.isConfigured()) {
-      if (env.NODE_ENV === 'production') throw new BadRequestError('Email is not set up yet');
+      if (env.NODE_ENV === 'production') throw new AppError('Email is not set up yet', 503);
       // Working locally without an email provider: print the link instead of sending it.
       logger.warn('Email not sent, as no provider is set up. Open this link instead.', {
         to: message.to,
@@ -127,21 +130,28 @@ export class EmailService implements EmailSender {
       });
       return;
     }
-    if (this.hasSmtpConfig()) {
+    try {
+      // Resend's HTTPS API first: hosts like Render's free plan block the SMTP ports outright.
+      if (this.hasResendConfig()) {
+        await this.sendWithResend(message);
+        return;
+      }
       this.assertSmtpSenderIsProviderCompatible();
-      await this.getTransporter().sendMail({
-        from: env.SMTP_FROM,
-        ...message,
-      });
-      return;
+      await this.getTransporter().sendMail({ from: env.SMTP_FROM, ...message });
+    } catch (error) {
+      // Delivery failures are the server's problem, not the request's: answer 5xx, never 400.
+      if (error instanceof AppError) throw error;
+      throw new AppError(
+        `Email could not be sent: ${error instanceof Error ? error.message : String(error)}`,
+        502,
+      );
     }
-
-    await this.sendWithResend(message);
   }
 
   private async sendWithResend(message: Omit<EmailMessage, 'link'>): Promise<void> {
     const response = await fetch('https://api.resend.com/emails', {
       method: 'POST',
+      signal: AbortSignal.timeout(emailTimeoutMs),
       headers: {
         Authorization: `Bearer ${env.RESEND_API_KEY}`,
         'Content-Type': 'application/json',
@@ -157,10 +167,11 @@ export class EmailService implements EmailSender {
 
     if (!response.ok) {
       const detail = await this.readProviderError(response);
-      throw new BadRequestError(
+      throw new AppError(
         detail
           ? `Email provider rejected the message: ${detail}`
           : 'Email provider rejected the message',
+        502,
       );
     }
   }
@@ -168,7 +179,7 @@ export class EmailService implements EmailSender {
   private getTransporter(): Transporter {
     if (this.transporter) return this.transporter;
     if (!env.SMTP_HOST || !env.SMTP_PORT || !env.SMTP_USER || !env.SMTP_PASS || !env.SMTP_FROM) {
-      throw new BadRequestError('Email service is not configured');
+      throw new AppError('Email service is not configured', 503);
     }
     this.transporter = nodemailer.createTransport({
       host: env.SMTP_HOST,
@@ -178,6 +189,9 @@ export class EmailService implements EmailSender {
         user: env.SMTP_USER,
         pass: env.SMTP_PASS,
       },
+      connectionTimeout: emailTimeoutMs,
+      greetingTimeout: emailTimeoutMs,
+      socketTimeout: emailTimeoutMs,
     });
     return this.transporter;
   }
@@ -197,8 +211,9 @@ export class EmailService implements EmailSender {
     const host = env.SMTP_HOST.toLowerCase();
     const fromAddress = this.extractEmailAddress(env.SMTP_FROM);
     if (host.includes('resend.com') && fromAddress.endsWith('@gmail.com')) {
-      throw new BadRequestError(
+      throw new AppError(
         'Resend SMTP cannot send from gmail.com. Use a verified Resend sender domain or switch to Gmail SMTP with a Gmail app password.',
+        503,
       );
     }
   }

@@ -91,4 +91,13 @@ describe('apiRequest', () => {
     await expect(apiRequest('/api/a')).rejects.toThrow('Unavailable');
     expect(authState.clearSession).not.toHaveBeenCalled();
   });
+
+  it('turns a request that takes too long into a clear error', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.reject(new DOMException('The operation timed out.', 'TimeoutError'))),
+    );
+
+    await expect(apiRequest('/api/auth/login')).rejects.toThrow('took too long');
+  });
 });

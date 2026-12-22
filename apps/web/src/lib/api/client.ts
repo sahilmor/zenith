@@ -50,13 +50,38 @@ const buildHeaders = (options: RequestOptions): Headers => {
   return headers;
 };
 
+// Long enough for a sleeping server to wake up (Render's free plan takes up to about a minute).
+// ponytail: one limit for every request; give uploads their own if they come back.
+const requestTimeoutMs = 90_000;
+
+/** fetch that gives up after a while, so a sleeping server never leaves a button spinning. */
+const send = async (url: string, init: RequestInit): Promise<Response> => {
+  try {
+    return await fetch(url, { ...init, signal: AbortSignal.timeout(requestTimeoutMs) });
+  } catch (error) {
+    const timedOut = error instanceof DOMException && error.name === 'TimeoutError';
+    throw new ApiError({
+      message: timedOut
+        ? 'The server took too long to answer. It may be waking up, so try again in a moment.'
+        : 'Could not reach the server. Check your connection and try again.',
+      status: 0,
+      errors: null,
+    });
+  }
+};
+
+/** A sleeping server wakes on its first request: send a cheap one while someone is still typing. */
+export const wakeServer = (): void => {
+  void fetch(buildApiUrl('/health')).catch(() => undefined);
+};
+
 const runRefresh = async (failedToken: string | null): Promise<boolean> => {
   // Another tab may have refreshed while this one waited; its new tokens are then in storage.
   await useAuthStore.persist.rehydrate();
   const { accessToken, refreshToken } = useAuthStore.getState();
   if (accessToken && accessToken !== failedToken) return true;
   if (!refreshToken) return false;
-  const response = await fetch(buildApiUrl('/api/auth/refresh'), {
+  const response = await send(buildApiUrl('/api/auth/refresh'), {
     method: 'POST',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
@@ -104,7 +129,7 @@ export const apiRequest = async <TData>(
       headers: buildHeaders(options),
     };
     if (body !== undefined) init.body = JSON.stringify(body);
-    return fetch(buildApiUrl(path), init);
+    return send(buildApiUrl(path), init);
   };
 
   const sentToken = useAuthStore.getState().accessToken;

@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { WakeServer } from './wake-server';
 
 export function AuthShell({
   title,
@@ -9,6 +10,7 @@ export function AuthShell({
 }: Readonly<{ title: string; description: string; children: ReactNode; footer: ReactNode }>) {
   return (
     <main className="relative min-h-screen overflow-hidden bg-slate-950 text-white">
+      <WakeServer />
       <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(99,102,241,0.22),transparent_34%),radial-gradient(circle_at_bottom_right,rgba(14,165,233,0.16),transparent_30%)]" />
       <div className="relative mx-auto grid min-h-screen w-full max-w-6xl grid-cols-1 px-6 py-8 lg:grid-cols-[1fr_460px] lg:gap-16">
         <section className="hidden flex-col justify-between py-8 lg:flex">
