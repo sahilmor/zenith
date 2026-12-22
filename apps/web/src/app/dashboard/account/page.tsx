@@ -10,6 +10,7 @@ import { Segmented } from '@/components/ui/segmented';
 import { isStrongPassword, PasswordRules } from '@/features/auth/components/auth-shell';
 import { useSignOut } from '@/features/auth/use-sign-out';
 import { apiRequest } from '@/lib/api/client';
+import { switchTheme } from '@/lib/theme-transition';
 import type { AuthPayload, AuthUser } from '@/lib/api/types';
 import { useAuthStore } from '@/stores/auth-store';
 import { useThemeStore, type ThemePreference } from '@/stores/theme-store';
@@ -18,7 +19,6 @@ export default function AccountPage() {
   const user = useAuthStore((state) => state.user);
   const setSession = useAuthStore((state) => state.setSession);
   const preference = useThemeStore((state) => state.preference);
-  const setPreference = useThemeStore((state) => state.setPreference);
   const signOut = useSignOut();
   // Null until edited, so it shows the saved name once the session has loaded.
   const [edited, setName] = useState<string | null>(null);
@@ -124,7 +124,10 @@ export default function AccountPage() {
           <Segmented<ThemePreference>
             label="Theme"
             value={preference}
-            onChange={setPreference}
+            onChange={(next, event) => {
+              const box = event.currentTarget.getBoundingClientRect();
+              switchTheme(next, box.left + box.width / 2);
+            }}
             options={[
               { value: 'light', label: 'Light' },
               { value: 'dark', label: 'Dark' },

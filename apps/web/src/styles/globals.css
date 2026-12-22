@@ -93,3 +93,16 @@ select {
   scrollbar-width: thin;
   scrollbar-color: var(--chip) transparent;
 }
+
+/* Theme switch: the new theme closes over the old in columns, with cobalt at the edges.
+   The clipping is animated from src/lib/theme-transition.ts. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-image-pair(root) {
+  /* Brand cobalt in both directions, not the paler dark-theme accent. */
+  background: #1f3bff;
+}
