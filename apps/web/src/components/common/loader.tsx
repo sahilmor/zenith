@@ -1,13 +1,18 @@
-import { Loader2 } from 'lucide-react';
+import { CircleNotchIcon } from '@/components/ui/icons';
 import { cn } from '@/lib/utils';
 
 export function Loader({ className }: Readonly<{ className?: string }>) {
-  return <Loader2 className={cn('size-5 animate-spin text-[var(--app-accent)]', className)} />;
+  return (
+    <span role="status" className="inline-flex">
+      <CircleNotchIcon className={cn('size-6 text-accent motion-safe:animate-spin', className)} />
+      <span className="sr-only">Loading</span>
+    </span>
+  );
 }
 
 export function PageLoader() {
   return (
-    <main className="app-surface grid min-h-screen place-items-center">
+    <main className="grid min-h-screen place-items-center bg-bg">
       <Loader className="size-8" />
     </main>
   );

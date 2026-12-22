@@ -1,4 +1,3 @@
-import { User } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 interface AvatarProps {
@@ -7,25 +6,29 @@ interface AvatarProps {
   className?: string;
 }
 
-export function Avatar({ name, src, className }: AvatarProps) {
-  const initials = name
-    ?.split(' ')
+const tones = ['bg-ink text-bg', 'bg-accent text-accent-ink', 'bg-chip text-ink'];
+
+export const initials = (name: string | null | undefined): string =>
+  (name ?? '')
+    .split(' ')
     .map((part) => part[0])
     .join('')
     .slice(0, 2)
-    .toUpperCase();
+    .toUpperCase() || '?';
+
+export function Avatar({ name, src, className }: AvatarProps) {
+  // Same person, same colour, on every screen.
+  const tone = tones[[...(name ?? '')].reduce((sum, char) => sum + char.charCodeAt(0), 0) % 3];
   return (
-    <div
+    <span
+      title={name ?? undefined}
       className={cn(
-        'flex size-9 items-center justify-center overflow-hidden rounded-full border border-white/10 bg-white/10 text-xs font-semibold text-white',
+        'inline-flex size-8 shrink-0 items-center justify-center overflow-hidden text-xs font-extrabold',
+        tone,
         className,
       )}
     >
-      {src ? (
-        <img src={src} alt={name ?? 'User avatar'} className="size-full object-cover" />
-      ) : (
-        initials || <User className="size-4" />
-      )}
-    </div>
+      {src ? <img src={src} alt="" className="size-full object-cover" /> : initials(name)}
+    </span>
   );
 }

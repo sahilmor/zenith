@@ -1,24 +1,30 @@
 import { Slot } from '@radix-ui/react-slot';
-import { Loader2 } from 'lucide-react';
 import type { ButtonHTMLAttributes } from 'react';
 import { cn } from '@/lib/utils';
+import { CircleNotchIcon } from './icons';
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: 'primary' | 'secondary' | 'ghost' | 'destructive';
+  variant?: 'primary' | 'ink' | 'outline' | 'quiet' | 'danger' | 'danger-outline';
   size?: 'sm' | 'md' | 'lg' | 'icon';
   asChild?: boolean;
   loading?: boolean;
 }
 
 const variants = {
-  primary: 'bg-[var(--app-text)] text-[var(--app-bg)] shadow-lg shadow-black/10 hover:opacity-90',
-  secondary:
-    'border border-[var(--app-border)] bg-[var(--app-panel-soft)] text-[var(--app-text)] hover:bg-white/10',
-  ghost: 'text-[var(--app-muted)] hover:bg-[var(--app-panel-soft)] hover:text-[var(--app-text)]',
-  destructive: 'bg-red-500 text-white hover:bg-red-400',
+  primary: 'bg-accent text-accent-ink hover:bg-ink hover:text-bg',
+  ink: 'bg-ink text-bg hover:bg-accent hover:text-accent-ink',
+  outline: 'border-2 border-ink text-ink hover:bg-ink hover:text-bg',
+  quiet: 'px-0 text-ink underline-offset-4 hover:underline',
+  danger: 'bg-danger text-bg hover:bg-ink',
+  'danger-outline': 'border-2 border-danger text-danger hover:bg-danger hover:text-bg',
 };
 
-const sizes = { sm: 'h-9 px-3 text-sm', md: 'h-10 px-4 text-sm', lg: 'h-12 px-5', icon: 'size-10' };
+const sizes = {
+  sm: 'h-8 px-3 text-sm',
+  md: 'h-10 px-4 text-[15px]',
+  lg: 'h-14 px-6 text-lg',
+  icon: 'size-10',
+};
 
 export function Button({
   className,
@@ -34,19 +40,20 @@ export function Button({
   return (
     <Component
       className={cn(
-        'inline-flex items-center justify-center gap-2 rounded-xl font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 disabled:pointer-events-none disabled:opacity-50',
-        variants[variant],
+        'inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap font-semibold disabled:pointer-events-none disabled:opacity-40',
         sizes[size],
+        variants[variant],
         className,
       )}
       disabled={disabled || loading}
+      aria-busy={loading || undefined}
       {...props}
     >
       {asChild ? (
         children
       ) : (
         <>
-          {loading ? <Loader2 className="size-4 animate-spin" /> : null}
+          {loading ? <CircleNotchIcon className="size-4 motion-safe:animate-spin" /> : null}
           {children}
         </>
       )}

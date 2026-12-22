@@ -1,19 +1,15 @@
 import type { ReactNode } from 'react';
-import { Navbar } from '@/components/layout/navbar';
+import { CommandMenu } from '@/components/layout/command-menu';
 import { Sidebar } from '@/components/layout/sidebar';
 
 export default function DashboardLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (
-    <div className="app-surface h-screen overflow-hidden">
-      <div className="flex h-full min-w-0">
-        <Sidebar />
-        <div className="flex h-full min-w-0 flex-1 flex-col overflow-hidden">
-          <Navbar />
-          <div className="app-scrollbar min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
-            {children}
-          </div>
-        </div>
+    <div className="flex h-screen min-w-0 overflow-hidden bg-bg text-ink">
+      <Sidebar />
+      <div className="app-scrollbar flex min-w-0 flex-1 flex-col overflow-y-auto overflow-x-hidden">
+        {children}
       </div>
+      <CommandMenu />
     </div>
   );
 }

@@ -1,29 +1,62 @@
+'use client';
+
 import type { ReactNode } from 'react';
+import { ListIcon, MagnifyingGlassIcon } from '@/components/ui/icons';
+import { NotificationBell } from '@/features/notifications/components/notification-bell';
+import { useSidebarStore } from '@/stores/sidebar-store';
 
 interface PageHeaderProps {
-  eyebrow?: string;
+  crumb?: string;
   title: string;
-  description?: string;
+  description?: string | null;
+  /** Shown before search and notifications, such as who is here. */
+  lead?: ReactNode;
+  /** Shown after them, such as the page's main button. */
   actions?: ReactNode;
 }
 
-export function PageHeader({ eyebrow, title, description, actions }: PageHeaderProps) {
+export const toolClass =
+  'inline-flex h-10 cursor-pointer items-center gap-2 border-2 border-ink bg-surface px-2.5 text-xs font-semibold hover:bg-ink hover:text-bg';
+
+export function PageHeader({ crumb, title, description, lead, actions }: PageHeaderProps) {
+  const toggleMobile = useSidebarStore((state) => state.toggleMobile);
+  const setCommandOpen = useSidebarStore((state) => state.setCommandOpen);
   return (
-    <div className="flex min-w-0 flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-      <div className="min-w-0">
-        {eyebrow ? (
-          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-[var(--app-accent)]">
-            {eyebrow}
-          </p>
-        ) : null}
-        <h1 className="mt-2 break-words text-3xl font-semibold tracking-tight text-[var(--app-text)] md:text-4xl">
-          {title}
-        </h1>
-        {description ? (
-          <p className="mt-3 max-w-2xl text-sm leading-6 text-[var(--app-muted)]">{description}</p>
-        ) : null}
+    <header className="flex flex-wrap items-end justify-between gap-4 border-b-[3px] border-ink px-4 pb-4 pt-5 md:px-7">
+      <div className="flex min-w-0 items-end gap-3">
+        <button
+          type="button"
+          onClick={toggleMobile}
+          aria-label="Open menu"
+          className={`${toolClass} lg:hidden`}
+        >
+          <ListIcon className="size-5" />
+        </button>
+        <div className="min-w-0">
+          {crumb ? <p className="mb-1.5 truncate text-xs font-medium text-muted">{crumb}</p> : null}
+          <h1 className="break-words text-[34px] font-extrabold leading-[0.95] tracking-[-0.045em] md:text-[46px]">
+            {title}
+          </h1>
+          {description ? (
+            <p className="mt-2 max-w-2xl text-[15px] leading-normal text-muted">{description}</p>
+          ) : null}
+        </div>
       </div>
-      {actions ? <div className="flex shrink-0 flex-wrap gap-2">{actions}</div> : null}
-    </div>
+      <div className="flex flex-wrap items-center gap-2">
+        {lead}
+        <button
+          type="button"
+          onClick={() => setCommandOpen(true)}
+          aria-label="Search"
+          aria-keyshortcuts="Control+K"
+          className={toolClass}
+        >
+          <MagnifyingGlassIcon className="size-4" />
+          <span className="hidden sm:inline">Ctrl K</span>
+        </button>
+        <NotificationBell />
+        {actions}
+      </div>
+    </header>
   );
 }
