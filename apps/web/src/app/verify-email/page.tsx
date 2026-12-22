@@ -1,16 +1,16 @@
 'use client';
 
+import { useMutation } from '@tanstack/react-query';
 import Link from 'next/link';
-import { CheckCircle2, XCircle } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import { useEffect } from 'react';
-import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { Loader } from '@/components/common/loader';
+import { CheckIcon } from '@/components/ui/icons';
+import { AuthShell, bigButtonClass, RuledMessage } from '@/features/auth/components/auth-shell';
+import { LinkExpired } from '@/features/auth/components/reset-password-form';
 import { apiRequest } from '@/lib/api/client';
 import type { AuthPayload } from '@/lib/api/types';
 import { useAuthStore } from '@/stores/auth-store';
-import { useMutation } from '@tanstack/react-query';
 
 export default function VerifyEmailPage() {
   const token = useSearchParams().get('token');
@@ -22,40 +22,45 @@ export default function VerifyEmailPage() {
   });
 
   useEffect(() => {
-    if (token && !verify.isPending && !verify.isSuccess && !verify.isError) verify.mutate();
+    if (token && verify.isIdle) verify.mutate();
   }, [token, verify]);
 
+  if (!token || verify.isError) return <LinkExpired what="verify" />;
+
   return (
-    <main className="grid min-h-screen place-items-center bg-slate-950 px-4 text-white">
-      <Card className="w-full max-w-md rounded-lg p-6 text-center">
-        {!token ? (
-          <>
-            <XCircle className="mx-auto size-10 text-red-300" />
-            <h1 className="mt-4 text-xl font-semibold">Invalid verification link</h1>
-          </>
-        ) : verify.isPending || verify.isIdle ? (
-          <div className="grid place-items-center py-8">
-            <Loader />
-          </div>
-        ) : verify.isError ? (
-          <>
-            <XCircle className="mx-auto size-10 text-red-300" />
-            <h1 className="mt-4 text-xl font-semibold">Verification failed</h1>
-            <p className="mt-2 text-sm text-slate-400">
-              This link may have expired. Request a new verification email from the sign-in page.
+    <AuthShell
+      kicker="Thanks for confirming your address."
+      title={
+        <>
+          Email
+          <br />
+          {verify.isSuccess ? 'verified.' : 'check.'}
+        </>
+      }
+    >
+      {verify.isSuccess ? (
+        <>
+          <div className="flex items-start gap-4 border-t-[3px] border-ink pt-4">
+            <span className="flex shrink-0 bg-accent p-2.5 text-accent-ink">
+              <CheckIcon weight="bold" className="size-7" />
+            </span>
+            <p className="text-lg leading-normal">
+              <span className="font-semibold">{verify.data.user.email}</span> is confirmed. Every
+              part of Zenith is open to you now.
             </p>
-          </>
-        ) : (
-          <>
-            <CheckCircle2 className="mx-auto size-10 text-emerald-300" />
-            <h1 className="mt-4 text-xl font-semibold">Email verified</h1>
-            <p className="mt-2 text-sm text-slate-400">Your account is ready.</p>
-          </>
-        )}
-        <Button asChild className="mt-6">
-          <Link href="/dashboard">Continue</Link>
-        </Button>
-      </Card>
-    </main>
+          </div>
+          <Link href="/dashboard" className={bigButtonClass}>
+            Open your boards
+          </Link>
+        </>
+      ) : (
+        <RuledMessage>
+          <span className="flex items-center gap-3">
+            <Loader />
+            Checking your link
+          </span>
+        </RuledMessage>
+      )}
+    </AuthShell>
   );
 }

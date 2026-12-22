@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { AuthShell } from '@/features/auth/components/auth-shell';
+import { AuthShell, linkClass } from '@/features/auth/components/auth-shell';
 import { LoginForm } from '@/features/auth/components/login-form';
 
 // Keeps where to go next (such as an invitation) when switching between sign in and sign up.
@@ -9,18 +9,18 @@ export default async function LoginPage({
   const { next } = await searchParams;
   return (
     <AuthShell
-      title="Sign in"
-      description="Welcome back. Your board is where you left it."
+      kicker="Your team's board is where you left it."
+      title="Sign in."
       footer={
-        <span>
-          New here?{' '}
+        <>
+          No account yet?{' '}
           <Link
             href={next ? `/signup?next=${encodeURIComponent(next)}` : '/signup'}
-            className="font-medium text-white hover:underline"
+            className={linkClass}
           >
-            Create an account
+            Create one
           </Link>
-        </span>
+        </>
       }
     >
       <LoginForm />

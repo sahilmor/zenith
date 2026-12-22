@@ -2,13 +2,14 @@
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation } from '@tanstack/react-query';
+import Link from 'next/link';
 import { useForm } from 'react-hook-form';
+import { Input } from '@/components/ui/input';
 import { apiMutation } from '@/lib/api/client';
 import type { AuthPayload } from '@/lib/api/types';
 import { useAuthStore } from '@/stores/auth-store';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { signupFormSchema, type SignupFormValues } from '../schemas/auth-schemas';
+import { bigButtonClass, linkClass, PasswordRules, WakingNotice } from './auth-shell';
 
 export function SignupForm() {
   const setSession = useAuthStore((state) => state.setSession);
@@ -21,40 +22,57 @@ export function SignupForm() {
     meta: {
       loadingTitle: 'Creating account',
       successTitle: 'Account created',
-      successDescription: 'Your board is ready.',
       errorTitle: 'Unable to create account',
     },
     mutationFn: (values: SignupFormValues) =>
       apiMutation<AuthPayload, SignupFormValues>('/api/auth/signup', values),
-    onSuccess: (payload) => {
-      setSession(payload);
-    },
+    onSuccess: (payload) => setSession(payload),
   });
   return (
-    <form className="space-y-4" onSubmit={form.handleSubmit((values) => mutation.mutate(values))}>
+    <form
+      className="flex flex-col gap-6"
+      onSubmit={form.handleSubmit((values) => mutation.mutate(values))}
+    >
       <Input
-        label="Name"
+        line
+        label="Your name"
         autoComplete="name"
         error={form.formState.errors.name?.message}
         {...form.register('name')}
       />
       <Input
-        label="Email"
+        line
+        label="Work email"
         type="email"
         autoComplete="email"
+        placeholder="you@company.com"
         error={form.formState.errors.email?.message}
         {...form.register('email')}
       />
       <Input
+        line
         label="Password"
         type="password"
         autoComplete="new-password"
         error={form.formState.errors.password?.message}
         {...form.register('password')}
       />
-      <Button className="w-full" size="lg" loading={mutation.isPending}>
-        Create account
-      </Button>
+      <PasswordRules value={form.watch('password')} />
+      <button type="submit" className={bigButtonClass} disabled={mutation.isPending}>
+        {mutation.isPending ? 'Creating account' : 'Create account'}
+      </button>
+      <WakingNotice pending={mutation.isPending} />
+      <p className="-mt-2 text-[13px] leading-normal text-muted">
+        By creating an account you agree to the{' '}
+        <Link href="/terms" className={linkClass}>
+          Terms
+        </Link>{' '}
+        and the{' '}
+        <Link href="/privacy" className={linkClass}>
+          Privacy
+        </Link>{' '}
+        notice.
+      </p>
     </form>
   );
 }

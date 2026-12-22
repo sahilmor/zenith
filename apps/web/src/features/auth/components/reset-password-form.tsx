@@ -5,28 +5,77 @@ import { useMutation } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useForm } from 'react-hook-form';
-import { Button } from '@/components/ui/button';
+import { z } from 'zod';
 import { Input } from '@/components/ui/input';
 import { apiRequest } from '@/lib/api/client';
-import { resetPasswordFormSchema, type ResetPasswordFormValues } from '../schemas/auth-schemas';
+import { resetPasswordFormSchema } from '../schemas/auth-schemas';
+import {
+  AuthShell,
+  bigButtonClass,
+  linkClass,
+  PasswordRules,
+  RuledMessage,
+  WakingNotice,
+} from './auth-shell';
+
+const schema = resetPasswordFormSchema
+  .extend({ confirm: z.string() })
+  .refine((values) => values.password === values.confirm, {
+    message: "The two passwords don't match.",
+    path: ['confirm'],
+  });
+type Values = z.infer<typeof schema>;
+
+const backLink = (
+  <Link href="/login" className={linkClass}>
+    Back to sign in
+  </Link>
+);
+
+export function LinkExpired({ what }: Readonly<{ what: 'reset' | 'verify' }>) {
+  return (
+    <AuthShell
+      kicker="Links in our emails work for a limited time."
+      title={
+        <>
+          Link
+          <br />
+          expired.
+        </>
+      }
+      footer={backLink}
+    >
+      <RuledMessage>
+        <p>This link has expired or was already used.</p>
+        <p className="text-base">
+          {what === 'reset'
+            ? 'Password reset links work for one hour. Ask for a new one and use the latest email.'
+            : 'Email check links work for one day. Sign in and ask for a new one.'}
+        </p>
+      </RuledMessage>
+      <Link href={what === 'reset' ? '/forgot-password' : '/login'} className={bigButtonClass}>
+        {what === 'reset' ? 'Send a new link' : 'Sign in'}
+      </Link>
+    </AuthShell>
+  );
+}
 
 export function ResetPasswordForm() {
-  const searchParams = useSearchParams();
-  const token = searchParams.get('token');
+  const token = useSearchParams().get('token');
   const router = useRouter();
-  const form = useForm<ResetPasswordFormValues>({
-    resolver: zodResolver(resetPasswordFormSchema),
-    defaultValues: { password: '' },
+  const form = useForm<Values>({
+    resolver: zodResolver(schema),
+    defaultValues: { password: '', confirm: '' },
   });
   const mutation = useMutation({
     mutationKey: ['reset-password'],
     meta: {
-      loadingTitle: 'Resetting password',
-      successTitle: 'Password reset',
-      successDescription: 'You can sign in now.',
+      loadingTitle: 'Saving new password',
+      successTitle: 'Password changed',
+      successDescription: 'Sign in with your new password.',
       errorTitle: 'Unable to reset password',
     },
-    mutationFn: (values: ResetPasswordFormValues) =>
+    mutationFn: (values: Values) =>
       apiRequest<unknown>('/api/auth/reset-password', {
         method: 'POST',
         body: { token, password: values.password },
@@ -34,30 +83,47 @@ export function ResetPasswordForm() {
     onSuccess: () => router.replace('/login'),
   });
 
-  if (!token) {
-    return (
-      <div className="rounded-xl border border-red-400/30 bg-red-400/10 p-4 text-sm text-red-100">
-        This reset link is missing a token.{' '}
-        <Link href="/forgot-password" className="font-medium underline">
-          Request a new link
-        </Link>
-        .
-      </div>
-    );
-  }
+  if (!token || (mutation.error instanceof Error && /invalid or expired/i.test(mutation.error.message)))
+    return <LinkExpired what="reset" />;
 
   return (
-    <form className="space-y-4" onSubmit={form.handleSubmit((values) => mutation.mutate(values))}>
-      <Input
-        label="New password"
-        type="password"
-        autoComplete="new-password"
-        error={form.formState.errors.password?.message}
-        {...form.register('password')}
-      />
-      <Button className="w-full" size="lg" loading={mutation.isPending}>
-        Reset password
-      </Button>
-    </form>
+    <AuthShell
+      kicker="Choose a password you don't use anywhere else."
+      title={
+        <>
+          New
+          <br />
+          password.
+        </>
+      }
+      footer={backLink}
+    >
+      <form
+        className="flex flex-col gap-6"
+        onSubmit={form.handleSubmit((values) => mutation.mutate(values))}
+      >
+        <Input
+          line
+          label="New password"
+          type="password"
+          autoComplete="new-password"
+          error={form.formState.errors.password?.message}
+          {...form.register('password')}
+        />
+        <PasswordRules value={form.watch('password')} />
+        <Input
+          line
+          label="Type it again"
+          type="password"
+          autoComplete="new-password"
+          error={form.formState.errors.confirm?.message}
+          {...form.register('confirm')}
+        />
+        <button type="submit" className={bigButtonClass} disabled={mutation.isPending}>
+          {mutation.isPending ? 'Saving' : 'Save new password'}
+        </button>
+        <WakingNotice pending={mutation.isPending} />
+      </form>
+    </AuthShell>
   );
 }

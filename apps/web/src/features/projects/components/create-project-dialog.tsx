@@ -8,6 +8,12 @@ import { Dialog } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { useCreateProject } from '../api/project-hooks';
 
+export const suggestProjectKey = (name: string): string =>
+  name
+    .replace(/^[^a-z]+|[^a-z0-9]/gi, '')
+    .slice(0, 4)
+    .toUpperCase();
+
 interface CreateProjectDialogProps {
   open: boolean;
   workspaceId: string | null;
@@ -22,12 +28,7 @@ export function CreateProjectDialog({ open, workspaceId, onClose }: CreateProjec
   const createProject = useCreateProject(workspaceId);
   const router = useRouter();
   // Suggested from the name until someone types their own.
-  const projectKey =
-    key ||
-    name
-      .replace(/^[^a-z]+|[^a-z0-9]/gi, '')
-      .slice(0, 4)
-      .toUpperCase();
+  const projectKey = key || suggestProjectKey(name);
 
   const submit = () => {
     createProject.mutate(
