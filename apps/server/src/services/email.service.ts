@@ -131,12 +131,13 @@ export class EmailService implements EmailSender {
       return;
     }
     try {
-      if (this.hasSmtpConfig()) {
-        this.assertSmtpSenderIsProviderCompatible();
-        await this.getTransporter().sendMail({ from: env.SMTP_FROM, ...message });
+      // Resend's HTTPS API first: hosts like Render's free plan block the SMTP ports outright.
+      if (this.hasResendConfig()) {
+        await this.sendWithResend(message);
         return;
       }
-      await this.sendWithResend(message);
+      this.assertSmtpSenderIsProviderCompatible();
+      await this.getTransporter().sendMail({ from: env.SMTP_FROM, ...message });
     } catch (error) {
       if (error instanceof BadRequestError) throw error;
       throw new BadRequestError(
