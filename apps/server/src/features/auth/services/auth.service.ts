@@ -45,7 +45,18 @@ export class AuthService {
     const existingUser = await this.users.findByEmail(input.email);
     if (existingUser) throw new ConflictError('Email is already registered');
     const user = await this.users.create(input);
-    await this.issueVerificationEmail(user);
+    if (env.SKIP_EMAIL_VERIFICATION) {
+      user.isVerified = true;
+      await this.users.save(user);
+    } else {
+      // A failed email must not fail the signup: the account exists and the email can be resent.
+      await this.issueVerificationEmail(user).catch((error: unknown) => {
+        logger.error('Verification email failed after signup', {
+          userId: user.id,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      });
+    }
     return this.createAuthResult(user);
   }
 

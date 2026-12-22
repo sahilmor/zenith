@@ -40,6 +40,11 @@ export const serverEnvSchema = z.object({
   SMTP_FROM: optionalMailFrom,
   RESEND_API_KEY: optionalString,
   APP_URL: z.string().url().default('http://localhost:3000'),
+  // For demo and test accounts: sign up with any address, no verification email is sent.
+  SKIP_EMAIL_VERIFICATION: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
 });
 
 export const webEnvSchema = z.object({
