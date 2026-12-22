@@ -42,6 +42,9 @@ export interface EmailSender {
   isConfigured(): boolean;
 }
 
+// A slow email provider must not leave signup or password reset waiting forever.
+const emailTimeoutMs = 10_000;
+
 export class EmailService implements EmailSender {
   private transporter: Transporter | null = null;
 
@@ -127,21 +130,25 @@ export class EmailService implements EmailSender {
       });
       return;
     }
-    if (this.hasSmtpConfig()) {
-      this.assertSmtpSenderIsProviderCompatible();
-      await this.getTransporter().sendMail({
-        from: env.SMTP_FROM,
-        ...message,
-      });
-      return;
+    try {
+      if (this.hasSmtpConfig()) {
+        this.assertSmtpSenderIsProviderCompatible();
+        await this.getTransporter().sendMail({ from: env.SMTP_FROM, ...message });
+        return;
+      }
+      await this.sendWithResend(message);
+    } catch (error) {
+      if (error instanceof BadRequestError) throw error;
+      throw new BadRequestError(
+        `Email could not be sent: ${error instanceof Error ? error.message : String(error)}`,
+      );
     }
-
-    await this.sendWithResend(message);
   }
 
   private async sendWithResend(message: Omit<EmailMessage, 'link'>): Promise<void> {
     const response = await fetch('https://api.resend.com/emails', {
       method: 'POST',
+      signal: AbortSignal.timeout(emailTimeoutMs),
       headers: {
         Authorization: `Bearer ${env.RESEND_API_KEY}`,
         'Content-Type': 'application/json',
@@ -178,6 +185,9 @@ export class EmailService implements EmailSender {
         user: env.SMTP_USER,
         pass: env.SMTP_PASS,
       },
+      connectionTimeout: emailTimeoutMs,
+      greetingTimeout: emailTimeoutMs,
+      socketTimeout: emailTimeoutMs,
     });
     return this.transporter;
   }
