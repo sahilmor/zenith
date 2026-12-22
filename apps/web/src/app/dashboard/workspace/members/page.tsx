@@ -92,7 +92,10 @@ export default function WorkspaceMembersPage() {
                     {member.role}
                   </div>
                   {canManage && (member.role !== 'owner' || myRole === 'owner') ? (
-                    <Dropdown trigger={<MoreHorizontal className="size-5 text-slate-400" />}>
+                    <Dropdown
+                      label={`Manage ${member.user?.name ?? 'member'}`}
+                      trigger={<MoreHorizontal className="size-5 text-slate-400" />}
+                    >
                       <div className="px-2 py-1 text-xs uppercase tracking-wide text-slate-500">
                         Role
                       </div>

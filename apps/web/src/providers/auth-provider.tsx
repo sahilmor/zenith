@@ -1,9 +1,8 @@
 'use client';
 
+import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, type ReactNode } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { apiRequest } from '@/lib/api/client';
-import type { AuthPayload } from '@/lib/api/types';
 import { useAuthStore } from '@/stores/auth-store';
 
 const publicRoutes = new Set([
@@ -17,29 +16,40 @@ const publicRoutes = new Set([
   '/invitations/accept',
 ]);
 
+/** Where to go after signing in: only a path on this site, never another site. */
+export const safeNextPath = (next: string | null): string =>
+  next?.startsWith('/') && !next.startsWith('//') && !next.startsWith('/\\') ? next : '/dashboard';
+
 export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
   const pathname = usePathname();
   const router = useRouter();
-  const { accessToken, refreshToken, hydrated, setSession, clearSession } = useAuthStore();
+  const queryClient = useQueryClient();
+  const { accessToken, hydrated } = useAuthStore();
 
   useEffect(() => {
     if (!hydrated) return;
-    const isPublic = publicRoutes.has(pathname);
-    if (!accessToken && !refreshToken && !isPublic) router.replace('/login');
+    if (!accessToken && !publicRoutes.has(pathname)) {
+      const here = `${window.location.pathname}${window.location.search}`;
+      router.replace(`/login?next=${encodeURIComponent(here)}`);
+    }
     if (accessToken && (pathname === '/login' || pathname === '/signup'))
-      router.replace('/dashboard');
-  }, [accessToken, hydrated, pathname, refreshToken, router]);
+      router.replace(safeNextPath(new URLSearchParams(window.location.search).get('next')));
+  }, [accessToken, hydrated, pathname, router]);
 
+  // Nothing from one account may show up for the next person to sign in on this browser.
   useEffect(() => {
-    if (!hydrated || accessToken || !refreshToken) return;
-    void apiRequest<AuthPayload>('/api/auth/refresh', {
-      method: 'POST',
-      body: { refreshToken },
-      skipAuthRefresh: true,
-    })
-      .then(setSession)
-      .catch(() => clearSession());
-  }, [accessToken, clearSession, hydrated, refreshToken, setSession]);
+    if (hydrated && !accessToken) queryClient.clear();
+  }, [accessToken, hydrated, queryClient]);
+
+  // Signing in, out or refreshing in another tab applies here too.
+  useEffect(() => {
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === useAuthStore.persist.getOptions().name)
+        void useAuthStore.persist.rehydrate();
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
 
   return children;
 }

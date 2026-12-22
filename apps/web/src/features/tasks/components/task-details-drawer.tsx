@@ -1,7 +1,7 @@
 'use client';
 
 import { Archive, Check, Plus, Trash2, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useRealtimeRoom } from '@/features/realtime/hooks';
@@ -67,13 +67,26 @@ function TaskDrawer({
 
   const editable = canEdit && !task.archived;
 
+  const ref = useRef<HTMLElement>(null);
+  const close = () => {
+    const unsaved = Object.keys(changedTaskInput(opened, draft)).length > 0;
+    if (!unsaved || window.confirm('Discard your unsaved changes to this task?')) onClose();
+  };
+
+  // Focus moves into the drawer, and back to the card once it closes.
+  useEffect(() => {
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    ref.current?.focus();
+    return () => opener?.focus();
+  }, []);
+
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
+      if (event.key === 'Escape') close();
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onClose]);
+  });
 
   const save = () => {
     // Send only what was changed here, so a teammate's edit to another field is not overwritten.
@@ -89,16 +102,18 @@ function TaskDrawer({
 
   return (
     <aside
+      ref={ref}
+      tabIndex={-1}
       role="dialog"
       aria-modal="true"
       aria-labelledby="task-details-title"
-      className="fixed inset-y-0 right-0 z-50 flex w-full max-w-xl min-w-0 flex-col border-l border-[var(--app-border)] bg-[var(--app-panel)] text-[var(--app-text)] shadow-2xl shadow-black/30"
+      className="fixed inset-y-0 right-0 z-50 flex w-full max-w-xl min-w-0 flex-col border-l border-[var(--app-border)] bg-[var(--app-panel)] text-[var(--app-text)] shadow-2xl shadow-black/30 outline-none"
     >
       <header className="flex min-w-0 items-center justify-between gap-3 border-b border-[var(--app-border)] px-5 py-4">
         <h2 id="task-details-title" className="text-lg font-semibold">
           Task details
         </h2>
-        <Button type="button" variant="ghost" size="icon" onClick={onClose} aria-label="Close task">
+        <Button type="button" variant="ghost" size="icon" onClick={close} aria-label="Close task">
           <X className="size-4" />
         </Button>
       </header>

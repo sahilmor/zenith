@@ -13,12 +13,10 @@ export function NotificationBell() {
 
   return (
     <Dropdown
+      label={count > 0 ? `Notifications, ${count} unread` : 'Notifications'}
       trigger={
         <span className="relative inline-flex">
-          <span
-            className="inline-flex size-10 items-center justify-center rounded-xl text-slate-300 transition hover:bg-white/10 hover:text-white"
-            aria-label="Notifications"
-          >
+          <span className="inline-flex size-10 items-center justify-center rounded-xl text-slate-300 transition hover:bg-white/10 hover:text-white">
             <span className="sr-only">Notifications</span>
             <Bell className="size-4" />
           </span>

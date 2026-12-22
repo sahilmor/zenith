@@ -34,6 +34,7 @@ export function WorkspaceSwitcher() {
   return (
     <>
       <Dropdown
+        label="Switch workspace"
         trigger={
           <div className="flex min-w-0 max-w-full items-center gap-3 rounded-lg border border-[var(--app-border)] bg-[var(--app-panel-soft)] p-2 text-left text-[var(--app-text)] transition hover:border-[var(--app-accent)] hover:bg-[var(--app-panel-soft)]">
             <WorkspaceAvatar name={current?.name} logo={current?.logo} />

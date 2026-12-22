@@ -25,7 +25,12 @@ export function Navbar() {
       successTitle: 'Signed out',
       errorTitle: 'Sign out failed',
     },
-    mutationFn: () => apiRequest<unknown>('/api/auth/logout', { method: 'POST' }),
+    mutationFn: () =>
+      apiRequest<unknown>('/api/auth/logout', {
+        method: 'POST',
+        body: { refreshToken: useAuthStore.getState().refreshToken },
+        skipAuthRefresh: true,
+      }),
     onSettled: () => {
       clearSession();
       router.replace('/login');
@@ -50,7 +55,7 @@ export function Navbar() {
         <div className="ml-auto flex min-w-0 items-center gap-2">
           <NotificationBell />
           <ThemeToggle />
-          <Dropdown trigger={<Avatar name={user?.name} src={user?.avatar} />}>
+          <Dropdown label="Account" trigger={<Avatar name={user?.name} src={user?.avatar} />}>
             <div className="min-w-0 px-3 py-2">
               <p className="max-w-56 truncate text-sm font-medium text-[var(--app-text)]">
                 {user?.name ?? 'User'}

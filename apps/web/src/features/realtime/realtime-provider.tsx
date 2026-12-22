@@ -8,6 +8,7 @@ import { projectKeys } from '@/features/projects/api/project-hooks';
 import { collaborationKeys } from '@/features/tasks/api/task-collaboration-hooks';
 import { taskKeys } from '@/features/tasks/api/task-hooks';
 import { workspaceKeys } from '@/features/workspaces/api/workspace-hooks';
+import { refreshSession } from '@/lib/api/client';
 import { useAuthStore } from '@/stores/auth-store';
 import { useWorkspaceStore } from '@/stores/workspace-store';
 import { createRealtimeSocket, type RealtimeSocket } from './socket-client';
@@ -42,7 +43,22 @@ export function RealtimeProvider({ children }: Readonly<{ children: ReactNode }>
     const nextSocket = createRealtimeSocket(accessToken);
     setSocket(nextSocket);
 
-    nextSocket.on('connect', () => setConnected(true));
+    let connectedBefore = false;
+    nextSocket.on('connect', () => {
+      setConnected(true);
+      // Events sent while this tab was offline are lost, so catch up on everything.
+      if (connectedBefore) void queryClient.invalidateQueries();
+      connectedBefore = true;
+    });
+    // The server turned the token down (it expires), so get a new one; a new socket uses it.
+    nextSocket.on('connect_error', () => {
+      if (nextSocket.active) return;
+      refreshSession(accessToken)
+        .then((refreshed) => {
+          if (!refreshed) useAuthStore.getState().clearSession();
+        })
+        .catch(() => undefined);
+    });
     nextSocket.on('disconnect', () => setConnected(false));
     nextSocket.on('presence:snapshot', (payload: PresenceSnapshotPayload) =>
       setPresence((current) => ({ ...current, [presenceKey(payload)]: payload })),
@@ -52,44 +68,30 @@ export function RealtimeProvider({ children }: Readonly<{ children: ReactNode }>
     });
     nextSocket.on('realtime:event', (payload: RealtimeMutationPayload) => {
       if (payload.actorId === userId) return;
-      if (payload.workspaceId) {
-        void queryClient.invalidateQueries({ queryKey: workspaceKeys.all });
-        void queryClient.invalidateQueries({ queryKey: workspaceKeys.detail(payload.workspaceId) });
-      }
-      if (payload.resource === 'member') {
+      const { resource, workspaceId: eventWorkspaceId, projectId, boardId, taskId } = payload;
+      if (resource === 'workspace' || resource === 'member') {
+        void queryClient.invalidateQueries({ queryKey: workspaceKeys.all, exact: true });
         void queryClient.invalidateQueries({
-          queryKey: workspaceKeys.members(payload.workspaceId),
-        });
-        void queryClient.invalidateQueries({
-          queryKey: workspaceKeys.invitations(payload.workspaceId),
+          queryKey: workspaceKeys.detail(eventWorkspaceId),
+          exact: true,
         });
       }
-      if (payload.projectId) {
-        void queryClient.invalidateQueries({ queryKey: projectKeys.detail(payload.projectId) });
-        void queryClient.invalidateQueries({
-          queryKey: boardKeys.byProject(payload.projectId),
-        });
+      if (resource === 'member')
+        void queryClient.invalidateQueries({ queryKey: workspaceKeys.members(eventWorkspaceId) });
+      if (resource === 'project') {
+        void queryClient.invalidateQueries({ queryKey: projectKeys.byWorkspace(eventWorkspaceId) });
+        if (projectId)
+          void queryClient.invalidateQueries({ queryKey: projectKeys.detail(projectId) });
       }
-      if (payload.workspaceId && payload.resource === 'project') {
-        void queryClient.invalidateQueries({
-          queryKey: projectKeys.byWorkspace(payload.workspaceId),
-        });
-      }
-      if (payload.boardId) {
-        void queryClient.invalidateQueries({ queryKey: boardKeys.columns(payload.boardId) });
-      }
-      if (payload.resource === 'task' && payload.boardId) {
-        void queryClient.invalidateQueries({ queryKey: ['columns'] });
-      }
-      if (payload.taskId) {
-        void queryClient.invalidateQueries({ queryKey: taskKeys.detail(payload.taskId) });
-        void queryClient.invalidateQueries({ queryKey: taskKeys.subtasks(payload.taskId) });
-        void queryClient.invalidateQueries({
-          queryKey: collaborationKeys.comments(payload.taskId),
-        });
-        void queryClient.invalidateQueries({
-          queryKey: collaborationKeys.activity(payload.taskId),
-        });
+      if (resource === 'column' && boardId)
+        void queryClient.invalidateQueries({ queryKey: boardKeys.columns(boardId) });
+      // ponytail: refetches every open column; patch the cache from the event if boards get big.
+      if (resource === 'task') void queryClient.invalidateQueries({ queryKey: ['columns'] });
+      if (taskId) {
+        void queryClient.invalidateQueries({ queryKey: taskKeys.detail(taskId) });
+        void queryClient.invalidateQueries({ queryKey: taskKeys.subtasks(taskId) });
+        void queryClient.invalidateQueries({ queryKey: collaborationKeys.comments(taskId) });
+        void queryClient.invalidateQueries({ queryKey: collaborationKeys.activity(taskId) });
       }
     });
 

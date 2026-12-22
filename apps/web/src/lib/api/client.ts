@@ -50,8 +50,11 @@ const buildHeaders = (options: RequestOptions): Headers => {
   return headers;
 };
 
-const refreshSession = async (): Promise<boolean> => {
-  const refreshToken = useAuthStore.getState().refreshToken;
+const runRefresh = async (failedToken: string | null): Promise<boolean> => {
+  // Another tab may have refreshed while this one waited; its new tokens are then in storage.
+  await useAuthStore.persist.rehydrate();
+  const { accessToken, refreshToken } = useAuthStore.getState();
+  if (accessToken && accessToken !== failedToken) return true;
   if (!refreshToken) return false;
   const response = await fetch(buildApiUrl('/api/auth/refresh'), {
     method: 'POST',
@@ -59,11 +62,33 @@ const refreshSession = async (): Promise<boolean> => {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ refreshToken }),
   });
-  if (!response.ok) return false;
   const envelope = await parseEnvelope<AuthPayload>(response);
-  if (!envelope.success || !envelope.data) return false;
+  // A server or rate-limit error says nothing about the session, so do not sign out over it.
+  if (response.status >= 500 || response.status === 429)
+    throw new ApiError({ message: envelope.message, status: response.status, errors: null });
+  if (!response.ok || !envelope.success || !envelope.data) return false;
   useAuthStore.getState().setSession(envelope.data);
   return true;
+};
+
+let refreshing: Promise<boolean> | null = null;
+
+/**
+ * Gets a new access token after `failedToken` was turned down. A refresh token works only once,
+ * so this tab shares one refresh between its requests, and the lock makes other tabs wait for it.
+ */
+export const refreshSession = (failedToken: string | null): Promise<boolean> => {
+  const run = async (): Promise<boolean> =>
+    typeof navigator !== 'undefined' && navigator.locks
+      ? await navigator.locks.request('pm-auth-refresh', () => runRefresh(failedToken))
+      : runRefresh(failedToken);
+  const pending =
+    refreshing ??
+    run().finally(() => {
+      refreshing = null;
+    });
+  refreshing = pending;
+  return pending;
 };
 
 export const apiRequest = async <TData>(
@@ -82,9 +107,10 @@ export const apiRequest = async <TData>(
     return fetch(buildApiUrl(path), init);
   };
 
+  const sentToken = useAuthStore.getState().accessToken;
   let response = await execute();
   if (response.status === 401 && !options.skipAuthRefresh) {
-    const refreshed = await refreshSession();
+    const refreshed = await refreshSession(sentToken);
     if (refreshed) response = await execute();
     else useAuthStore.getState().clearSession();
   }
