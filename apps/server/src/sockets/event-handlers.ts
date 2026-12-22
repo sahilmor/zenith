@@ -1,11 +1,9 @@
 import { connectionManager } from './connection-manager.js';
-import { roomName, taskRoom, userRoom } from './rooms.js';
+import { roomName, userRoom } from './rooms.js';
 import { SocketAuthorizationService } from './authorization.service.js';
 import type { AuthenticatedSocket, JoinRoomPayload, LeaveRoomPayload } from './socket.types.js';
 
 const authorization = new SocketAuthorizationService();
-const typingTimers = new Map<string, NodeJS.Timeout>();
-const typingExpiryMs = 3500;
 
 const emitPresenceSnapshot = (socket: AuthenticatedSocket, room: string): void => {
   const snapshot = connectionManager.snapshot(room);
@@ -69,54 +67,8 @@ export const registerSocketHandlers = (socket: AuthenticatedSocket): void => {
     ack?.({ ok: true });
   });
 
-  socket.on('typing:update', (payload) => {
-    if (!payload.taskId) return;
-    const room = taskRoom(payload.taskId);
-    if (!socket.data.joinedRooms.has(room)) return;
-    const workspaceId = socket.data.roomWorkspaceIds.get(room);
-    if (!workspaceId) return;
-
-    const typingKey = `${socket.id}:${payload.taskId}`;
-    const emitTyping = (typing: boolean) => {
-      socket.to(room).emit('typing:update', {
-        workspaceId,
-        taskId: payload.taskId,
-        userId: socket.data.user.id,
-        name: socket.data.profile.name,
-        typing,
-        timestamp: new Date().toISOString(),
-      });
-    };
-
-    if (payload.typing) {
-      emitTyping(true);
-      const existing = typingTimers.get(typingKey);
-      if (existing) clearTimeout(existing);
-      typingTimers.set(
-        typingKey,
-        setTimeout(() => {
-          emitTyping(false);
-          typingTimers.delete(typingKey);
-        }, typingExpiryMs),
-      );
-      return;
-    }
-
-    const existing = typingTimers.get(typingKey);
-    if (existing) clearTimeout(existing);
-    typingTimers.delete(typingKey);
-    emitTyping(false);
-  });
-
   socket.on('disconnect', () => {
     const rooms = connectionManager.disconnect(socket);
     rooms.forEach((room) => emitPresenceSnapshot(socket, room));
-    [...typingTimers.keys()]
-      .filter((key) => key.startsWith(`${socket.id}:`))
-      .forEach((key) => {
-        const timer = typingTimers.get(key);
-        if (timer) clearTimeout(timer);
-        typingTimers.delete(key);
-      });
   });
 };

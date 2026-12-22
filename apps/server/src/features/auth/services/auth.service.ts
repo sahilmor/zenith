@@ -127,17 +127,9 @@ export class AuthService {
     _to: string,
     send: () => Promise<void>,
   ): Promise<void> {
-    if (!this.email.isConfigured()) {
-      logger.warn('Auth email not sent because email service is not configured', {
-        type,
-        required:
-          'Set RESEND_API_KEY and SMTP_FROM, or set SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, and SMTP_FROM.',
-      });
-      if (env.NODE_ENV === 'development') {
-        throw new BadRequestError(
-          'Email service is not configured. Add RESEND_API_KEY and SMTP_FROM, or configure SMTP settings in apps/server/.env.',
-        );
-      }
+    // In production an unconfigured server still lets people sign up; elsewhere the link is logged.
+    if (!this.email.isConfigured() && env.NODE_ENV === 'production') {
+      logger.warn('Auth email not sent because email service is not configured', { type });
       return;
     }
     await send();

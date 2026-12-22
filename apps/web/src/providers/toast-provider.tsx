@@ -32,12 +32,10 @@ const variantStyles: Record<ToastVariant, string> = {
   error: 'border-red-300/30 bg-red-500/10',
   warning: 'border-amber-300/30 bg-amber-500/10',
   info: 'border-white/10 bg-slate-950/95',
-  progress: 'border-sky-300/30 bg-sky-500/10',
 };
 
 const iconFor = (variant: ToastVariant) => {
-  if (variant === 'loading' || variant === 'progress')
-    return <Loader2 className="mt-0.5 size-4 animate-spin text-sky-200" />;
+  if (variant === 'loading') return <Loader2 className="mt-0.5 size-4 animate-spin text-sky-200" />;
   if (variant === 'success') return <CheckCircle2 className="mt-0.5 size-4 text-emerald-200" />;
   if (variant === 'error') return <XCircle className="mt-0.5 size-4 text-red-200" />;
   if (variant === 'warning') return <AlertTriangle className="mt-0.5 size-4 text-amber-200" />;
@@ -88,14 +86,6 @@ function ToastCard({ toast, onDismiss }: Readonly<{ toast: ToastItem; onDismiss:
           <div className="font-medium">{toast.title}</div>
           {toast.description ? (
             <div className="mt-1 text-slate-300">{toast.description}</div>
-          ) : null}
-          {toast.progress !== undefined ? (
-            <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/10" aria-hidden="true">
-              <div
-                className="h-full rounded-full bg-sky-300 transition-all"
-                style={{ width: `${Math.min(100, Math.max(0, toast.progress))}%` }}
-              />
-            </div>
           ) : null}
           {(toast.action || toast.undo) && (
             <div className="mt-3 flex gap-2">

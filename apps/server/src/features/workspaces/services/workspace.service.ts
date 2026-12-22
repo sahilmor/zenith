@@ -10,7 +10,6 @@ import type {
 } from '@pm/types';
 import type { Types } from 'mongoose';
 import { env } from '../../../config/env.js';
-import { ActivityService } from '../../activity/services/activity.service.js';
 import { UserRepository } from '../../auth/repositories/user.repository.js';
 import type { UserDocument } from '../../users/models/user.model.js';
 import {
@@ -21,10 +20,8 @@ import {
 } from '../../../utils/app-error.js';
 import { EmailService, type EmailSender } from '../../../services/email.service.js';
 import { realtimeService } from '../../../sockets/realtime.service.js';
+import { ProjectService } from '../../projects/services/project.service.js';
 import { notificationService } from '../../notifications/services/notification.service.js';
-import { automationService } from '../../automations/services/automation.service.js';
-import { auditLogService } from '../../ops/services/audit-log.service.js';
-import { entitlementService } from '../../billing/services/entitlement.service.js';
 import type {
   CreateWorkspaceInput,
   InviteMemberInput,
@@ -40,8 +37,8 @@ export class WorkspaceService {
   public constructor(
     private readonly workspaces = new WorkspaceRepository(),
     private readonly users = new UserRepository(),
-    private readonly activity = new ActivityService(),
     private readonly email: EmailSender = new EmailService(),
+    private readonly projects = new ProjectService(),
   ) {}
 
   public async createWorkspace(
@@ -63,11 +60,11 @@ export class WorkspaceService {
       status: 'active',
       joinedAt: new Date(),
     });
-    await this.activity.record({
-      workspaceId: workspace._id,
-      actorId: userId,
-      event: 'workspace.created',
-      metadata: { workspaceName: workspace.name },
+    // A new workspace opens on a board that is ready to use.
+    await this.projects.createProject(workspace._id, userId, {
+      name: 'My first project',
+      key: 'MAIN',
+      visibility: 'private',
     });
     const summary = this.toWorkspaceSummary(workspace, 'owner');
     realtimeService.emitMutation({
@@ -123,12 +120,6 @@ export class WorkspaceService {
     }
     const workspace = await this.workspaces.updateWorkspace(workspaceId, update);
     if (!workspace) throw new NotFoundError('Workspace not found');
-    await this.activity.record({
-      workspaceId,
-      actorId: userId,
-      event: 'workspace.updated',
-      metadata: { fields: Object.keys(input) },
-    });
     const membership = await this.workspaces.findMembership(workspaceId, userId);
     const summary = this.toWorkspaceSummary(
       workspace,
@@ -151,20 +142,6 @@ export class WorkspaceService {
     await this.requireManager(workspaceId, userId);
     const workspace = await this.workspaces.updateWorkspace(workspaceId, { archived: true });
     if (!workspace) throw new NotFoundError('Workspace not found');
-    await this.activity.record({
-      workspaceId,
-      actorId: userId,
-      event: 'workspace.archived',
-      metadata: { workspaceName: workspace.name },
-    });
-    await auditLogService.record({
-      actorId: userId,
-      workspaceId,
-      targetType: 'workspace',
-      targetId: workspace.id,
-      action: 'workspace.deleted',
-      metadata: { archived: true, workspaceName: workspace.name },
-    });
     realtimeService.emitMutation({
       resource: 'workspace',
       action: 'archived',
@@ -180,7 +157,6 @@ export class WorkspaceService {
     input: InviteMemberInput,
   ): Promise<WorkspaceInvitationSummary> {
     const { workspace } = await this.requireManager(workspaceId, userId);
-    await entitlementService.requireWithinLimit(workspaceId, 'members');
     const inviter = await this.users.findById(userId.toString());
     if (!inviter) throw new NotFoundError('Inviting user not found');
     const existingUser = await this.users.findByEmail(input.email);
@@ -194,14 +170,6 @@ export class WorkspaceService {
     }
     const token = crypto.randomBytes(32).toString('hex');
     const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
-    const invitation = await this.workspaces.createInvitation({
-      workspaceId,
-      email: input.email,
-      token,
-      role: input.role,
-      invitedBy: userId,
-      expiresAt,
-    });
     const acceptUrl = `${env.APP_URL.replace(/\/$/, '')}/invitations/accept?token=${token}`;
     await this.email.sendWorkspaceInvitation({
       to: input.email,
@@ -209,11 +177,13 @@ export class WorkspaceService {
       invitedByName: inviter.name,
       acceptUrl,
     });
-    await this.activity.record({
+    const invitation = await this.workspaces.createInvitation({
       workspaceId,
-      actorId: userId,
-      event: 'member.invited',
-      metadata: { email: input.email, role: input.role },
+      email: input.email,
+      token,
+      role: input.role,
+      invitedBy: userId,
+      expiresAt,
     });
     const summary = this.toInvitationSummary(invitation);
     realtimeService.emitMutation({
@@ -259,26 +229,13 @@ export class WorkspaceService {
     memberId: Types.ObjectId,
     input: UpdateMemberRoleInput,
   ): Promise<WorkspaceMemberSummary> {
-    const { workspace } = await this.requireManager(workspaceId, userId);
+    const { workspace, membership } = await this.requireManager(workspaceId, userId);
     const member = await this.requireMemberInWorkspace(workspaceId, memberId);
+    if (member.role === 'owner' || input.role === 'owner') this.requireOwner(membership);
     if (member.role === 'owner' && input.role !== 'owner')
       await this.ensureAnotherOwner(workspaceId);
     const updated = await this.workspaces.updateMemberRole(memberId, input.role);
     if (!updated) throw new NotFoundError('Member not found');
-    await this.activity.record({
-      workspaceId,
-      actorId: userId,
-      event: 'member.role_changed',
-      metadata: { memberId: member.id, from: member.role, to: input.role },
-    });
-    await auditLogService.record({
-      actorId: userId,
-      workspaceId,
-      targetType: 'workspace_member',
-      targetId: member.id,
-      action: 'permission.role_changed',
-      metadata: { from: member.role, to: input.role, userId: member.userId.toString() },
-    });
     const summary = this.toMemberSummary(updated);
     await notificationService.create({
       userId: updated.userId,
@@ -303,8 +260,9 @@ export class WorkspaceService {
     userId: Types.ObjectId,
     memberId: Types.ObjectId,
   ): Promise<void> {
-    await this.requireManager(workspaceId, userId);
+    const { membership } = await this.requireManager(workspaceId, userId);
     const member = await this.requireMemberInWorkspace(workspaceId, memberId);
+    if (member.role === 'owner') this.requireOwner(membership);
     if (member.userId.equals(userId)) {
       throw new ForbiddenError(
         'Owner cannot remove themselves; transfer ownership or leave workspace',
@@ -312,20 +270,6 @@ export class WorkspaceService {
     }
     if (member.role === 'owner') await this.ensureAnotherOwner(workspaceId);
     await this.workspaces.deleteMember(memberId);
-    await this.activity.record({
-      workspaceId,
-      actorId: userId,
-      event: 'member.removed',
-      metadata: { memberId: member.id, userId: member.userId.toString() },
-    });
-    await auditLogService.record({
-      actorId: userId,
-      workspaceId,
-      targetType: 'workspace_member',
-      targetId: member.id,
-      action: 'permission.member_removed',
-      metadata: { userId: member.userId.toString(), role: member.role },
-    });
     realtimeService.emitMutation({
       resource: 'member',
       action: 'removed',
@@ -333,18 +277,13 @@ export class WorkspaceService {
       actorId: userId.toString(),
       data: { memberId: member.id, userId: member.userId.toString() },
     });
+    await realtimeService.removeFromWorkspace(member.userId.toString(), workspaceId.toString());
   }
 
   public async leaveWorkspace(workspaceId: Types.ObjectId, userId: Types.ObjectId): Promise<void> {
     const { membership } = await this.requireActiveMembership(workspaceId, userId);
     if (membership.role === 'owner') await this.ensureAnotherOwner(workspaceId);
     await this.workspaces.deleteMember(membership._id);
-    await this.activity.record({
-      workspaceId,
-      actorId: userId,
-      event: 'member.removed',
-      metadata: { userId: userId.toString(), reason: 'left' },
-    });
     realtimeService.emitMutation({
       resource: 'member',
       action: 'left',
@@ -352,6 +291,7 @@ export class WorkspaceService {
       actorId: userId.toString(),
       data: { userId: userId.toString() },
     });
+    await realtimeService.removeFromWorkspace(userId.toString(), workspaceId.toString());
   }
 
   public async acceptInvitation(user: UserDocument, token: string): Promise<WorkspaceSummary> {
@@ -361,7 +301,6 @@ export class WorkspaceService {
     if (this.normalizeEmail(invitation.email) !== this.normalizeEmail(user.email)) {
       throw new ForbiddenError('Invitation does not match the signed-in user');
     }
-    await entitlementService.requireWithinLimit(invitation.workspaceId, 'members');
     await this.workspaces.upsertActiveMember({
       workspaceId: invitation.workspaceId,
       userId: user._id,
@@ -372,12 +311,6 @@ export class WorkspaceService {
       { _id: invitation._id },
       { status: 'accepted', acceptedAt: new Date() },
     );
-    await this.activity.record({
-      workspaceId: invitation.workspaceId,
-      actorId: user._id,
-      event: 'member.joined',
-      metadata: { email: user.email, role: invitation.role },
-    });
     const workspace = await this.getWorkspace(invitation.workspaceId, user._id);
     realtimeService.emitMutation({
       resource: 'member',
@@ -385,16 +318,6 @@ export class WorkspaceService {
       workspaceId: invitation.workspaceId.toString(),
       actorId: user.id,
       data: { userId: user.id, role: invitation.role },
-    });
-    automationService.runInBackground({
-      workspaceId: invitation.workspaceId,
-      actorId: user._id,
-      trigger: 'workspace_invitation_accepted',
-      fields: {
-        userId: user.id,
-        email: user.email,
-        role: invitation.role,
-      },
     });
     return workspace;
   }
@@ -432,6 +355,11 @@ export class WorkspaceService {
       throw new ForbiddenError('Workspace manager access required');
     }
     return context;
+  }
+
+  private requireOwner(membership: WorkspaceMemberDocument): void {
+    if (membership.role !== 'owner')
+      throw new ForbiddenError('Only an owner can give, change or remove the owner role');
   }
 
   private async requireMemberInWorkspace(workspaceId: Types.ObjectId, memberId: Types.ObjectId) {
@@ -491,7 +419,6 @@ export class WorkspaceService {
       logo: workspace.logo ?? null,
       ownerId: workspace.ownerId.toString(),
       visibility: workspace.visibility,
-      plan: workspace.plan,
       settings: { allowPublicDiscovery: Boolean(settings.allowPublicDiscovery) },
       archived: workspace.archived,
       ...(currentUserRole ? { currentUserRole } : {}),

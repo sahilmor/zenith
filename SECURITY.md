@@ -15,7 +15,7 @@ When reporting, please include:
 
 - A description of the vulnerability and its potential impact
 - Steps to reproduce, or a proof-of-concept if available
-- The affected component (e.g. auth API, billing, AI copilot, sockets) and any relevant commit/version
+- The affected component (e.g. auth API, invitations, sockets) and any relevant commit/version
 
 You can expect an initial acknowledgement within a few days. Once a reported vulnerability is confirmed, a fix will be prioritized and a coordinated disclosure timeline will be agreed with the reporter before any public details are shared.
 

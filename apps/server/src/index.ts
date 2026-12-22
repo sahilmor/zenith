@@ -2,9 +2,6 @@ import { createServer } from 'node:http';
 import { createApp } from './app.js';
 import { env } from './config/env.js';
 import { connectDatabase, disconnectDatabase } from './db/connection.js';
-import { backgroundJobService } from './features/ops/services/background-job.service.js';
-import { auditLogService } from './features/ops/services/audit-log.service.js';
-import { automationService } from './features/automations/services/automation.service.js';
 import { initializeSocketServer } from './sockets/index.js';
 import { logger } from './utils/logger.js';
 
@@ -36,9 +33,6 @@ const startServer = async (): Promise<void> => {
   const app = createApp();
   const httpServer = createServer(app);
   const io = initializeSocketServer(httpServer);
-  backgroundJobService.start();
-  automationService.start();
-  auditLogService.start();
 
   try {
     await listen(httpServer, env.PORT);
@@ -55,9 +49,6 @@ const startServer = async (): Promise<void> => {
         error: error instanceof Error ? error.message : String(error),
       });
     }
-    backgroundJobService.stop();
-    automationService.stop();
-    auditLogService.stop();
     io.close();
     if (databaseConnected) await disconnectDatabase();
     process.exit(1);
@@ -65,9 +56,6 @@ const startServer = async (): Promise<void> => {
 
   const shutdown = async (signal: NodeJS.Signals): Promise<void> => {
     logger.info('Graceful shutdown started', { signal });
-    backgroundJobService.stop();
-    automationService.stop();
-    auditLogService.stop();
     io.close();
     httpServer.close(async () => {
       await disconnectDatabase();

@@ -40,6 +40,10 @@ export function useWorkspace(workspaceId: string | null | undefined, enabled = t
   });
 }
 
+export function useWorkspaceRole(workspaceId: string | null | undefined) {
+  return useWorkspaces().data?.find((workspace) => workspace.id === workspaceId)?.currentUserRole;
+}
+
 export function useCreateWorkspace() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -92,14 +96,6 @@ export function useMembers(workspaceId: string | null | undefined, enabled = tru
   return useQuery({
     queryKey: workspaceKeys.members(workspaceId),
     queryFn: () => apiRequest<WorkspaceMember[]>(`/api/workspaces/${workspaceId}/members`),
-    enabled: enabled && Boolean(workspaceId),
-  });
-}
-
-export function useInvitations(workspaceId: string | null | undefined, enabled = true) {
-  return useQuery({
-    queryKey: workspaceKeys.invitations(workspaceId),
-    queryFn: () => apiRequest<WorkspaceInvitation[]>(`/api/workspaces/${workspaceId}/invitations`),
     enabled: enabled && Boolean(workspaceId),
   });
 }

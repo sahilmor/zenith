@@ -1,3 +1,4 @@
+import type { NotificationSummary } from '@pm/types';
 import { createServer, type Server as HttpServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { io as createClient, type Socket as ClientSocket } from 'socket.io-client';
@@ -6,6 +7,7 @@ import mongoose from 'mongoose';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../app.js';
 import { TokenService } from '../features/auth/services/token.service.js';
+import { WorkspaceMemberModel } from '../features/workspaces/models/workspace-member.model.js';
 import { ColumnModel } from '../features/boards/models/column.model.js';
 import { BoardService } from '../features/boards/services/board.service.js';
 import { ProjectService } from '../features/projects/services/project.service.js';
@@ -33,13 +35,9 @@ const createTaskFixture = async (owner: UserDocument) => {
     owner._id,
     { name: 'Realtime Project', key: 'RTP', visibility: 'private' },
   );
-  const board = await new BoardService().createBoard(
+  const board = await new BoardService().getProjectBoard(
     new mongoose.Types.ObjectId(project.id),
     owner._id,
-    {
-      name: 'Realtime Board',
-      isDefault: true,
-    },
   );
   const column = await ColumnModel.findOne({ boardId: board.id }).sort({ order: 1 });
   if (!column) throw new Error('Expected default column');
@@ -175,10 +173,10 @@ describe('realtime socket server', () => {
     second.close();
   });
 
-  it('publishes presence snapshots and typing indicators', async () => {
+  it('publishes presence snapshots', async () => {
     await startSocketServer();
     const owner = await createUser('owner@example.com');
-    const { workspace, task } = await createTaskFixture(owner);
+    const { workspace } = await createTaskFixture(owner);
     const first = await connectClient(accessToken(owner));
     const second = await connectClient(accessToken(owner));
 
@@ -190,17 +188,60 @@ describe('realtime socket server', () => {
       roomId: workspace.id,
     });
 
-    await emitWithAck(first, 'room:join', { scope: 'task', id: task.id });
-    await emitWithAck(second, 'room:join', { scope: 'task', id: task.id });
-    const typingPromise = waitForEvent(second, 'typing:update');
-    first.emit('typing:update', { taskId: task.id, typing: true });
-    await expect(typingPromise).resolves.toMatchObject({
-      taskId: task.id,
-      userId: owner.id,
-      typing: true,
-    });
-
     first.close();
     second.close();
+  });
+
+  it('delivers an event once to a client that joined several of its rooms', async () => {
+    await startSocketServer();
+    const owner = await createUser('owner@example.com');
+    const { workspace, task } = await createTaskFixture(owner);
+    const client = await connectClient(accessToken(owner));
+    await emitWithAck(client, 'room:join', { scope: 'workspace', id: workspace.id });
+    await emitWithAck(client, 'room:join', { scope: 'task', id: task.id });
+    await emitWithAck(client, 'room:join', { scope: 'board', id: task.boardId });
+
+    const received: string[] = [];
+    client.on('realtime:event', (event: { action: string }) => received.push(event.action));
+    const taskId = new mongoose.Types.ObjectId(task.id);
+    await new TaskService().updateTask(taskId, owner._id, { priority: 'high' });
+    await new TaskService().archiveTask(taskId, owner._id);
+    // The last event arrives after every copy of the first one.
+    await expect.poll(() => received.at(-1)).toBe('archived');
+
+    expect(received).toEqual(['updated', 'archived']);
+    client.close();
+  });
+
+  it('stops sending workspace events to someone removed from it', async () => {
+    await startSocketServer();
+    const owner = await createUser('owner@example.com');
+    const member = await createUser('member@example.com');
+    const { workspace, task } = await createTaskFixture(owner);
+    const workspaceId = new mongoose.Types.ObjectId(workspace.id);
+    const membership = await WorkspaceMemberModel.create({
+      workspaceId,
+      userId: member._id,
+      role: 'member',
+      status: 'active',
+      joinedAt: new Date(),
+    });
+    const client = await connectClient(accessToken(member));
+    await emitWithAck(client, 'room:join', { scope: 'workspace', id: workspace.id });
+    await emitWithAck(client, 'room:join', { scope: 'task', id: task.id });
+
+    const received: string[] = [];
+    client.on('realtime:event', (event: { action: string }) => received.push(event.action));
+    await new WorkspaceService().removeMember(workspaceId, owner._id, membership._id);
+    await new TaskService().updateTask(new mongoose.Types.ObjectId(task.id), owner._id, {
+      priority: 'high',
+    });
+    // Their own notifications still arrive, and after anything sent before them.
+    const notified = waitForEvent(client, 'notification:event');
+    realtimeService.emitNotification({ userId: member.id } as NotificationSummary);
+    await notified;
+
+    expect(received).toEqual(['removed']);
+    client.close();
   });
 });

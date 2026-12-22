@@ -34,14 +34,6 @@ export const listTasks: RequestHandler = asyncHandler(async (request, response) 
   sendSuccess(response, 200, 'Tasks retrieved', tasks);
 });
 
-export const listAdvancedTasks: RequestHandler = asyncHandler(async (request, response) => {
-  const tasks = await taskService.listAdvancedTasks(
-    requireUserId(request),
-    request.query as unknown as Parameters<TaskService['listAdvancedTasks']>[1],
-  );
-  sendSuccess(response, 200, 'Tasks retrieved', tasks);
-});
-
 export const getTask: RequestHandler = asyncHandler(async (request, response) => {
   const task = await taskService.getTask(
     paramObjectId(request.params.taskId),
@@ -83,11 +75,6 @@ export const restoreTask: RequestHandler = asyncHandler(async (request, response
 export const reorderTasks: RequestHandler = asyncHandler(async (request, response) => {
   const tasks = await taskService.reorderTasks(requireUserId(request), request.body);
   sendSuccess(response, 200, 'Tasks reordered', tasks);
-});
-
-export const bulkUpdateTasks: RequestHandler = asyncHandler(async (request, response) => {
-  const tasks = await taskService.bulkUpdateTasks(requireUserId(request), request.body);
-  sendSuccess(response, 200, 'Tasks updated', tasks);
 });
 
 export const createSubtask: RequestHandler = asyncHandler(async (request, response) => {

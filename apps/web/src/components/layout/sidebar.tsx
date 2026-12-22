@@ -2,62 +2,16 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import {
-  CalendarDays,
-  ChartNoAxesCombined,
-  CreditCard,
-  FileText,
-  FolderKanban,
-  GanttChart,
-  LayoutDashboard,
-  NotebookTabs,
-  Workflow,
-  Settings,
-  Table2,
-  UserCheck,
-  Users,
-  X,
-} from 'lucide-react';
+import { FolderKanban, Settings, Users, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { WorkspaceSwitcher } from '@/features/workspaces/components/workspace-switcher';
 import { cn } from '@/lib/utils';
 import { useSidebarStore } from '@/stores/sidebar-store';
 
-const navGroups = [
-  {
-    label: 'Operate',
-    items: [
-      { label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
-      { label: 'Projects', href: '/dashboard/projects', icon: FolderKanban },
-      { label: 'Documents', href: '/dashboard/documents', icon: FileText },
-    ],
-  },
-  {
-    label: 'Tasks',
-    items: [
-      { label: 'My Tasks', href: '/dashboard/tasks/my', icon: UserCheck },
-      { label: 'Calendar', href: '/dashboard/tasks/calendar', icon: CalendarDays },
-      { label: 'Table', href: '/dashboard/tasks/table', icon: Table2 },
-      { label: 'Timeline', href: '/dashboard/tasks/timeline', icon: GanttChart },
-    ],
-  },
-  {
-    label: 'Intelligence',
-    items: [
-      { label: 'Insights', href: '/dashboard/insights', icon: ChartNoAxesCombined },
-      { label: 'Analytics', href: '/dashboard/analytics', icon: ChartNoAxesCombined },
-      { label: 'Reports', href: '/dashboard/reports', icon: NotebookTabs },
-      { label: 'Automations', href: '/dashboard/automations', icon: Workflow },
-    ],
-  },
-  {
-    label: 'Admin',
-    items: [
-      { label: 'Members', href: '/dashboard/workspace/members', icon: Users },
-      { label: 'Billing', href: '/dashboard/workspace/billing', icon: CreditCard },
-      { label: 'Settings', href: '/dashboard/workspace/settings', icon: Settings },
-    ],
-  },
+const navItems = [
+  { label: 'Projects', href: '/dashboard/projects', icon: FolderKanban },
+  { label: 'Members', href: '/dashboard/workspace/members', icon: Users },
+  { label: 'Settings', href: '/dashboard/workspace/settings', icon: Settings },
 ] as const;
 
 function SidebarContent() {
@@ -86,48 +40,35 @@ function SidebarContent() {
       <div className="mb-5">
         <WorkspaceSwitcher />
       </div>
-      <nav className="app-scrollbar -mx-1 min-h-0 flex-1 space-y-5 overflow-y-auto px-1 pb-4">
-        {navGroups.map((group) => (
-          <div key={group.label} className="space-y-1">
-            <p className="px-3 text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-[var(--app-subtle)]">
-              {group.label}
-            </p>
-            {group.items.map((item) => {
-              const Icon = item.icon;
-              const active =
-                item.href === '/dashboard'
-                  ? pathname === '/dashboard'
-                  : pathname === item.href || pathname.startsWith(`${item.href}/`);
-              return (
-                <Link
-                  key={item.label}
-                  href={item.href}
-                  onClick={closeMobile}
-                  className={cn(
-                    'group flex min-w-0 items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-[var(--app-muted)] transition hover:bg-[var(--app-panel-soft)] hover:text-[var(--app-text)]',
-                    active &&
-                      'bg-[linear-gradient(135deg,color-mix(in_srgb,var(--app-accent)_17%,transparent),color-mix(in_srgb,var(--app-accent-2)_10%,transparent))] text-[var(--app-text)] shadow-sm shadow-[var(--app-glow)]',
-                  )}
-                >
-                  <Icon
-                    className={cn(
-                      'size-4 shrink-0 text-[var(--app-subtle)] transition group-hover:text-[var(--app-accent)]',
-                      active && 'text-[var(--app-accent)]',
-                    )}
-                  />
-                  <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                </Link>
-              );
-            })}
-          </div>
-        ))}
+      <nav
+        aria-label="Main"
+        className="app-scrollbar -mx-1 min-h-0 flex-1 space-y-1 overflow-y-auto px-1 pb-4"
+      >
+        {navItems.map((item) => {
+          const Icon = item.icon;
+          const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+          return (
+            <Link
+              key={item.label}
+              href={item.href}
+              onClick={closeMobile}
+              className={cn(
+                'group flex min-w-0 items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-[var(--app-muted)] transition hover:bg-[var(--app-panel-soft)] hover:text-[var(--app-text)]',
+                active &&
+                  'bg-[linear-gradient(135deg,color-mix(in_srgb,var(--app-accent)_17%,transparent),color-mix(in_srgb,var(--app-accent-2)_10%,transparent))] text-[var(--app-text)] shadow-sm shadow-[var(--app-glow)]',
+              )}
+            >
+              <Icon
+                className={cn(
+                  'size-4 shrink-0 text-[var(--app-subtle)] transition group-hover:text-[var(--app-accent)]',
+                  active && 'text-[var(--app-accent)]',
+                )}
+              />
+              <span className="min-w-0 flex-1 truncate">{item.label}</span>
+            </Link>
+          );
+        })}
       </nav>
-      <div className="mt-4 rounded-lg border border-[var(--app-border)] bg-[linear-gradient(135deg,color-mix(in_srgb,var(--app-accent)_12%,transparent),color-mix(in_srgb,var(--app-accent-3)_8%,transparent))] p-4">
-        <p className="text-sm font-medium">Workspace ready</p>
-        <p className="mt-1 text-xs leading-5 text-[var(--app-muted)]">
-          Manage organization settings, access, and invitations from this shell.
-        </p>
-      </div>
     </aside>
   );
 }

@@ -1,6 +1,5 @@
 import { Router } from 'express';
 import { getDatabaseState } from '../db/connection.js';
-import { backgroundJobService } from '../features/ops/services/background-job.service.js';
 
 export const healthRouter = Router();
 
@@ -19,7 +18,6 @@ healthRouter.get('/ready', (_request, response) => {
     status: ready ? 'ready' : 'not_ready',
     checks: {
       database,
-      jobs: backgroundJobService.status(),
     },
   });
 });

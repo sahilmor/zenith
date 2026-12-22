@@ -75,10 +75,32 @@ export default function AcceptInvitationPage() {
             <LogIn className="mx-auto size-10 text-emerald-300" />
             <h1 className="mt-4 text-xl font-semibold">Sign in to accept</h1>
             <p className="mt-2 text-sm leading-6 text-slate-400">
-              Use the email address that received this invitation.
+              Use the email address this invitation was sent to.
             </p>
+            <div className="mt-5 flex justify-center gap-3">
+              <Button asChild variant="secondary">
+                <Link
+                  href={`/signup?next=${encodeURIComponent(`/invitations/accept?token=${token}`)}`}
+                >
+                  Create an account
+                </Link>
+              </Button>
+              <Button asChild>
+                <Link
+                  href={`/login?next=${encodeURIComponent(`/invitations/accept?token=${token}`)}`}
+                >
+                  Sign in
+                </Link>
+              </Button>
+            </div>
+          </>
+        ) : acceptInvitation.isSuccess ? (
+          <>
+            <CheckCircle2 className="mx-auto size-10 text-emerald-300" />
+            <h1 className="mt-4 text-xl font-semibold">Invitation accepted</h1>
+            <p className="mt-2 text-sm leading-6 text-slate-400">Your workspace is ready.</p>
             <Button asChild className="mt-5">
-              <Link href={`/login?next=/invitations/accept?token=${token}`}>Sign in</Link>
+              <Link href="/dashboard">Open the board</Link>
             </Button>
           </>
         ) : invitationPreview.isPending ? (
@@ -116,7 +138,11 @@ export default function AcceptInvitationPage() {
                 Sign out
               </Button>
               <Button asChild className="flex-1" variant="secondary">
-                <Link href={`/login?next=/invitations/accept?token=${token}`}>Sign in</Link>
+                <Link
+                  href={`/login?next=${encodeURIComponent(`/invitations/accept?token=${token}`)}`}
+                >
+                  Sign in
+                </Link>
               </Button>
             </div>
           </div>
@@ -129,15 +155,6 @@ export default function AcceptInvitationPage() {
                 : 'Please ask for a new invitation.'
             }
           />
-        ) : acceptInvitation.isSuccess ? (
-          <>
-            <CheckCircle2 className="mx-auto size-10 text-emerald-300" />
-            <h1 className="mt-4 text-xl font-semibold">Invitation accepted</h1>
-            <p className="mt-2 text-sm leading-6 text-slate-400">Your workspace is ready.</p>
-            <Button asChild className="mt-5">
-              <Link href="/dashboard">Open dashboard</Link>
-            </Button>
-          </>
         ) : (
           <div className="grid place-items-center py-8">
             <Loader />

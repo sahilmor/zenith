@@ -1,6 +1,6 @@
 'use client';
 
-export type ToastVariant = 'loading' | 'success' | 'error' | 'warning' | 'info' | 'progress';
+export type ToastVariant = 'loading' | 'success' | 'error' | 'warning' | 'info';
 
 export interface ToastAction {
   readonly label: string;
@@ -12,7 +12,6 @@ export interface ToastItem {
   readonly title: string;
   readonly description?: string;
   readonly variant: ToastVariant;
-  readonly progress?: number;
   readonly persistent?: boolean;
   readonly action?: ToastAction;
   readonly undo?: ToastAction;
@@ -24,7 +23,6 @@ export interface ToastInput {
   readonly title: string;
   readonly description?: string;
   readonly variant?: ToastVariant;
-  readonly progress?: number;
   readonly persistent?: boolean;
   readonly action?: ToastAction;
   readonly undo?: ToastAction;
@@ -62,7 +60,6 @@ export class ToastManager {
       title: input.title,
       ...(input.description ? { description: input.description } : {}),
       variant: input.variant ?? 'info',
-      ...(input.progress !== undefined ? { progress: input.progress } : {}),
       ...(input.persistent ? { persistent: input.persistent } : {}),
       ...(input.action ? { action: input.action } : {}),
       ...(input.undo ? { undo: input.undo } : {}),
@@ -87,7 +84,6 @@ export class ToastManager {
       title: input.title,
       variant: input.variant ?? current.variant,
       ...(input.description ? { description: input.description } : {}),
-      ...(input.progress !== undefined ? { progress: input.progress } : {}),
       ...(input.persistent === true ? { persistent: true } : {}),
       ...(input.action ? { action: input.action } : {}),
       ...(input.undo ? { undo: input.undo } : {}),
@@ -119,7 +115,7 @@ export class ToastManager {
   }
 
   private scheduleDismiss(toast: ToastItem, durationMs?: number): void {
-    if (toast.persistent || toast.variant === 'loading' || toast.variant === 'progress') return;
+    if (toast.persistent || toast.variant === 'loading') return;
     const timer = setTimeout(() => this.dismiss(toast.id), durationMs ?? defaultDurationMs);
     this.timers.set(toast.id, timer);
   }
@@ -143,36 +139,3 @@ export const getErrorMessage = (error: unknown): string =>
   error instanceof Error && error.message.trim()
     ? error.message
     : 'The request could not be completed.';
-
-export const createUploadFeedback = (fileName: string) => {
-  const id = toastManager.show({
-    title: 'Uploading attachment',
-    description: fileName,
-    variant: 'progress',
-    progress: 0,
-    persistent: true,
-  });
-  return {
-    progress: (value: number) =>
-      toastManager.update(id, {
-        title: 'Uploading attachment',
-        description: `${fileName} - ${Math.round(value)}%`,
-        variant: 'progress',
-        progress: value,
-        persistent: true,
-      }),
-    success: () =>
-      toastManager.update(id, {
-        title: 'Attachment uploaded',
-        description: fileName,
-        variant: 'success',
-        progress: 100,
-      }),
-    error: (error: unknown) =>
-      toastManager.update(id, {
-        title: 'Upload failed',
-        description: getErrorMessage(error),
-        variant: 'error',
-      }),
-  };
-};

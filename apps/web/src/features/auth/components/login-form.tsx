@@ -3,7 +3,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation } from '@tanstack/react-query';
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { apiMutation } from '@/lib/api/client';
 import type { AuthPayload } from '@/lib/api/types';
@@ -13,8 +12,6 @@ import { Input } from '@/components/ui/input';
 import { loginFormSchema, type LoginFormValues } from '../schemas/auth-schemas';
 
 export function LoginForm() {
-  const router = useRouter();
-  const searchParams = useSearchParams();
   const setSession = useAuthStore((state) => state.setSession);
   const form = useForm<LoginFormValues>({
     resolver: zodResolver(loginFormSchema),
@@ -25,14 +22,13 @@ export function LoginForm() {
     meta: {
       loadingTitle: 'Signing in',
       successTitle: 'Signed in',
-      successDescription: 'Welcome back to your dashboard.',
+      successDescription: 'Opening your board.',
       errorTitle: 'Unable to sign in',
     },
     mutationFn: (values: LoginFormValues) =>
       apiMutation<AuthPayload, LoginFormValues>('/api/auth/login', values),
     onSuccess: (payload) => {
       setSession(payload);
-      router.replace(searchParams.get('next') ?? '/dashboard');
     },
   });
   return (

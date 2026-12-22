@@ -4,22 +4,16 @@ import { isAllowedOrigin } from '../middleware/security.middleware.js';
 import { logger } from '../utils/logger.js';
 import { authenticateSocket } from './auth.middleware.js';
 import { registerSocketHandlers } from './event-handlers.js';
-import { realtimeService } from './realtime.service.js';
-import type { ClientToServerEvents, ServerToClientEvents } from './socket.types.js';
+import { realtimeService, type RealtimeServer } from './realtime.service.js';
+import type { ClientToServerEvents, ServerToClientEvents, SocketData } from './socket.types.js';
 
-export const initializeSocketServer = (
-  httpServer: HttpServer,
-): Server<ClientToServerEvents, ServerToClientEvents> => {
-  const io = new Server<ClientToServerEvents, ServerToClientEvents>(httpServer, {
+export const initializeSocketServer = (httpServer: HttpServer): RealtimeServer => {
+  const io = new Server<ClientToServerEvents, ServerToClientEvents, never, SocketData>(httpServer, {
     cors: {
       credentials: true,
       origin(origin, callback) {
         callback(null, isAllowedOrigin(origin));
       },
-    },
-    connectionStateRecovery: {
-      maxDisconnectionDuration: 120_000,
-      skipMiddlewares: false,
     },
   });
 

@@ -3,8 +3,8 @@ import '@/styles/globals.css';
 import { AppProviders } from '@/providers/app-providers';
 
 export const metadata: Metadata = {
-  title: 'Project Management',
-  description: 'Production-ready project management workspace platform.',
+  title: 'Zenith',
+  description: 'A live task board for small teams.',
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

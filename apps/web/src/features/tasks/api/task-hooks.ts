@@ -1,68 +1,49 @@
 'use client';
 
-import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  useMutation,
+  useQueries,
+  useQuery,
+  useQueryClient,
+  type UseQueryResult,
+} from '@tanstack/react-query';
 import { apiRequest } from '@/lib/api/client';
 import type {
   CreateSubtaskInput,
   CreateTaskInput,
-  BulkUpdateTasksInput,
   ReorderTasksInput,
   Subtask,
   Task,
-  TaskFilters,
-  TaskList,
   UpdateSubtaskInput,
   UpdateTaskInput,
 } from '../types';
 
 export const taskKeys = {
-  list: (filters: TaskFilters = {}) => ['tasks', 'list', filters] as const,
   byColumn: (columnId: string | null | undefined) => ['columns', columnId, 'tasks'] as const,
-  byBoard: (boardId: string | null | undefined) => ['boards', boardId, 'tasks'] as const,
   detail: (taskId: string | null | undefined) => ['tasks', taskId] as const,
   subtasks: (taskId: string | null | undefined) => ['tasks', taskId, 'subtasks'] as const,
 };
 
-const toSearchParams = (filters: TaskFilters): string => {
-  const params = new URLSearchParams();
-  Object.entries(filters).forEach(([key, value]) => {
-    if (value === undefined || value === null || value === '') return;
-    params.set(key, Array.isArray(value) ? value.join(',') : String(value));
-  });
-  const query = params.toString();
-  return query ? `?${query}` : '';
+// Defined outside the hook so the combined list only changes when a query does.
+const combineTasks = (queries: UseQueryResult<Task[]>[]) => {
+  const data = queries.flatMap((query) => query.data ?? []);
+  return {
+    data,
+    // A column added later loads in place instead of blanking the whole board.
+    isLoading: data.length === 0 && queries.some((query) => query.isLoading),
+    isError: queries.some((query) => query.isError),
+  };
 };
 
-export function useTaskList(filters: TaskFilters = {}, enabled = true) {
-  return useQuery({
-    queryKey: taskKeys.list(filters),
-    queryFn: () => apiRequest<TaskList>(`/api/tasks${toSearchParams(filters)}`),
-    enabled,
-  });
-}
-
-export function useTasks(columnId: string | null | undefined, enabled = true) {
-  return useQuery({
-    queryKey: taskKeys.byColumn(columnId),
-    queryFn: () => apiRequest<Task[]>(`/api/columns/${columnId}/tasks`),
-    enabled: enabled && Boolean(columnId),
-  });
-}
-
 export function useBoardTasks(columnIds: string[], boardId: string | null | undefined) {
-  const queries = useQueries({
+  return useQueries({
     queries: columnIds.map((columnId) => ({
       queryKey: taskKeys.byColumn(columnId),
       queryFn: () => apiRequest<Task[]>(`/api/columns/${columnId}/tasks`),
       enabled: Boolean(boardId),
     })),
+    combine: combineTasks,
   });
-  return {
-    queries,
-    data: queries.flatMap((query) => query.data ?? []),
-    isLoading: queries.some((query) => query.isLoading),
-    isError: queries.some((query) => query.isError),
-  };
 }
 
 export function useTask(taskId: string | null | undefined, enabled = true) {
@@ -105,28 +86,6 @@ export function useUpdateTask() {
     onSuccess: (task) => {
       queryClient.setQueryData(taskKeys.detail(task.id), task);
       queryClient.invalidateQueries({ queryKey: taskKeys.byColumn(task.columnId) });
-      queryClient.invalidateQueries({ queryKey: ['tasks', 'list'] });
-    },
-  });
-}
-
-export function useBulkUpdateTasks() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationKey: ['tasks-bulk-update'],
-    meta: {
-      loadingTitle: 'Updating tasks',
-      successTitle: 'Tasks updated',
-      errorTitle: 'Bulk update failed',
-    },
-    mutationFn: (input: BulkUpdateTasksInput) =>
-      apiRequest<Task[]>('/api/tasks/bulk', { method: 'PATCH', body: input }),
-    onSuccess: (tasks) => {
-      tasks.forEach((task) => {
-        queryClient.setQueryData(taskKeys.detail(task.id), task);
-        queryClient.invalidateQueries({ queryKey: taskKeys.byColumn(task.columnId) });
-      });
-      queryClient.invalidateQueries({ queryKey: ['tasks', 'list'] });
     },
   });
 }
@@ -148,8 +107,22 @@ export function useDeleteTask() {
   });
 }
 
-export function useMoveTask() {
-  return useReorderTasks();
+export function useRestoreTask() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: ['task-restore'],
+    meta: {
+      loadingTitle: 'Restoring task',
+      successTitle: 'Task restored',
+      errorTitle: 'Task restore failed',
+    },
+    mutationFn: (task: Task) =>
+      apiRequest<Task>(`/api/tasks/${task.id}/restore`, { method: 'POST' }),
+    onSuccess: (task) => {
+      queryClient.setQueryData(taskKeys.detail(task.id), task);
+      queryClient.invalidateQueries({ queryKey: taskKeys.byColumn(task.columnId) });
+    },
+  });
 }
 
 export function useReorderTasks() {
@@ -187,6 +160,7 @@ export function useReorderTasks() {
       context?.previous.forEach((item) => {
         queryClient.setQueryData(taskKeys.byColumn(item.columnId), item.tasks);
       });
+      void queryClient.invalidateQueries({ queryKey: ['columns'] });
     },
     onSuccess: (tasks) => {
       const grouped = new Map<string, Task[]>();

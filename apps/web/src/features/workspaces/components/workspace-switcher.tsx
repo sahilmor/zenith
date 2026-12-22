@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { ChevronDown, Plus, Settings, Users } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dropdown } from '@/components/ui/dropdown';
@@ -13,6 +14,7 @@ import { CreateWorkspaceDialog } from './create-workspace-dialog';
 import { WorkspaceAvatar } from './workspace-avatar';
 
 export function WorkspaceSwitcher() {
+  const router = useRouter();
   const [createOpen, setCreateOpen] = useState(false);
   const currentWorkspaceId = useWorkspaceStore((state) => state.currentWorkspaceId);
   const setCurrentWorkspaceId = useWorkspaceStore((state) => state.setCurrentWorkspaceId);
@@ -32,6 +34,7 @@ export function WorkspaceSwitcher() {
   return (
     <>
       <Dropdown
+        label="Switch workspace"
         trigger={
           <div className="flex min-w-0 max-w-full items-center gap-3 rounded-lg border border-[var(--app-border)] bg-[var(--app-panel-soft)] p-2 text-left text-[var(--app-text)] transition hover:border-[var(--app-accent)] hover:bg-[var(--app-panel-soft)]">
             <WorkspaceAvatar name={current?.name} logo={current?.logo} />
@@ -50,7 +53,10 @@ export function WorkspaceSwitcher() {
             <button
               type="button"
               key={workspace.id}
-              onClick={() => setCurrentWorkspaceId(workspace.id)}
+              onClick={() => {
+                setCurrentWorkspaceId(workspace.id);
+                router.push('/dashboard');
+              }}
               className={cn(
                 'flex w-full min-w-0 items-center gap-3 rounded-lg px-3 py-2 text-left text-sm text-[var(--app-muted)] hover:bg-[var(--app-panel-soft)] hover:text-[var(--app-text)]',
                 workspace.id === current?.id && 'bg-[var(--app-panel-soft)] text-[var(--app-text)]',

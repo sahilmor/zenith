@@ -1,10 +1,11 @@
-import type { RealtimeMutationPayload, RealtimeNotificationPayload } from '@pm/types';
+import type { NotificationSummary, RealtimeMutationPayload } from '@pm/types';
 import { randomUUID } from 'node:crypto';
 import type { Server } from 'socket.io';
 import { boardRoom, projectRoom, taskRoom, userRoom, workspaceRoom } from './rooms.js';
-import type { ClientToServerEvents, ServerToClientEvents } from './socket.types.js';
+import { connectionManager } from './connection-manager.js';
+import type { ClientToServerEvents, ServerToClientEvents, SocketData } from './socket.types.js';
 
-type RealtimeServer = Server<ClientToServerEvents, ServerToClientEvents>;
+export type RealtimeServer = Server<ClientToServerEvents, ServerToClientEvents, never, SocketData>;
 
 class RealtimeService {
   private io: RealtimeServer | null = null;
@@ -28,16 +29,28 @@ class RealtimeService {
     if (payload.boardId) rooms.add(boardRoom(payload.boardId));
     if (payload.taskId) rooms.add(taskRoom(payload.taskId));
 
-    rooms.forEach((room) => this.io?.to(room).emit('realtime:event', payload));
+    // One call for all rooms, so a client that joined several of them hears each event once.
+    this.io.to([...rooms]).emit('realtime:event', payload);
   }
 
-  public emitNotification(input: Omit<RealtimeNotificationPayload, 'id' | 'timestamp'>): void {
+  /** Takes someone out of a workspace's rooms once they leave it or are removed from it. */
+  public async removeFromWorkspace(userId: string, workspaceId: string): Promise<void> {
     if (!this.io) return;
-    this.io.to(userRoom(input.recipientId)).emit('notification:event', {
-      ...input,
-      id: randomUUID(),
-      timestamp: new Date().toISOString(),
-    });
+    for (const socket of await this.io.in(userRoom(userId)).fetchSockets()) {
+      for (const [room, roomWorkspaceId] of socket.data.roomWorkspaceIds) {
+        if (roomWorkspaceId !== workspaceId) continue;
+        socket.leave(room);
+        socket.data.joinedRooms.delete(room);
+        socket.data.roomWorkspaceIds.delete(room);
+        connectionManager.leave(socket, room);
+        const snapshot = connectionManager.snapshot(room);
+        if (snapshot) this.io.to(room).emit('presence:snapshot', snapshot);
+      }
+    }
+  }
+
+  public emitNotification(notification: NotificationSummary): void {
+    this.io?.to(userRoom(notification.userId)).emit('notification:event', notification);
   }
 }
 

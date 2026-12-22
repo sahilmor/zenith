@@ -1,6 +1,5 @@
 'use client';
 
-import type { ProjectVisibility } from '@pm/types';
 import Link from 'next/link';
 import { ArrowLeft, Archive, RotateCcw, Save, Trash2 } from 'lucide-react';
 import { useParams, useRouter } from 'next/navigation';
@@ -21,6 +20,7 @@ import {
 import { ProjectBadge } from '@/features/projects/components/project-badge';
 import { ProjectDangerDialog } from '@/features/projects/components/project-danger-dialog';
 import type { Project } from '@/features/projects/types';
+import { useWorkspaceRole } from '@/features/workspaces/api/workspace-hooks';
 
 type DangerAction = 'archive' | 'restore' | 'delete';
 
@@ -32,32 +32,26 @@ export default function ProjectSettingsPage() {
   const archiveProject = useArchiveProject();
   const restoreProject = useRestoreProject();
   const deleteProject = useDeleteProject();
+  const role = useWorkspaceRole(project.data?.workspaceId);
+  // Members and guests can look, but only managers can change the project.
+  const canManage = ['owner', 'admin', 'manager'].includes(role ?? '');
   const [dangerAction, setDangerAction] = useState<DangerAction | null>(null);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
-  const [icon, setIcon] = useState('');
   const [color, setColor] = useState('#22c55e');
-  const [coverImage, setCoverImage] = useState('');
-  const [visibility, setVisibility] = useState<ProjectVisibility>('private');
 
   useEffect(() => {
     if (!project.data) return;
     setName(project.data.name);
     setDescription(project.data.description ?? '');
-    setIcon(project.data.icon ?? '');
     setColor(project.data.color ?? '#22c55e');
-    setCoverImage(project.data.coverImage ?? '');
-    setVisibility(project.data.visibility);
   }, [project.data]);
 
   const save = () => {
     updateProject.mutate({
       name,
       description: description.trim() ? description : null,
-      icon: icon.trim() ? icon : null,
       color,
-      coverImage: coverImage.trim() ? coverImage : null,
-      visibility,
     });
   };
 
@@ -95,22 +89,30 @@ export default function ProjectSettingsPage() {
             href={project.data ? `/dashboard/projects/${project.data.id}` : '/dashboard/projects'}
           >
             <ArrowLeft className="size-4" />
-            Project
+            Board
           </Link>
         </Button>
         <PageHeader
           eyebrow="Project"
           title="Settings"
-          description="Manage project identity, visibility, and lifecycle."
+          description={
+            canManage
+              ? 'Rename, archive or delete this project.'
+              : 'Only workspace owners, admins and managers can change this project.'
+          }
           actions={
-            <Button
-              onClick={save}
-              loading={updateProject.isPending}
-              disabled={!project.data || project.data.status === 'archived'}
-            >
-              <Save className="size-4" />
-              Save
-            </Button>
+            canManage ? (
+              <Button
+                onClick={save}
+                loading={updateProject.isPending}
+                disabled={
+                  !project.data || project.data.status === 'archived' || name.trim().length < 2
+                }
+              >
+                <Save className="size-4" />
+                Save
+              </Button>
+            ) : null
           }
         />
         {project.isLoading ? (
@@ -137,86 +139,68 @@ export default function ProjectSettingsPage() {
                 </div>
               </div>
               <div className="grid gap-4">
-                <Input
-                  label="Name"
-                  value={name}
-                  onChange={(event) => setName(event.target.value)}
-                />
-                <div className="grid gap-4 sm:grid-cols-2">
+                <fieldset disabled={!canManage} className="grid gap-4">
                   <Input
-                    label="Icon"
-                    value={icon}
-                    onChange={(event) => setIcon(event.target.value)}
+                    label="Name"
+                    value={name}
+                    onChange={(event) => setName(event.target.value)}
                   />
                   <Input
                     label="Color"
+                    type="color"
+                    className="w-20 p-1"
                     value={color}
                     onChange={(event) => setColor(event.target.value)}
                   />
-                </div>
-                <Input
-                  label="Cover image"
-                  value={coverImage}
-                  onChange={(event) => setCoverImage(event.target.value)}
-                  placeholder="https://..."
-                />
-                <label className="block space-y-2">
-                  <span className="text-sm font-medium text-slate-200">Visibility</span>
-                  <select
-                    value={visibility}
-                    onChange={(event) => setVisibility(event.target.value as ProjectVisibility)}
-                    className="h-11 w-full rounded-xl border border-white/10 bg-slate-950 px-3 text-sm text-white outline-none transition focus:border-white/30 focus:ring-2 focus:ring-white/10"
-                  >
-                    <option value="private">private</option>
-                    <option value="public">public</option>
-                  </select>
-                </label>
-                <label className="block space-y-2">
-                  <span className="text-sm font-medium text-slate-200">Description</span>
-                  <textarea
-                    value={description}
-                    onChange={(event) => setDescription(event.target.value)}
-                    className="min-h-28 w-full rounded-xl border border-white/10 bg-white/[0.04] px-3 py-3 text-sm text-white outline-none transition focus:border-white/30 focus:ring-2 focus:ring-white/10"
-                  />
-                </label>
+                  <label className="block space-y-2">
+                    <span className="text-sm font-medium text-slate-200">Description</span>
+                    <textarea
+                      value={description}
+                      onChange={(event) => setDescription(event.target.value)}
+                      className="min-h-28 w-full rounded-xl border border-white/10 bg-white/[0.04] px-3 py-3 text-sm text-white outline-none transition focus:border-white/30 focus:ring-2 focus:ring-white/10"
+                    />
+                  </label>
+                </fieldset>
               </div>
             </Card>
-            <Card className="rounded-lg border-red-400/20 p-6">
-              <h2 className="font-semibold text-red-200">Project lifecycle</h2>
-              <p className="mt-2 text-sm leading-6 text-slate-400">
-                Archive projects to freeze changes, restore them when work resumes, or delete
-                records that are no longer needed.
-              </p>
-              <div className="mt-4 flex flex-wrap gap-3">
-                {project.data.status === 'archived' ? (
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    onClick={() => setDangerAction('restore')}
-                  >
-                    <RotateCcw className="size-4" />
-                    Restore
-                  </Button>
-                ) : (
+            {canManage ? (
+              <Card className="rounded-lg border-red-400/20 p-6">
+                <h2 className="font-semibold text-red-200">Archive or delete</h2>
+                <p className="mt-2 text-sm leading-6 text-slate-400">
+                  Archiving makes the project read-only until you restore it. Deleting removes its
+                  board and every task for good.
+                </p>
+                <div className="mt-4 flex flex-wrap gap-3">
+                  {project.data.status === 'archived' ? (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      onClick={() => setDangerAction('restore')}
+                    >
+                      <RotateCcw className="size-4" />
+                      Restore
+                    </Button>
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="destructive"
+                      onClick={() => setDangerAction('archive')}
+                    >
+                      <Archive className="size-4" />
+                      Archive
+                    </Button>
+                  )}
                   <Button
                     type="button"
                     variant="destructive"
-                    onClick={() => setDangerAction('archive')}
+                    onClick={() => setDangerAction('delete')}
                   >
-                    <Archive className="size-4" />
-                    Archive
+                    <Trash2 className="size-4" />
+                    Delete
                   </Button>
-                )}
-                <Button
-                  type="button"
-                  variant="destructive"
-                  onClick={() => setDangerAction('delete')}
-                >
-                  <Trash2 className="size-4" />
-                  Delete
-                </Button>
-              </div>
-            </Card>
+                </div>
+              </Card>
+            ) : null}
           </div>
         ) : null}
       </div>

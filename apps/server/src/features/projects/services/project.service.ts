@@ -1,6 +1,5 @@
 import type { ProjectStatus, ProjectSummary, ProjectVisibility, WorkspaceRole } from '@pm/types';
 import type { Types } from 'mongoose';
-import { ActivityService } from '../../activity/services/activity.service.js';
 import { WorkspaceRepository } from '../../workspaces/repositories/workspace.repository.js';
 import { ConflictError, ForbiddenError, NotFoundError } from '../../../utils/app-error.js';
 import {
@@ -9,9 +8,8 @@ import {
 } from '../../../utils/workspace-access.js';
 import { realtimeService } from '../../../sockets/realtime.service.js';
 import { WorkspaceMemberModel } from '../../workspaces/models/workspace-member.model.js';
+import { BoardService } from '../../boards/services/board.service.js';
 import { notificationService } from '../../notifications/services/notification.service.js';
-import { auditLogService } from '../../ops/services/audit-log.service.js';
-import { entitlementService } from '../../billing/services/entitlement.service.js';
 import type { ProjectDocument } from '../models/project.model.js';
 import { ProjectRepository } from '../repositories/project.repository.js';
 import type { CreateProjectInput, UpdateProjectInput } from '../validation/project.validation.js';
@@ -22,7 +20,7 @@ export class ProjectService {
   public constructor(
     private readonly projects = new ProjectRepository(),
     private readonly workspaces = new WorkspaceRepository(),
-    private readonly activity = new ActivityService(),
+    private readonly boards = new BoardService(),
   ) {}
 
   public async createProject(
@@ -37,7 +35,6 @@ export class ProjectService {
       projectWriteRoles,
       'Project manager access required',
     );
-    await entitlementService.requireWithinLimit(workspaceId, 'projects');
     const existing = await this.projects.findByWorkspaceAndKey(workspaceId, input.key);
     if (existing) throw new ConflictError('Project key already exists in this workspace');
     const project = await this.projects.create({
@@ -52,12 +49,7 @@ export class ProjectService {
       ownerId: userId,
       createdBy: userId,
     });
-    await this.activity.record({
-      workspaceId,
-      actorId: userId,
-      event: 'project.created',
-      metadata: { projectId: project.id, key: project.key, name: project.name },
-    });
+    await this.boards.createBoard(project);
     const summary = this.toProjectSummary(project);
     realtimeService.emitMutation({
       resource: 'project',
@@ -113,12 +105,6 @@ export class ProjectService {
     this.ensureActive(project);
     const updated = await this.projects.update(projectId, input);
     if (!updated) throw new NotFoundError('Project not found');
-    await this.activity.record({
-      workspaceId: project.workspaceId,
-      actorId: userId,
-      event: 'project.updated',
-      metadata: { projectId: project.id, fields: Object.keys(input) },
-    });
     const summary = this.toProjectSummary(updated);
     realtimeService.emitMutation({
       resource: 'project',
@@ -142,12 +128,6 @@ export class ProjectService {
       archivedAt: new Date(),
     });
     if (!updated) throw new NotFoundError('Project not found');
-    await this.activity.record({
-      workspaceId: project.workspaceId,
-      actorId: userId,
-      event: 'project.archived',
-      metadata: { projectId: project.id, key: project.key },
-    });
     const summary = this.toProjectSummary(updated);
     realtimeService.emitMutation({
       resource: 'project',
@@ -171,12 +151,6 @@ export class ProjectService {
       archivedAt: null,
     });
     if (!updated) throw new NotFoundError('Project not found');
-    await this.activity.record({
-      workspaceId: project.workspaceId,
-      actorId: userId,
-      event: 'project.restored',
-      metadata: { projectId: project.id, key: project.key },
-    });
     const summary = this.toProjectSummary(updated);
     realtimeService.emitMutation({
       resource: 'project',
@@ -191,21 +165,7 @@ export class ProjectService {
 
   public async deleteProject(projectId: Types.ObjectId, userId: Types.ObjectId): Promise<void> {
     const project = await this.requireProjectWriteAccess(projectId, userId);
-    await this.projects.delete(projectId);
-    await this.activity.record({
-      workspaceId: project.workspaceId,
-      actorId: userId,
-      event: 'project.deleted',
-      metadata: { projectId: project.id, key: project.key, name: project.name },
-    });
-    await auditLogService.record({
-      actorId: userId,
-      workspaceId: project.workspaceId,
-      targetType: 'project',
-      targetId: project.id,
-      action: 'project.deleted',
-      metadata: { key: project.key, name: project.name },
-    });
+    await this.projects.deleteWithContents(projectId);
     realtimeService.emitMutation({
       resource: 'project',
       action: 'deleted',

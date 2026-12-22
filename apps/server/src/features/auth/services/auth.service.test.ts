@@ -25,10 +25,6 @@ class UnconfiguredEmailService implements EmailSender {
     await Promise.resolve();
   }
 
-  public async sendNotification(): Promise<void> {
-    await Promise.resolve();
-  }
-
   public isConfigured(): boolean {
     return false;
   }
@@ -114,7 +110,7 @@ describe('Authentication flows', () => {
       .expect(200);
   });
 
-  it('reports missing email configuration for password reset in development', async () => {
+  it('does not block password reset when email is not configured', async () => {
     const previousNodeEnv = env.NODE_ENV;
     env.NODE_ENV = 'development';
     try {
@@ -125,9 +121,7 @@ describe('Authentication flows', () => {
       });
       const service = new AuthService(undefined, undefined, new UnconfiguredEmailService());
 
-      await expect(service.forgotPassword({ email: 'ada@example.com' })).rejects.toThrow(
-        'Email service is not configured',
-      );
+      await expect(service.forgotPassword({ email: 'ada@example.com' })).resolves.toBeUndefined();
     } finally {
       env.NODE_ENV = previousNodeEnv;
     }

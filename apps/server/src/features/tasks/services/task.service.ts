@@ -1,13 +1,11 @@
 import type {
   SubtaskSummary,
-  TaskListSummary,
   TaskPriority,
   TaskStatus,
   TaskSummary,
   WorkspaceRole,
 } from '@pm/types';
 import { Types } from 'mongoose';
-import { ActivityService } from '../../activity/services/activity.service.js';
 import type { BoardDocument } from '../../boards/models/board.model.js';
 import type { ColumnDocument } from '../../boards/models/column.model.js';
 import { BoardRepository, ColumnRepository } from '../../boards/repositories/board.repository.js';
@@ -20,9 +18,6 @@ import {
 } from '../../../utils/workspace-access.js';
 import { realtimeService } from '../../../sockets/realtime.service.js';
 import { notificationService } from '../../notifications/services/notification.service.js';
-import { automationService } from '../../automations/services/automation.service.js';
-import { webhookService } from '../../ops/services/webhook.service.js';
-import { auditLogService } from '../../ops/services/audit-log.service.js';
 import type { SubtaskDocument } from '../models/subtask.model.js';
 import type { TaskDocument } from '../models/task.model.js';
 import { SubtaskRepository, TaskRepository } from '../repositories/task.repository.js';
@@ -30,8 +25,6 @@ import { TaskActivityRepository } from '../repositories/task-collaboration.repos
 import type {
   CreateSubtaskInput,
   CreateTaskInput,
-  BulkUpdateTasksInput,
-  ListTasksQuery,
   ReorderTasksInput,
   UpdateSubtaskInput,
   UpdateTaskInput,
@@ -47,7 +40,6 @@ export class TaskService {
     private readonly columns = new ColumnRepository(),
     private readonly projects = new ProjectRepository(),
     private readonly workspaces = new WorkspaceRepository(),
-    private readonly activity = new ActivityService(),
     private readonly taskActivity = new TaskActivityRepository(),
   ) {}
 
@@ -58,7 +50,8 @@ export class TaskService {
   ): Promise<TaskSummary> {
     const { board, column } = await this.requireColumnWriteAccess(columnId, userId);
     this.ensureColumnActive(column);
-    const project = await this.requireProject(board.projectId);
+    await this.requireProject(board.projectId);
+    await this.requireAssignableMembers(board.workspaceId, input.assigneeIds);
     const order = await this.tasks.nextOrder(columnId);
     const task = await this.tasks.create({
       workspaceId: board.workspaceId,
@@ -74,16 +67,7 @@ export class TaskService {
       reporterId: userId,
       labels: input.labels,
       dueDate: input.dueDate ? new Date(input.dueDate) : null,
-      startDate: input.startDate ? new Date(input.startDate) : null,
-      estimate: input.estimate ?? null,
-      coverImage: input.coverImage ?? null,
       createdBy: userId,
-    });
-    await this.activity.record({
-      workspaceId: board.workspaceId,
-      actorId: userId,
-      event: 'task.created',
-      metadata: { taskId: task.id, projectId: project.id, boardId: board.id, columnId: column.id },
     });
     await this.recordTaskActivity(task, userId, 'task.created', { title: task.title });
     await Promise.all(
@@ -110,23 +94,6 @@ export class TaskService {
       actorId: userId.toString(),
       data: summary,
     });
-    automationService.runInBackground({
-      workspaceId: task.workspaceId,
-      actorId: userId,
-      trigger: 'task_created',
-      taskId: task._id,
-      fields: {
-        title: task.title,
-        status: task.status,
-        priority: task.priority,
-        columnId: task.columnId.toString(),
-      },
-    });
-    void webhookService.emit({
-      workspaceId: task.workspaceId,
-      event: 'task.created',
-      payload: { task: summary, actorId: userId.toString() },
-    });
     return summary;
   }
 
@@ -136,58 +103,6 @@ export class TaskService {
     await this.requireBoardAccess(column.boardId, userId);
     const tasks = await this.tasks.listByColumn(columnId);
     return tasks.map((task) => this.toTaskSummary(task));
-  }
-
-  public async listAdvancedTasks(
-    userId: Types.ObjectId,
-    query: ListTasksQuery,
-  ): Promise<TaskListSummary> {
-    if (query.workspaceId)
-      await requireWorkspaceMembership(
-        this.workspaces,
-        new Types.ObjectId(query.workspaceId),
-        userId,
-      );
-    if (query.boardId) await this.requireBoardAccess(new Types.ObjectId(query.boardId), userId);
-
-    const workspaceIds = query.workspaceId
-      ? undefined
-      : (await this.workspaces.listActiveMemberships(userId)).map(
-          (membership) => membership.workspaceId,
-        );
-    const result = await this.tasks.list({
-      page: query.page,
-      limit: query.limit,
-      sort: query.sort,
-      direction: query.direction,
-      ...(query.workspaceId ? { workspaceId: new Types.ObjectId(query.workspaceId) } : {}),
-      ...(workspaceIds ? { workspaceIds } : {}),
-      ...(query.projectId ? { projectId: new Types.ObjectId(query.projectId) } : {}),
-      ...(query.boardId ? { boardId: new Types.ObjectId(query.boardId) } : {}),
-      ...(query.columnId ? { columnId: new Types.ObjectId(query.columnId) } : {}),
-      ...(query.status ? { status: query.status } : {}),
-      ...(query.priority ? { priority: query.priority } : {}),
-      ...(query.assigneeId ? { assigneeId: new Types.ObjectId(query.assigneeId) } : {}),
-      ...(query.reporterId ? { reporterId: new Types.ObjectId(query.reporterId) } : {}),
-      ...(query.createdBy ? { createdBy: new Types.ObjectId(query.createdBy) } : {}),
-      ...(query.watchingUserId ? { watchingUserId: new Types.ObjectId(query.watchingUserId) } : {}),
-      ...(query.labels?.length ? { labels: query.labels } : {}),
-      ...(query.search ? { search: query.search } : {}),
-      ...(query.archived !== undefined ? { archived: query.archived } : { archived: false }),
-      ...(query.dueFrom ? { dueFrom: new Date(query.dueFrom) } : {}),
-      ...(query.dueTo ? { dueTo: new Date(query.dueTo) } : {}),
-      ...(query.createdFrom ? { createdFrom: new Date(query.createdFrom) } : {}),
-      ...(query.createdTo ? { createdTo: new Date(query.createdTo) } : {}),
-      ...(query.updatedFrom ? { updatedFrom: new Date(query.updatedFrom) } : {}),
-      ...(query.updatedTo ? { updatedTo: new Date(query.updatedTo) } : {}),
-    });
-    return {
-      items: result.items.map((task) => this.toTaskSummary(task)),
-      page: query.page,
-      limit: query.limit,
-      total: result.total,
-      hasMore: query.page * query.limit < result.total,
-    };
   }
 
   public async getTask(taskId: Types.ObjectId, userId: Types.ObjectId): Promise<TaskSummary> {
@@ -202,6 +117,14 @@ export class TaskService {
   ): Promise<TaskSummary> {
     const task = await this.requireTaskWriteAccess(taskId, userId);
     this.ensureTaskActive(task);
+    if (input.assigneeIds) {
+      // Only new assignees are checked, so tasks still held by someone who left stay editable.
+      const current = new Set(task.assigneeIds.map((id) => id.toString()));
+      await this.requireAssignableMembers(
+        task.workspaceId,
+        input.assigneeIds.filter((id) => !current.has(id)),
+      );
+    }
     const update = this.toTaskUpdate(input);
 
     if (input.columnId && input.columnId !== task.columnId.toString()) {
@@ -217,12 +140,6 @@ export class TaskService {
 
     const updated = await this.tasks.update(taskId, update);
     if (!updated) throw new NotFoundError('Task not found');
-    await this.activity.record({
-      workspaceId: task.workspaceId,
-      actorId: userId,
-      event: 'task.updated',
-      metadata: { taskId: task.id, fields: Object.keys(input) },
-    });
     await this.recordTaskActivity(updated, userId, 'task.updated', { fields: Object.keys(input) });
     if (input.assigneeIds !== undefined) {
       const previous = new Set(task.assigneeIds.map((id) => id.toString()));
@@ -267,37 +184,6 @@ export class TaskService {
       actorId: userId.toString(),
       data: summary,
     });
-    automationService.runInBackground({
-      workspaceId: updated.workspaceId,
-      actorId: userId,
-      trigger:
-        input.status === 'done' ? 'task_completed' : input.columnId ? 'task_moved' : 'task_updated',
-      taskId: updated._id,
-      fields: {
-        title: updated.title,
-        status: updated.status,
-        priority: updated.priority,
-        columnId: updated.columnId.toString(),
-        assigneeIds: updated.assigneeIds.map((id) => id.toString()),
-      },
-    });
-    if (input.assigneeIds !== undefined) {
-      automationService.runInBackground({
-        workspaceId: updated.workspaceId,
-        actorId: userId,
-        trigger: 'task_assigned',
-        taskId: updated._id,
-        fields: {
-          title: updated.title,
-          assigneeIds: updated.assigneeIds.map((id) => id.toString()),
-        },
-      });
-    }
-    void webhookService.emit({
-      workspaceId: updated.workspaceId,
-      event: 'task.updated',
-      payload: { task: summary, actorId: userId.toString(), fields: Object.keys(input) },
-    });
     return summary;
   }
 
@@ -306,21 +192,7 @@ export class TaskService {
     if (task.archived) return this.toTaskSummary(task);
     const updated = await this.tasks.update(taskId, { archived: true, status: 'archived' });
     if (!updated) throw new NotFoundError('Task not found');
-    await this.activity.record({
-      workspaceId: task.workspaceId,
-      actorId: userId,
-      event: 'task.archived',
-      metadata: { taskId: task.id, boardId: task.boardId.toString() },
-    });
     await this.recordTaskActivity(updated, userId, 'task.archived', {});
-    await auditLogService.record({
-      actorId: userId,
-      workspaceId: updated.workspaceId,
-      targetType: 'task',
-      targetId: updated.id,
-      action: 'task.deleted',
-      metadata: { archived: true, title: updated.title, boardId: updated.boardId.toString() },
-    });
     await Promise.all(
       updated.assigneeIds.map((assigneeId) =>
         notificationService.create({
@@ -345,11 +217,6 @@ export class TaskService {
       actorId: userId.toString(),
       data: summary,
     });
-    void webhookService.emit({
-      workspaceId: updated.workspaceId,
-      event: 'task.deleted',
-      payload: { task: summary, actorId: userId.toString(), archived: true },
-    });
     return summary;
   }
 
@@ -358,12 +225,6 @@ export class TaskService {
     if (!task.archived) return this.toTaskSummary(task);
     const updated = await this.tasks.update(taskId, { archived: false, status: 'open' });
     if (!updated) throw new NotFoundError('Task not found');
-    await this.activity.record({
-      workspaceId: task.workspaceId,
-      actorId: userId,
-      event: 'task.restored',
-      metadata: { taskId: task.id, boardId: task.boardId.toString() },
-    });
     await this.recordTaskActivity(updated, userId, 'task.restored', {});
     await Promise.all(
       updated.assigneeIds.map((assigneeId) =>
@@ -431,15 +292,13 @@ export class TaskService {
         }),
       ),
     );
-    await this.activity.record({
-      workspaceId: board.workspaceId,
-      actorId: userId,
-      event: 'task.reordered',
-      metadata: { boardId: board.id, columns: input.columns },
-    });
     const reordered = await this.tasks.listByBoard(board._id);
+    const previousColumns = new Map(boardTasks.map((task) => [task.id, task.columnId.toString()]));
+    const moved = reordered.filter(
+      (task) => previousColumns.get(task.id) !== task.columnId.toString(),
+    );
     await Promise.all(
-      reordered.map((task) =>
+      moved.map((task) =>
         this.recordTaskActivity(task, userId, 'task.moved', {
           columnId: task.columnId.toString(),
           order: task.order,
@@ -447,7 +306,7 @@ export class TaskService {
       ),
     );
     await Promise.all(
-      reordered.flatMap((task) =>
+      moved.flatMap((task) =>
         task.assigneeIds.map((assigneeId) =>
           notificationService.create({
             userId: assigneeId,
@@ -474,57 +333,6 @@ export class TaskService {
     return summaries;
   }
 
-  public async bulkUpdateTasks(
-    userId: Types.ObjectId,
-    input: BulkUpdateTasksInput,
-  ): Promise<TaskSummary[]> {
-    const taskIds = input.taskIds.map((taskId) => new Types.ObjectId(taskId));
-    const tasks = await Promise.all(
-      taskIds.map((taskId) => this.requireTaskWriteAccess(taskId, userId)),
-    );
-    tasks.forEach((task) => this.ensureTaskActive(task));
-    const firstBoardId = tasks[0]?.boardId.toString();
-    if (input.columnId) {
-      const column = await this.columns.findById(new Types.ObjectId(input.columnId));
-      if (!column) throw new NotFoundError('Column not found');
-      if (column.boardId.toString() !== firstBoardId) {
-        throw new BadRequestError('Bulk move column must belong to the selected board');
-      }
-      this.ensureColumnActive(column);
-    }
-    if (input.columnId && tasks.some((task) => task.boardId.toString() !== firstBoardId)) {
-      throw new BadRequestError('Bulk column moves must target tasks from one board');
-    }
-
-    const update = this.toTaskUpdate(input);
-    if (input.archived !== undefined) {
-      update.archived = input.archived;
-      if (input.archived) update.status = 'archived';
-      else if (input.status === undefined) update.status = 'open';
-    }
-    if (input.columnId) update.columnId = new Types.ObjectId(input.columnId);
-    const updated = await this.tasks.bulkUpdate(taskIds, update);
-    await Promise.all(
-      updated.map((task) =>
-        this.recordTaskActivity(task, userId, 'task.bulk_updated', { fields: Object.keys(input) }),
-      ),
-    );
-    const summaries = updated.map((task) => this.toTaskSummary(task));
-    summaries.forEach((summary) =>
-      realtimeService.emitMutation({
-        resource: 'task',
-        action: 'updated',
-        workspaceId: summary.workspaceId,
-        projectId: summary.projectId,
-        boardId: summary.boardId,
-        taskId: summary.id,
-        actorId: userId.toString(),
-        data: summary,
-      }),
-    );
-    return summaries;
-  }
-
   public async deleteTask(taskId: Types.ObjectId, userId: Types.ObjectId): Promise<void> {
     await this.archiveTask(taskId, userId);
   }
@@ -543,12 +351,7 @@ export class TaskService {
       completed: input.completed,
       order,
     });
-    await this.activity.record({
-      workspaceId: task.workspaceId,
-      actorId: userId,
-      event: 'subtask.created',
-      metadata: { taskId: task.id, subtaskId: subtask.id },
-    });
+    this.emitSubtaskChange(task, userId);
     return this.toSubtaskSummary(subtask);
   }
 
@@ -566,28 +369,40 @@ export class TaskService {
     userId: Types.ObjectId,
     input: UpdateSubtaskInput,
   ): Promise<SubtaskSummary> {
-    const { task, subtask } = await this.requireSubtaskWriteAccess(subtaskId, userId);
+    const { task } = await this.requireSubtaskWriteAccess(subtaskId, userId);
     this.ensureTaskActive(task);
     const updated = await this.subtasks.update(subtaskId, input);
     if (!updated) throw new NotFoundError('Subtask not found');
-    await this.activity.record({
-      workspaceId: task.workspaceId,
-      actorId: userId,
-      event: 'subtask.updated',
-      metadata: { taskId: task.id, subtaskId: subtask.id, fields: Object.keys(input) },
-    });
+    this.emitSubtaskChange(task, userId);
     return this.toSubtaskSummary(updated);
   }
 
   public async deleteSubtask(subtaskId: Types.ObjectId, userId: Types.ObjectId): Promise<void> {
-    const { task, subtask } = await this.requireSubtaskWriteAccess(subtaskId, userId);
+    const { task } = await this.requireSubtaskWriteAccess(subtaskId, userId);
     await this.subtasks.delete(subtaskId);
-    await this.activity.record({
-      workspaceId: task.workspaceId,
-      actorId: userId,
-      event: 'subtask.deleted',
-      metadata: { taskId: task.id, subtaskId: subtask.id },
+    this.emitSubtaskChange(task, userId);
+  }
+
+  private emitSubtaskChange(task: TaskDocument, userId: Types.ObjectId): void {
+    realtimeService.emitMutation({
+      resource: 'task',
+      action: 'updated',
+      workspaceId: task.workspaceId.toString(),
+      projectId: task.projectId.toString(),
+      boardId: task.boardId.toString(),
+      taskId: task.id,
+      actorId: userId.toString(),
     });
+  }
+
+  private async requireAssignableMembers(
+    workspaceId: Types.ObjectId,
+    assigneeIds: string[],
+  ): Promise<void> {
+    const unique = [...new Set(assigneeIds)].map((id) => new Types.ObjectId(id));
+    const members = await this.workspaces.filterActiveMemberIds(workspaceId, unique);
+    if (members.length !== unique.length)
+      throw new BadRequestError('Assignees must be active members of this workspace');
   }
 
   private async requireProject(projectId: Types.ObjectId) {
@@ -613,7 +428,6 @@ export class TaskService {
     userId: Types.ObjectId,
   ): Promise<BoardDocument> {
     const board = await this.requireBoardAccess(boardId, userId);
-    this.ensureBoardActive(board);
     await requireWorkspaceRole(
       this.workspaces,
       board.workspaceId,
@@ -664,10 +478,6 @@ export class TaskService {
     return { task, subtask };
   }
 
-  private ensureBoardActive(board: BoardDocument): void {
-    if (board.archived) throw new ForbiddenError('Archived boards cannot be modified');
-  }
-
   private ensureColumnActive(column: ColumnDocument): void {
     if (column.archived) throw new ForbiddenError('Archived columns cannot be modified');
   }
@@ -676,25 +486,17 @@ export class TaskService {
     if (task.archived) throw new ForbiddenError('Archived tasks cannot be modified');
   }
 
-  private toTaskUpdate(input: UpdateTaskInput | BulkUpdateTasksInput): Record<string, unknown> {
+  private toTaskUpdate(input: UpdateTaskInput): Record<string, unknown> {
     const update: Record<string, unknown> = {};
-    if ('title' in input && input.title !== undefined) update.title = input.title;
-    if ('description' in input && input.description !== undefined)
-      update.description = input.description;
+    if (input.title !== undefined) update.title = input.title;
+    if (input.description !== undefined) update.description = input.description;
     if (input.priority !== undefined) update.priority = input.priority;
     if (input.status !== undefined) update.status = input.status;
     if (input.assigneeIds !== undefined)
       update.assigneeIds = input.assigneeIds.map((id) => new Types.ObjectId(id));
     if (input.labels !== undefined) update.labels = input.labels;
-    if (input.dueDate !== undefined) {
+    if (input.dueDate !== undefined)
       update.dueDate = input.dueDate ? new Date(input.dueDate) : null;
-      update.dueDateAutomationRunAt = null;
-    }
-    if (input.startDate !== undefined)
-      update.startDate = input.startDate ? new Date(input.startDate) : null;
-    if ('estimate' in input && input.estimate !== undefined) update.estimate = input.estimate;
-    if ('coverImage' in input && input.coverImage !== undefined)
-      update.coverImage = input.coverImage;
     if (input.status === 'archived') update.archived = true;
     return update;
   }
@@ -732,9 +534,6 @@ export class TaskService {
       reporterId: task.reporterId.toString(),
       labels: task.labels,
       dueDate: task.dueDate?.toISOString() ?? null,
-      startDate: task.startDate?.toISOString() ?? null,
-      estimate: task.estimate ?? null,
-      coverImage: task.coverImage ?? null,
       archived: task.archived,
       createdBy: task.createdBy.toString(),
       createdAt: task.createdAt.toISOString(),

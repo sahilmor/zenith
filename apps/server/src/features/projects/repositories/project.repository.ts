@@ -1,4 +1,11 @@
 import type { Types } from 'mongoose';
+import { BoardModel } from '../../boards/models/board.model.js';
+import { ColumnModel } from '../../boards/models/column.model.js';
+import { NotificationModel } from '../../notifications/models/notification.model.js';
+import { CommentModel } from '../../tasks/models/comment.model.js';
+import { SubtaskModel } from '../../tasks/models/subtask.model.js';
+import { TaskActivityModel } from '../../tasks/models/task-activity.model.js';
+import { TaskModel } from '../../tasks/models/task.model.js';
 import { ProjectModel, type ProjectDocument } from '../models/project.model.js';
 
 export class ProjectRepository {
@@ -43,7 +50,21 @@ export class ProjectRepository {
     }).exec() as Promise<ProjectDocument | null>;
   }
 
-  public async delete(projectId: Types.ObjectId): Promise<ProjectDocument | null> {
-    return ProjectModel.findByIdAndDelete(projectId).exec() as Promise<ProjectDocument | null>;
+  /** Contents go first, so a failed delete can simply be run again. */
+  public async deleteWithContents(projectId: Types.ObjectId): Promise<void> {
+    const [taskIds, boardIds] = await Promise.all([
+      TaskModel.distinct('_id', { projectId }),
+      BoardModel.distinct('_id', { projectId }),
+    ]);
+    await Promise.all([
+      SubtaskModel.deleteMany({ taskId: { $in: taskIds } }),
+      CommentModel.deleteMany({ taskId: { $in: taskIds } }),
+      TaskActivityModel.deleteMany({ projectId }),
+      NotificationModel.deleteMany({ projectId }),
+      ColumnModel.deleteMany({ boardId: { $in: boardIds } }),
+    ]);
+    await TaskModel.deleteMany({ projectId });
+    await BoardModel.deleteMany({ projectId });
+    await ProjectModel.deleteOne({ _id: projectId });
   }
 }

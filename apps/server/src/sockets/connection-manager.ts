@@ -59,7 +59,7 @@ export class ConnectionManager {
     return true;
   }
 
-  public leave(socket: AuthenticatedSocket, room: string): boolean {
+  public leave(socket: { readonly id: string }, room: string): boolean {
     const socketRooms = this.roomsBySocket.get(socket.id);
     if (!socketRooms?.delete(room)) return false;
 

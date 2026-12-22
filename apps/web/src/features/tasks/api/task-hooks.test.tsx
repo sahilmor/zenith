@@ -3,13 +3,7 @@ import { renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiRequest } from '@/lib/api/client';
-import {
-  taskKeys,
-  useBulkUpdateTasks,
-  useCreateTask,
-  useReorderTasks,
-  useTaskList,
-} from './task-hooks';
+import { taskKeys, useCreateTask, useReorderTasks } from './task-hooks';
 import type { Task } from '../types';
 
 vi.mock('@/lib/api/client', () => ({
@@ -33,9 +27,6 @@ const makeTask = (id: string, columnId: string, order: number): Task => ({
   reporterId: 'user',
   labels: [],
   dueDate: null,
-  startDate: null,
-  estimate: null,
-  coverImage: null,
   archived: false,
   createdBy: 'user',
   createdAt: '2026-01-01T00:00:00.000Z',
@@ -66,42 +57,6 @@ describe('task hooks', () => {
     expect(mockedApiRequest).toHaveBeenCalledWith('/api/columns/todo/tasks', {
       method: 'POST',
       body: { title: 'Ship board', priority: 'high' },
-    });
-  });
-
-  it('lists advanced tasks with filters', async () => {
-    mockedApiRequest.mockResolvedValueOnce({
-      items: [makeTask('task-1', 'todo', 0)],
-      page: 1,
-      limit: 50,
-      total: 1,
-      hasMore: false,
-    });
-    const { wrapper } = createWrapper();
-
-    const { result } = renderHook(
-      () => useTaskList({ workspaceId: 'workspace', priority: 'urgent', labels: ['launch'] }),
-      { wrapper },
-    );
-
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(mockedApiRequest).toHaveBeenCalledWith(
-      '/api/tasks?workspaceId=workspace&priority=urgent&labels=launch',
-    );
-  });
-
-  it('bulk-updates tasks and invalidates task caches', async () => {
-    mockedApiRequest.mockResolvedValueOnce([makeTask('task-1', 'todo', 0)]);
-    const { queryClient, wrapper } = createWrapper();
-    queryClient.setQueryData(taskKeys.byColumn('todo'), [makeTask('task-1', 'todo', 0)]);
-
-    const { result } = renderHook(() => useBulkUpdateTasks(), { wrapper });
-    result.current.mutate({ taskIds: ['task-1'], priority: 'high' });
-
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(mockedApiRequest).toHaveBeenCalledWith('/api/tasks/bulk', {
-      method: 'PATCH',
-      body: { taskIds: ['task-1'], priority: 'high' },
     });
   });
 

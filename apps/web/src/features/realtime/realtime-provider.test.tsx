@@ -112,6 +112,24 @@ describe('RealtimeProvider', () => {
         true,
       ),
     );
+    // A project event leaves unrelated data alone.
+    expect(queryClient.getQueryState(workspaceKeys.detail('workspace-1'))?.isInvalidated).toBe(
+      false,
+    );
+  });
+
+  it('refetches everything after reconnecting, as events were missed meanwhile', async () => {
+    const queryClient = new QueryClient();
+    queryClient.setQueryData(workspaceKeys.detail('workspace-1'), { id: 'workspace-1' });
+    render(wrapper(queryClient, <RealtimeProvider>Ready</RealtimeProvider>));
+    await waitFor(() => expect(socketState.socket).not.toBeNull());
+    expect(queryClient.getQueryState(workspaceKeys.detail('workspace-1'))?.isInvalidated).toBe(
+      false,
+    );
+
+    socketState.socket?.emitServer('disconnect');
+    socketState.socket?.emitServer('connect');
+
     expect(queryClient.getQueryState(workspaceKeys.detail('workspace-1'))?.isInvalidated).toBe(
       true,
     );

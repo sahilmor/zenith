@@ -27,7 +27,6 @@ import {
   flattenTasksByColumn,
   groupTasksByColumn,
   moveTaskInColumns,
-  toReorderColumnsInput,
   type TasksByColumn,
 } from '../dnd/task-ordering';
 import type { Task } from '../types';
@@ -37,7 +36,8 @@ interface KanbanBoardProps {
   boardId: string;
   columns: BoardColumn[];
   tasks: Task[];
-  disabled: boolean;
+  canEdit: boolean;
+  canManage: boolean;
   onCreateTask: (columnId: string) => void;
   onOpenTask: (task: Task) => void;
   onRenameColumn: (columnId: string, name: string) => void;
@@ -48,7 +48,8 @@ interface KanbanBoardProps {
 interface KanbanColumnProps {
   column: BoardColumn;
   tasks: Task[];
-  disabled: boolean;
+  canEdit: boolean;
+  canManage: boolean;
   onCreateTask: (columnId: string) => void;
   onOpenTask: (task: Task) => void;
   onRenameColumn: (columnId: string, name: string) => void;
@@ -58,7 +59,8 @@ interface KanbanColumnProps {
 function KanbanColumn({
   column,
   tasks,
-  disabled,
+  canEdit,
+  canManage,
   onCreateTask,
   onOpenTask,
   onRenameColumn,
@@ -67,8 +69,11 @@ function KanbanColumn({
   const { setNodeRef, isOver } = useDroppable({
     id: column.id,
     data: { type: 'column', columnId: column.id },
-    disabled: Boolean(disabled),
+    disabled: !canEdit,
   });
+
+  // ponytail: goes by the column's name; add a "done" setting if teams rename it.
+  const isDone = /^(done|completed?)$/i.test(column.name);
 
   return (
     <Card
@@ -78,28 +83,42 @@ function KanbanColumn({
       <div className="flex items-start justify-between gap-3 px-1">
         <div className="min-w-0">
           <input
-            value={column.name}
-            disabled={disabled || column.archived}
-            onChange={(event) => onRenameColumn(column.id, event.target.value)}
-            className="w-full bg-transparent text-sm font-semibold text-white outline-none disabled:text-slate-500"
-            aria-label={`Rename ${column.name}`}
+            // Remounts when the name changes elsewhere; saved once, on Enter or on leaving the field.
+            key={column.name}
+            defaultValue={column.name}
+            readOnly={!canManage}
+            maxLength={80}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') event.currentTarget.blur();
+            }}
+            onBlur={(event) => {
+              const name = event.target.value.trim();
+              if (name === column.name) return;
+              if (name.length < 2) event.target.value = column.name;
+              else onRenameColumn(column.id, name);
+            }}
+            className="w-full bg-transparent text-sm font-semibold text-[var(--app-text)] outline-none"
+            aria-label={canManage ? `Rename ${column.name}` : column.name}
           />
           <p className="mt-1 text-xs text-slate-500">
             {tasks.length} {tasks.length === 1 ? 'task' : 'tasks'}
             {column.limit ? ` / ${column.limit}` : ''}
           </p>
         </div>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="size-8"
-          onClick={() => onArchiveColumn(column.id)}
-          disabled={disabled || column.archived}
-          aria-label="Archive column"
-        >
-          <Trash2 className="size-4" />
-        </Button>
+        {canManage ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="size-8"
+            onClick={() => {
+              if (window.confirm(`Remove the column "${column.name}"?`)) onArchiveColumn(column.id);
+            }}
+            aria-label={`Remove column ${column.name}`}
+          >
+            <Trash2 className="size-4" />
+          </Button>
+        ) : null}
       </div>
       <SortableContext items={tasks.map((task) => task.id)} strategy={verticalListSortingStrategy}>
         <div
@@ -109,7 +128,13 @@ function KanbanColumn({
           }`}
         >
           {tasks.map((task) => (
-            <TaskCard key={task.id} task={task} onOpen={onOpenTask} />
+            <TaskCard
+              key={task.id}
+              task={task}
+              disabled={!canEdit}
+              done={isDone}
+              onOpen={onOpenTask}
+            />
           ))}
           {tasks.length === 0 ? (
             <div className="grid min-h-28 place-items-center rounded-lg border border-white/5 text-xs text-slate-500">
@@ -118,17 +143,18 @@ function KanbanColumn({
           ) : null}
         </div>
       </SortableContext>
-      <Button
-        type="button"
-        variant="secondary"
-        size="sm"
-        className="mt-3"
-        disabled={disabled || column.archived}
-        onClick={() => onCreateTask(column.id)}
-      >
-        <Plus className="size-4" />
-        Task
-      </Button>
+      {canEdit ? (
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          className="mt-3"
+          onClick={() => onCreateTask(column.id)}
+        >
+          <Plus className="size-4" />
+          Task
+        </Button>
+      ) : null}
     </Card>
   );
 }
@@ -137,14 +163,14 @@ export function KanbanBoard({
   boardId,
   columns,
   tasks,
-  disabled,
+  canEdit,
+  canManage,
   onCreateTask,
   onOpenTask,
   onRenameColumn,
   onArchiveColumn,
   onReorder,
 }: KanbanBoardProps) {
-  const isDisabled = Boolean(disabled);
   const activeColumns = useMemo(() => columns.filter((column) => !column.archived), [columns]);
   const [tasksByColumn, setTasksByColumn] = useState<TasksByColumn>(() =>
     groupTasksByColumn(activeColumns, tasks),
@@ -188,7 +214,12 @@ export function KanbanBoard({
     );
     if (next === tasksByColumn) return;
     setTasksByColumn(next);
-    onReorder(next);
+    // Only the columns this move touched, so a teammate's move elsewhere is not undone.
+    const from = findTaskLocation(tasksByColumn, activeId)?.columnId ?? destination.columnId;
+    onReorder({
+      [from]: next[from] ?? [],
+      [destination.columnId]: next[destination.columnId] ?? [],
+    });
   };
 
   return (
@@ -207,7 +238,8 @@ export function KanbanBoard({
             key={column.id}
             column={column}
             tasks={tasksByColumn[column.id] ?? []}
-            disabled={isDisabled}
+            canEdit={canEdit}
+            canManage={canManage}
             onCreateTask={onCreateTask}
             onOpenTask={onOpenTask}
             onRenameColumn={onRenameColumn}
@@ -225,5 +257,3 @@ export function KanbanBoard({
     </DndContext>
   );
 }
-
-export { toReorderColumnsInput };

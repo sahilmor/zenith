@@ -77,6 +77,19 @@ export class WorkspaceRepository {
     }).exec() as Promise<WorkspaceMemberDocument | null>;
   }
 
+  /** Returns the subset of `userIds` that are active members of the workspace. */
+  public async filterActiveMemberIds(
+    workspaceId: Types.ObjectId,
+    userIds: Types.ObjectId[],
+  ): Promise<Types.ObjectId[]> {
+    if (userIds.length === 0) return [];
+    return WorkspaceMemberModel.distinct('userId', {
+      workspaceId,
+      userId: { $in: userIds },
+      status: 'active',
+    }).exec() as Promise<Types.ObjectId[]>;
+  }
+
   public async findMemberById(memberId: Types.ObjectId): Promise<WorkspaceMemberDocument | null> {
     return WorkspaceMemberModel.findById(
       memberId,

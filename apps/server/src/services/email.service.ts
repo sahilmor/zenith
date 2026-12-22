@@ -1,6 +1,7 @@
 import nodemailer, { type Transporter } from 'nodemailer';
 import { env } from '../config/env.js';
 import { BadRequestError } from '../utils/app-error.js';
+import { logger } from '../utils/logger.js';
 
 interface InvitationEmailInput {
   to: string;
@@ -15,16 +16,9 @@ interface AuthEmailInput {
   url: string;
 }
 
-interface NotificationEmailInput {
-  to: string;
-  name: string;
-  title: string;
-  message: string;
-  actionUrl: string;
-}
-
 interface EmailMessage {
   to: string;
+  link: string;
   subject: string;
   text: string;
   html: string;
@@ -45,7 +39,6 @@ export interface EmailSender {
   sendWorkspaceInvitation(input: InvitationEmailInput): Promise<void>;
   sendEmailVerification(input: AuthEmailInput): Promise<void>;
   sendPasswordReset(input: AuthEmailInput): Promise<void>;
-  sendNotification(input: NotificationEmailInput): Promise<void>;
   isConfigured(): boolean;
 }
 
@@ -59,7 +52,7 @@ export class EmailService implements EmailSender {
       greeting: 'You have been invited',
       intro: `${input.invitedByName} invited you to join ${input.workspaceName} on Zenith.`,
       details: [
-        'Zenith brings projects, tasks, documents, reporting, and collaboration into one workspace.',
+        'Zenith is a shared task board that updates live for everyone on the team.',
         'Accept this invitation to join the workspace and start collaborating with your team.',
       ],
       ctaLabel: 'Accept invitation',
@@ -69,6 +62,7 @@ export class EmailService implements EmailSender {
     await this.send({
       to: input.to,
       subject: `Join ${input.workspaceName} on Zenith`,
+      link: input.acceptUrl,
       ...email,
     });
   }
@@ -91,6 +85,7 @@ export class EmailService implements EmailSender {
     await this.send({
       to: input.to,
       subject: 'Verify your Zenith email',
+      link: input.url,
       ...email,
     });
   }
@@ -112,24 +107,7 @@ export class EmailService implements EmailSender {
     await this.send({
       to: input.to,
       subject: 'Reset your Zenith password',
-      ...email,
-    });
-  }
-
-  public async sendNotification(input: NotificationEmailInput): Promise<void> {
-    const email = this.renderTemplate({
-      title: input.title,
-      preheader: input.message,
-      greeting: `Hi ${input.name}`,
-      intro: 'You have a new notification in Zenith.',
-      details: [input.message],
-      ctaLabel: 'View in Zenith',
-      ctaUrl: input.actionUrl,
-      footerNote: 'You can turn off email notifications anytime in your notification preferences.',
-    });
-    await this.send({
-      to: input.to,
-      subject: input.title,
+      link: input.url,
       ...email,
     });
   }
@@ -138,7 +116,17 @@ export class EmailService implements EmailSender {
     return this.hasSmtpConfig() || this.hasResendConfig();
   }
 
-  private async send(message: EmailMessage): Promise<void> {
+  private async send({ link, ...message }: EmailMessage): Promise<void> {
+    if (!this.isConfigured()) {
+      if (env.NODE_ENV === 'production') throw new BadRequestError('Email is not set up yet');
+      // Working locally without an email provider: print the link instead of sending it.
+      logger.warn('Email not sent, as no provider is set up. Open this link instead.', {
+        to: message.to,
+        subject: message.subject,
+        link,
+      });
+      return;
+    }
     if (this.hasSmtpConfig()) {
       this.assertSmtpSenderIsProviderCompatible();
       await this.getTransporter().sendMail({
@@ -151,7 +139,7 @@ export class EmailService implements EmailSender {
     await this.sendWithResend(message);
   }
 
-  private async sendWithResend(message: EmailMessage): Promise<void> {
+  private async sendWithResend(message: Omit<EmailMessage, 'link'>): Promise<void> {
     const response = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: {

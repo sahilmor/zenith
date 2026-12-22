@@ -1,25 +1,22 @@
 'use client';
 
-import Link from 'next/link';
 import { Bell } from 'lucide-react';
 import { Dropdown } from '@/components/ui/dropdown';
 import { useMarkAllAsRead, useNotifications, useUnreadCount } from '../api/notification-hooks';
 import { NotificationList } from './notification-list';
 
 export function NotificationBell() {
-  const notifications = useNotifications({ page: 1, limit: 6 });
+  const notifications = useNotifications();
   const unread = useUnreadCount();
   const markAll = useMarkAllAsRead();
   const count = unread.data?.count ?? 0;
 
   return (
     <Dropdown
+      label={count > 0 ? `Notifications, ${count} unread` : 'Notifications'}
       trigger={
         <span className="relative inline-flex">
-          <span
-            className="inline-flex size-10 items-center justify-center rounded-xl text-slate-300 transition hover:bg-white/10 hover:text-white"
-            aria-label="Notifications"
-          >
+          <span className="inline-flex size-10 items-center justify-center rounded-xl text-slate-300 transition hover:bg-white/10 hover:text-white">
             <span className="sr-only">Notifications</span>
             <Bell className="size-4" />
           </span>
@@ -45,16 +42,12 @@ export function NotificationBell() {
         {notifications.isLoading ? (
           <p className="px-2 py-6 text-sm text-slate-500">Loading notifications...</p>
         ) : (notifications.data?.items ?? []).length > 0 ? (
-          <NotificationList items={notifications.data?.items ?? []} compact />
+          <div className="app-scrollbar max-h-96 overflow-y-auto">
+            <NotificationList items={notifications.data?.items ?? []} />
+          </div>
         ) : (
           <p className="px-2 py-6 text-sm text-slate-500">No notifications yet.</p>
         )}
-        <Link
-          href="/dashboard/notifications"
-          className="mt-2 block rounded-lg px-3 py-2 text-center text-sm text-slate-300 hover:bg-white/10 hover:text-white"
-        >
-          View inbox
-        </Link>
       </div>
     </Dropdown>
   );

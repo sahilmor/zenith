@@ -1,89 +1,60 @@
-import type {
-  NotificationListSummary,
-  NotificationPreferencesSummary,
-  NotificationSummary,
-  NotificationType,
-} from '@pm/types';
-import { Types } from 'mongoose';
-import { env } from '../../../config/env.js';
-import { EmailService, type EmailSender } from '../../../services/email.service.js';
-import { ForbiddenError, NotFoundError } from '../../../utils/app-error.js';
-import { logger } from '../../../utils/logger.js';
+import type { NotificationListSummary, NotificationSummary, NotificationType } from '@pm/types';
+import type { Types } from 'mongoose';
 import { realtimeService } from '../../../sockets/realtime.service.js';
+import { NotFoundError } from '../../../utils/app-error.js';
 import { UserModel } from '../../users/models/user.model.js';
+import { WorkspaceRepository } from '../../workspaces/repositories/workspace.repository.js';
 import type { NotificationDocument } from '../models/notification.model.js';
-import type { NotificationPreferenceDocument } from '../models/notification-preference.model.js';
-import {
-  NotificationPreferenceRepository,
-  NotificationRepository,
-} from '../repositories/notification.repository.js';
+import { NotificationRepository } from '../repositories/notification.repository.js';
+import type { ListNotificationsQuery } from '../validation/notification.validation.js';
 import {
   createNotificationContent,
-  notificationCategoryForType,
   type NotificationFactoryInput,
 } from './notification-factory.js';
-import type {
-  ListNotificationsQuery,
-  UpdateNotificationPreferencesInput,
-} from '../validation/notification.validation.js';
 
 export interface CreateNotificationInput extends NotificationFactoryInput {
   readonly userId: Types.ObjectId;
-  readonly workspaceId?: Types.ObjectId | null;
+  readonly workspaceId: Types.ObjectId;
   readonly projectId?: Types.ObjectId | null;
   readonly taskId?: Types.ObjectId | null;
-  readonly actorId?: Types.ObjectId | null;
+  readonly actorId: Types.ObjectId;
   readonly metadata?: Record<string, unknown>;
 }
 
 export class NotificationService {
   public constructor(
     private readonly notifications = new NotificationRepository(),
-    private readonly preferences = new NotificationPreferenceRepository(),
-    private readonly email: EmailSender = new EmailService(),
+    private readonly workspaces = new WorkspaceRepository(),
   ) {}
 
   public async create(input: CreateNotificationInput): Promise<NotificationSummary | null> {
-    if (input.actorId?.equals(input.userId)) return null;
-    const preference = await this.preferences.getOrCreate(input.userId);
-    if (!this.categoryEnabled(preference, input.type)) return null;
-
-    const content = createNotificationContent(input);
-    let summary: NotificationSummary | null = null;
-
-    if (preference.inApp) {
-      const notification = await this.notifications.create({
-        userId: input.userId,
-        workspaceId: input.workspaceId ?? null,
-        projectId: input.projectId ?? null,
-        taskId: input.taskId ?? null,
-        actorId: input.actorId ?? null,
-        type: input.type,
-        title: content.title,
-        message: content.message,
-        metadata: input.metadata ?? {},
-      });
-      summary = this.toSummary(notification);
-      realtimeService.emitNotification({
-        workspaceId: summary.workspaceId ?? summary.userId,
-        recipientId: summary.userId,
-        actorId: summary.actorId ?? summary.userId,
-        type: this.toRealtimeType(summary.type),
-        ...(summary.taskId ? { taskId: summary.taskId } : {}),
-        message: summary.message,
-      });
-      await this.emitUnreadCount(input.userId);
+    if (input.actorId.equals(input.userId)) return null;
+    // Someone who left the workspace must not keep hearing about its work.
+    if (input.type !== 'workspace_invitation') {
+      const [member] = await this.workspaces.filterActiveMemberIds(input.workspaceId, [
+        input.userId,
+      ]);
+      if (!member) return null;
     }
 
-    if (preference.email) {
-      await this.sendEmailNotification(input.userId, content).catch((error: unknown) => {
-        logger.warn('Notification email failed to send', {
-          userId: input.userId.toString(),
-          error: error instanceof Error ? error.message : String(error),
-        });
-      });
-    }
-
+    const actor = await UserModel.findById(input.actorId).select('name').exec();
+    const content = createNotificationContent({
+      ...input,
+      ...(actor ? { actorName: actor.name } : {}),
+    });
+    const notification = await this.notifications.create({
+      userId: input.userId,
+      workspaceId: input.workspaceId,
+      projectId: input.projectId ?? null,
+      taskId: input.taskId ?? null,
+      actorId: input.actorId,
+      type: input.type,
+      title: content.title,
+      message: content.message,
+      metadata: input.metadata ?? {},
+    });
+    const summary = this.toSummary(notification);
+    realtimeService.emitNotification(summary);
     return summary;
   }
 
@@ -91,22 +62,13 @@ export class NotificationService {
     userId: Types.ObjectId,
     query: ListNotificationsQuery,
   ): Promise<NotificationListSummary> {
-    const result = await this.notifications.list({
-      userId,
-      page: query.page,
-      limit: query.limit,
-      sort: query.sort,
-      ...(query.workspaceId ? { workspaceId: new Types.ObjectId(query.workspaceId) } : {}),
-      ...(query.isRead !== undefined ? { isRead: query.isRead } : {}),
-      ...(query.type ? { type: query.type } : {}),
-      ...(query.search ? { search: query.search } : {}),
-    });
+    const { items, total } = await this.notifications.list(userId, query);
     return {
-      items: result.items.map((notification) => this.toSummary(notification)),
+      items: items.map((notification) => this.toSummary(notification)),
       page: query.page,
       limit: query.limit,
-      total: result.total,
-      hasMore: query.page * query.limit < result.total,
+      total,
+      hasMore: query.page * query.limit < total,
     };
   }
 
@@ -120,111 +82,16 @@ export class NotificationService {
   ): Promise<NotificationSummary> {
     const notification = await this.notifications.markRead(notificationId, userId);
     if (!notification) throw new NotFoundError('Notification not found');
-    await this.emitUnreadCount(userId);
-    realtimeService.emitMutation({
-      resource: 'notification',
-      action: 'updated',
-      workspaceId: notification.workspaceId?.toString() ?? userId.toString(),
-      actorId: userId.toString(),
-      data: this.toSummary(notification),
-    });
     return this.toSummary(notification);
   }
 
   public async markAllRead(userId: Types.ObjectId): Promise<{ updated: number }> {
-    const updated = await this.notifications.markAllRead(userId);
-    await this.emitUnreadCount(userId);
-    realtimeService.emitMutation({
-      resource: 'notification',
-      action: 'updated',
-      workspaceId: userId.toString(),
-      actorId: userId.toString(),
-      data: { allRead: true },
-    });
-    return { updated };
+    return { updated: await this.notifications.markAllRead(userId) };
   }
 
   public async deleteOne(userId: Types.ObjectId, notificationId: Types.ObjectId): Promise<void> {
-    const notification = await this.notifications.findById(notificationId);
-    if (!notification) throw new NotFoundError('Notification not found');
-    if (!notification.userId.equals(userId)) throw new ForbiddenError('Notification access denied');
-    await this.notifications.deleteOne(notificationId, userId);
-    await this.emitUnreadCount(userId);
-    realtimeService.emitMutation({
-      resource: 'notification',
-      action: 'deleted',
-      workspaceId: notification.workspaceId?.toString() ?? userId.toString(),
-      actorId: userId.toString(),
-      data: { notificationId: notification.id },
-    });
-  }
-
-  public async deleteAll(userId: Types.ObjectId): Promise<{ deleted: number }> {
-    const deleted = await this.notifications.deleteAll(userId);
-    await this.emitUnreadCount(userId);
-    realtimeService.emitMutation({
-      resource: 'notification',
-      action: 'deleted',
-      workspaceId: userId.toString(),
-      actorId: userId.toString(),
-      data: { allDeleted: true },
-    });
-    return { deleted };
-  }
-
-  public async getPreferences(userId: Types.ObjectId): Promise<NotificationPreferencesSummary> {
-    return this.toPreferenceSummary(await this.preferences.getOrCreate(userId));
-  }
-
-  public async updatePreferences(
-    userId: Types.ObjectId,
-    input: UpdateNotificationPreferencesInput,
-  ): Promise<NotificationPreferencesSummary> {
-    return this.toPreferenceSummary(await this.preferences.update(userId, { ...input }));
-  }
-
-  private categoryEnabled(
-    preference: NotificationPreferenceDocument,
-    type: NotificationType,
-  ): boolean {
-    const category = notificationCategoryForType(type);
-    return category === 'inApp' ? true : Boolean(preference[category]);
-  }
-
-  private async sendEmailNotification(
-    userId: Types.ObjectId,
-    content: { title: string; message: string },
-  ): Promise<void> {
-    if (!this.email.isConfigured()) return;
-    const user = await UserModel.findById(userId).exec();
-    if (!user) return;
-    await this.email.sendNotification({
-      to: user.email,
-      name: user.name,
-      title: content.title,
-      message: content.message,
-      actionUrl: `${env.APP_URL}/dashboard/notifications`,
-    });
-  }
-
-  private async emitUnreadCount(userId: Types.ObjectId): Promise<void> {
-    realtimeService.emitMutation({
-      resource: 'notification',
-      action: 'updated',
-      workspaceId: userId.toString(),
-      actorId: userId.toString(),
-      data: { unreadCount: await this.notifications.unreadCount(userId) },
-    });
-  }
-
-  private toRealtimeType(
-    type: NotificationType,
-  ): 'mention' | 'task_assignment' | 'task_completion' | 'comment_reply' | 'workspace_invitation' {
-    if (type === 'task_assigned' || type === 'task_unassigned') return 'task_assignment';
-    if (type === 'comment_reply') return 'comment_reply';
-    if (type === 'workspace_invitation') return 'workspace_invitation';
-    if (type === 'task_restored') return 'task_completion';
-    return 'mention';
+    const deleted = await this.notifications.deleteOne(notificationId, userId);
+    if (!deleted) throw new NotFoundError('Notification not found');
   }
 
   private toSummary(notification: NotificationDocument): NotificationSummary {
@@ -243,23 +110,6 @@ export class NotificationService {
       readAt: notification.readAt?.toISOString() ?? null,
       createdAt: notification.createdAt.toISOString(),
       updatedAt: notification.updatedAt.toISOString(),
-    };
-  }
-
-  private toPreferenceSummary(
-    preference: NotificationPreferenceDocument,
-  ): NotificationPreferencesSummary {
-    return {
-      userId: preference.userId.toString(),
-      inApp: preference.inApp,
-      email: preference.email,
-      assignments: preference.assignments,
-      comments: preference.comments,
-      mentions: preference.mentions,
-      dueDates: preference.dueDates,
-      workspace: preference.workspace,
-      createdAt: preference.createdAt.toISOString(),
-      updatedAt: preference.updatedAt.toISOString(),
     };
   }
 }

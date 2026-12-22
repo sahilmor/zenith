@@ -24,12 +24,7 @@ const taskSchema = new Schema(
     assigneeIds: [{ type: Schema.Types.ObjectId, ref: 'User' }],
     reporterId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     labels: [{ type: String, trim: true, maxlength: 40 }],
-    labelIds: [{ type: Schema.Types.ObjectId, ref: 'TaskLabel' }],
     dueDate: { type: Date, default: null },
-    dueDateAutomationRunAt: { type: Date, default: null },
-    startDate: { type: Date, default: null },
-    estimate: { type: Number, default: null, min: 0 },
-    coverImage: { type: String, default: null, trim: true },
     archived: { type: Boolean, default: false, index: true },
     createdBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
   },
@@ -37,7 +32,6 @@ const taskSchema = new Schema(
 );
 
 taskSchema.index({ columnId: 1, order: 1 });
-taskSchema.index({ dueDate: 1, dueDateAutomationRunAt: 1, archived: 1 });
 export type Task = InferSchemaType<typeof taskSchema>;
 export type TaskDocument = HydratedDocument<Task>;
 export const TaskModel = model<Task>('Task', taskSchema);

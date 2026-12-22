@@ -41,7 +41,13 @@ export function CreateColumnDialog({ open, boardId, onClose }: CreateColumnDialo
     <Dialog open={open} title="Create column" onClose={onClose}>
       <div className="space-y-4">
         <Input label="Name" value={name} onChange={(event) => setName(event.target.value)} />
-        <Input label="Color" value={color} onChange={(event) => setColor(event.target.value)} />
+        <Input
+          label="Color"
+          type="color"
+          className="w-20 p-1"
+          value={color}
+          onChange={(event) => setColor(event.target.value)}
+        />
         <Input
           label="WIP limit"
           type="number"

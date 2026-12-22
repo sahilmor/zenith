@@ -2,7 +2,6 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import { UserModel, type UserDocument } from '../../users/models/user.model.js';
-import { ActivityEventModel } from '../../activity/models/activity-event.model.js';
 import { WorkspaceInvitationModel } from '../models/workspace-invitation.model.js';
 import { WorkspaceMemberModel } from '../models/workspace-member.model.js';
 import { WorkspaceService } from './workspace.service.js';
@@ -19,10 +18,6 @@ class MockEmailService {
   }
 
   public async sendPasswordReset(): Promise<void> {
-    await Promise.resolve();
-  }
-
-  public async sendNotification(): Promise<void> {
     await Promise.resolve();
   }
 
@@ -57,7 +52,7 @@ describe('WorkspaceService', () => {
     await mongo.stop();
   });
 
-  it('creates a workspace with owner membership and activity', async () => {
+  it('creates a workspace with owner membership', async () => {
     const user = await createUser('owner@example.com');
     const service = new WorkspaceService();
 
@@ -70,12 +65,10 @@ describe('WorkspaceService', () => {
       workspaceId: workspace.id,
       userId: user._id,
     });
-    const activity = await ActivityEventModel.findOne({ workspaceId: workspace.id });
 
     expect(workspace.slug).toBe('design-team');
     expect(workspace.currentUserRole).toBe('owner');
     expect(membership?.role).toBe('owner');
-    expect(activity?.event).toBe('workspace.created');
   });
 
   it('generates numeric slug suffixes when names collide', async () => {
@@ -115,7 +108,7 @@ describe('WorkspaceService', () => {
     const owner = await createUser('owner@example.com', 'Owner User');
     const invitee = await createUser('invitee@example.com', 'Invitee User');
     const email = new MockEmailService();
-    const service = new WorkspaceService(undefined, undefined, undefined, email);
+    const service = new WorkspaceService(undefined, undefined, email);
     const workspace = await service.createWorkspace(owner._id, {
       name: 'Acme',
       visibility: 'private',
@@ -144,12 +137,66 @@ describe('WorkspaceService', () => {
     expect(membership?.status).toBe('active');
   });
 
+  it('lets only owners give, change or remove the owner role', async () => {
+    const owner = await createUser('owner@example.com');
+    const admin = await createUser('admin@example.com');
+    const service = new WorkspaceService(undefined, undefined, new MockEmailService());
+    const workspace = await service.createWorkspace(owner._id, {
+      name: 'Acme',
+      visibility: 'private',
+    });
+    const workspaceId = new mongoose.Types.ObjectId(workspace.id);
+    const adminMember = await WorkspaceMemberModel.create({
+      workspaceId,
+      userId: admin._id,
+      role: 'admin',
+      status: 'active',
+      joinedAt: new Date(),
+    });
+    const ownerMember = await WorkspaceMemberModel.findOne({ workspaceId, userId: owner._id });
+    if (!ownerMember) throw new Error('Expected owner membership');
+
+    await expect(
+      service.updateMemberRole(workspaceId, admin._id, adminMember._id, { role: 'owner' }),
+    ).rejects.toThrow('Only an owner can');
+    await expect(
+      service.updateMemberRole(workspaceId, admin._id, ownerMember._id, { role: 'member' }),
+    ).rejects.toThrow('Only an owner can');
+    await expect(service.removeMember(workspaceId, admin._id, ownerMember._id)).rejects.toThrow(
+      'Only an owner can',
+    );
+
+    const promoted = await service.updateMemberRole(workspaceId, owner._id, adminMember._id, {
+      role: 'owner',
+    });
+    expect(promoted.role).toBe('owner');
+  });
+
+  it('creates no invitation when the email cannot be sent', async () => {
+    const owner = await createUser('owner@example.com');
+    const email = new MockEmailService();
+    email.sendWorkspaceInvitation = () => Promise.reject(new Error('Mail server down'));
+    const service = new WorkspaceService(undefined, undefined, email);
+    const workspace = await service.createWorkspace(owner._id, {
+      name: 'Acme',
+      visibility: 'private',
+    });
+
+    await expect(
+      service.inviteMember(new mongoose.Types.ObjectId(workspace.id), owner._id, {
+        email: 'new@example.com',
+        role: 'member',
+      }),
+    ).rejects.toThrow('Mail server down');
+    expect(await WorkspaceInvitationModel.countDocuments()).toBe(0);
+  });
+
   it('previews invitations and rejects acceptance from a different signed-in email', async () => {
     const owner = await createUser('owner@example.com', 'Owner User');
     const invitee = await createUser('invitee@example.com', 'Invitee User');
     const otherUser = await createUser('other@example.com', 'Other User');
     const email = new MockEmailService();
-    const service = new WorkspaceService(undefined, undefined, undefined, email);
+    const service = new WorkspaceService(undefined, undefined, email);
     const workspace = await service.createWorkspace(owner._id, {
       name: 'Engineering',
       visibility: 'private',
