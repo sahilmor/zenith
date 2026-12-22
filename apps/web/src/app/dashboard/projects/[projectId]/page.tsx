@@ -9,7 +9,7 @@ import { Skeleton } from '@/components/common/skeleton';
 import { isTyping, NEW_TASK_EVENT } from '@/components/layout/command-menu';
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
-import { PlusIcon, WifiSlashIcon } from '@/components/ui/icons';
+import { GearIcon, PlusIcon, WifiSlashIcon } from '@/components/ui/icons';
 import {
   useColumns,
   useDeleteColumn,
@@ -193,12 +193,19 @@ export default function ProjectBoardPage() {
         actions={
           <>
             <Button asChild variant="outline">
-              <Link href={`/dashboard/projects/${projectId}/settings`}>Settings</Link>
+              <Link href={`/dashboard/projects/${projectId}/settings`} aria-label="Settings">
+                <GearIcon className="size-4 sm:hidden" />
+                <span className="hidden sm:inline">Settings</span>
+              </Link>
             </Button>
             {canEdit && firstColumnId ? (
-              <Button onClick={() => setTaskColumnId(firstColumnId)} aria-keyshortcuts="N">
+              <Button
+                onClick={() => setTaskColumnId(firstColumnId)}
+                aria-keyshortcuts="N"
+                aria-label="New task"
+              >
                 <PlusIcon weight="bold" className="size-4" />
-                New task
+                <span className="hidden sm:inline">New task</span>
               </Button>
             ) : null}
           </>
@@ -293,6 +300,7 @@ export default function ProjectBoardPage() {
           onRenameColumn={(columnId, name) => updateColumn.mutate({ columnId, input: { name } })}
           onArchiveColumn={(columnId) => deleteColumn.mutate(columnId)}
           onAddColumn={() => setColumnDialogOpen(true)}
+          onMoveTask={canEdit ? moveTask : undefined}
           onReorder={(changed) =>
             reorderTasks.mutate({
               boardId: board.data.id,

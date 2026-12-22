@@ -99,6 +99,7 @@ interface KanbanBoardProps {
   onArchiveColumn: (columnId: string) => void;
   onAddColumn?: () => void;
   onReorder: (tasksByColumn: TasksByColumn) => void;
+  onMoveTask?: ((task: Task, columnId: string) => void) | undefined;
 }
 
 interface KanbanColumnProps {
@@ -114,6 +115,7 @@ interface KanbanColumnProps {
   onOpenTask: (task: Task) => void;
   onRenameColumn: (columnId: string, name: string) => void;
   onArchiveColumn: (columnId: string) => void;
+  moveTo: Parameters<typeof TaskCard>[0]['moveTo'];
 }
 
 function KanbanColumn({
@@ -129,6 +131,7 @@ function KanbanColumn({
   onOpenTask,
   onRenameColumn,
   onArchiveColumn,
+  moveTo,
 }: KanbanColumnProps) {
   const { setNodeRef, isOver } = useDroppable({
     id: column.id,
@@ -222,6 +225,7 @@ function KanbanColumn({
               key={task.id}
               task={task}
               projectKey={projectKey}
+              moveTo={moveTo}
               disabled={!canDrag}
               done={isDone}
               selected={task.id === selectedTaskId}
@@ -255,6 +259,7 @@ export function KanbanBoard({
   onArchiveColumn,
   onAddColumn,
   onReorder,
+  onMoveTask,
 }: KanbanBoardProps) {
   const activeColumns = useMemo(() => columns.filter((column) => !column.archived), [columns]);
   const [tasksByColumn, setTasksByColumn] = useState<TasksByColumn>(() =>
@@ -360,6 +365,7 @@ export function KanbanBoard({
             onOpenTask={onOpenTask}
             onRenameColumn={onRenameColumn}
             onArchiveColumn={onArchiveColumn}
+            moveTo={onMoveTask ? { columns: activeColumns, onMove: onMoveTask } : undefined}
           />
         ))}
         {canManage && onAddColumn ? (

@@ -3,6 +3,7 @@
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { Avatar } from '@/components/ui/avatar';
+import type { BoardColumn } from '@/features/boards/types';
 import { DotsSixVerticalIcon } from '@/components/ui/icons';
 import { Tag } from '@/components/ui/tag';
 import { usePresence } from '@/features/realtime/hooks';
@@ -19,6 +20,8 @@ export const cardKey = (projectKey: string | undefined, number: number | null) =
 interface TaskCardProps {
   task: Task;
   projectKey?: string | undefined;
+  /** Shown on phones, where dragging is clumsy: a Move to picker. */
+  moveTo?: { columns: BoardColumn[]; onMove: (task: Task, columnId: string) => void } | undefined;
   disabled?: boolean;
   done?: boolean;
   selected?: boolean;
@@ -28,6 +31,7 @@ interface TaskCardProps {
 export function TaskCard({
   task,
   projectKey,
+  moveTo,
   disabled = false,
   done = false,
   selected,
@@ -145,6 +149,25 @@ export function TaskCard({
           ) : null}
         </span>
       </div>
+      {moveTo ? (
+        <select
+          aria-label={`Move ${task.title} to`}
+          value=""
+          onChange={(event) => moveTo.onMove(task, event.target.value)}
+          className="mt-3 w-full cursor-pointer border-t border-soft bg-surface pt-2 text-sm font-semibold md:hidden"
+        >
+          <option value="" disabled>
+            Move to
+          </option>
+          {moveTo.columns
+            .filter((column) => column.id !== task.columnId)
+            .map((column) => (
+              <option key={column.id} value={column.id}>
+                {column.name}
+              </option>
+            ))}
+        </select>
+      ) : null}
     </article>
   );
 }
