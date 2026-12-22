@@ -38,7 +38,14 @@ export function Dropdown({ trigger, label, children }: DropdownProps) {
         {trigger}
       </button>
       {open ? (
-        <div className="absolute right-0 top-12 z-40 w-max min-w-56 max-w-[calc(100vw-2rem)] rounded-lg border border-[var(--app-border)] bg-[var(--app-panel)] p-2 text-[var(--app-text)] shadow-2xl shadow-black/30">
+        <div
+          // Picking something closes the menu; buttons marked data-keep-open (like delete) keep it.
+          onClick={(event) => {
+            if ((event.target as Element).closest('a, button:not([data-keep-open])'))
+              setOpen(false);
+          }}
+          className="absolute right-0 top-12 z-40 w-max min-w-56 max-w-[calc(100vw-2rem)] rounded-lg border border-[var(--app-border)] bg-[var(--app-panel)] p-2 text-[var(--app-text)] shadow-2xl shadow-black/30"
+        >
           {children}
         </div>
       ) : null}

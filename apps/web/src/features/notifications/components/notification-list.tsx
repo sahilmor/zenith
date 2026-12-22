@@ -58,6 +58,7 @@ export function NotificationList({ items }: NotificationListProps) {
                   className="size-8"
                   onClick={() => markAsRead.mutate(notification.id)}
                   aria-label="Mark as read"
+                  data-keep-open
                 >
                   <Check className="size-4" />
                 </Button>
@@ -69,6 +70,7 @@ export function NotificationList({ items }: NotificationListProps) {
                 className="size-8"
                 onClick={() => deleteNotification.mutate(notification.id)}
                 aria-label="Delete notification"
+                data-keep-open
               >
                 <Trash2 className="size-4" />
               </Button>

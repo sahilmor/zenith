@@ -2,7 +2,6 @@
 
 import { LogOut, Menu } from 'lucide-react';
 import { useMutation } from '@tanstack/react-query';
-import { useRouter } from 'next/navigation';
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Dropdown } from '@/components/ui/dropdown';
@@ -14,7 +13,6 @@ import { useSidebarStore } from '@/stores/sidebar-store';
 import { ThemeToggle } from './theme-toggle';
 
 export function Navbar() {
-  const router = useRouter();
   const user = useAuthStore((state) => state.user);
   const clearSession = useAuthStore((state) => state.clearSession);
   const toggleMobile = useSidebarStore((state) => state.toggleMobile);
@@ -33,7 +31,8 @@ export function Navbar() {
       }),
     onSettled: () => {
       clearSession();
-      router.replace('/login');
+      // A full load, so nothing of this account stays in memory and no "next" page is kept.
+      window.location.replace('/login');
     },
   });
   return (

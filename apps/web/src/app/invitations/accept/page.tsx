@@ -94,6 +94,15 @@ export default function AcceptInvitationPage() {
               </Button>
             </div>
           </>
+        ) : acceptInvitation.isSuccess ? (
+          <>
+            <CheckCircle2 className="mx-auto size-10 text-emerald-300" />
+            <h1 className="mt-4 text-xl font-semibold">Invitation accepted</h1>
+            <p className="mt-2 text-sm leading-6 text-slate-400">Your workspace is ready.</p>
+            <Button asChild className="mt-5">
+              <Link href="/dashboard">Open the board</Link>
+            </Button>
+          </>
         ) : invitationPreview.isPending ? (
           <div className="grid place-items-center py-8">
             <Loader />
@@ -146,15 +155,6 @@ export default function AcceptInvitationPage() {
                 : 'Please ask for a new invitation.'
             }
           />
-        ) : acceptInvitation.isSuccess ? (
-          <>
-            <CheckCircle2 className="mx-auto size-10 text-emerald-300" />
-            <h1 className="mt-4 text-xl font-semibold">Invitation accepted</h1>
-            <p className="mt-2 text-sm leading-6 text-slate-400">Your workspace is ready.</p>
-            <Button asChild className="mt-5">
-              <Link href="/dashboard">Open the board</Link>
-            </Button>
-          </>
         ) : (
           <div className="grid place-items-center py-8">
             <Loader />
