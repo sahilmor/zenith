@@ -52,10 +52,10 @@ export class ProjectRepository {
 
   /** Contents go first, so a failed delete can simply be run again. */
   public async deleteWithContents(projectId: Types.ObjectId): Promise<void> {
-    const [taskIds, boardIds] = await Promise.all([
+    const [taskIds, boardIds] = (await Promise.all([
       TaskModel.distinct('_id', { projectId }),
       BoardModel.distinct('_id', { projectId }),
-    ]);
+    ])) as [Types.ObjectId[], Types.ObjectId[]];
     await Promise.all([
       SubtaskModel.deleteMany({ taskId: { $in: taskIds } }),
       CommentModel.deleteMany({ taskId: { $in: taskIds } }),

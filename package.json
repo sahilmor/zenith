@@ -34,10 +34,10 @@
     "typescript": "^5.8.3"
   },
   "dependencies": {
-    "next": "^16.4.3"
+    "next": "^16.4.6"
   },
   "overrides": {
-    "qs": "6.16.0"
+    "qs": "6.17.2"
   },
   "lint-staged": {
     "*.{ts,tsx,js,jsx,mjs,cjs}": [

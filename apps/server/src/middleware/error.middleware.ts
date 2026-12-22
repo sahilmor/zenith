@@ -16,7 +16,7 @@ export const notFoundHandler: RequestHandler = (request, response) => {
 export const globalErrorHandler: ErrorRequestHandler = (error, request, response, next) => {
   void next;
   if (error instanceof ZodError) {
-    sendError(response, 400, 'Validation failed', error.errors);
+    sendError(response, 400, 'Validation failed', error.issues);
     return;
   }
 
