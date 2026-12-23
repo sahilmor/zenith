@@ -1,0 +1,19 @@
+# One pull request a week with the small updates. Big version jumps are left to a person.
+# Security fixes are separate and arrive as soon as they exist, once they are turned on under
+# Settings, Advanced Security.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      small-updates:
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: '*'
+        update-types: [version-update:semver-major]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
