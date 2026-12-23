@@ -214,7 +214,7 @@ export function useReorderTasks() {
       void queryClient.invalidateQueries({ queryKey: taskKeys.byBoard(input.boardId) });
       void queryClient.invalidateQueries({ queryKey: ['tasks'] });
     },
-    onSuccess: (tasks, input, context) => {
+    onSuccess: (_tasks, input, context) => {
       unsavedMoves.delete(input);
       const { boardId } = input;
       const { before } = context;
@@ -248,10 +248,10 @@ export function useReorderTasks() {
           },
         });
       }
-      changeBoard(queryClient, boardId, () => tasks);
-      withUnsavedMoves(tasks).forEach((task) =>
-        queryClient.setQueryData(taskKeys.detail(task.id), task),
-      );
+      // The board shows this move already. The answer to it is not used: it can be older than a card
+      // that was added or edited meanwhile. So the board loads again, once no move is left to save.
+      if (unsavedMoves.size === 0)
+        void queryClient.invalidateQueries({ queryKey: taskKeys.byBoard(boardId) });
     },
   });
   return reorder;

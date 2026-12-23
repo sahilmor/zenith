@@ -70,18 +70,28 @@ describe('task hooks', () => {
     const answers: ((fail?: boolean) => void)[] = [];
     mockedApiRequest.mockImplementation((path, options) => {
       const columnId = /columns\/(\w+)\/tasks/.exec(path)?.[1];
+      if (columnId && options?.method === 'POST') {
+        const { title } = options.body as { title: string };
+        const card = makeTask(title, columnId, 0);
+        saved = [...saved, card];
+        return Promise.resolve(card);
+      }
       if (columnId) return Promise.resolve(saved.filter((task) => task.columnId === columnId));
-      const { columns } = (options as { body: ReorderTasksInput }).body;
+      const { columns } = options?.body as ReorderTasksInput;
+      const place = (tasks: Task[]) =>
+        tasks.map((task) => {
+          const column = columns.find(({ taskIds }) => taskIds.includes(task.id));
+          return column
+            ? { ...task, columnId: column.columnId, order: column.taskIds.indexOf(task.id) }
+            : task;
+        });
+      // The answer lists the cards there were when the move came in, not any added since.
+      const then = saved;
       return new Promise((resolve, reject) =>
         answers.push((fail) => {
           if (fail) return reject(new Error('Network down'));
-          saved = saved.map((task) => {
-            const column = columns.find(({ taskIds }) => taskIds.includes(task.id));
-            return column
-              ? { ...task, columnId: column.columnId, order: column.taskIds.indexOf(task.id) }
-              : task;
-          });
-          return resolve(saved);
+          saved = place(saved);
+          return resolve(place(then));
         }),
       );
     });
@@ -90,6 +100,7 @@ describe('task hooks', () => {
       () => ({
         board: useBoardTasks(['todo', 'review', 'done'], 'board'),
         reorder: useReorderTasks(),
+        create: useCreateTask('done'),
       }),
       { wrapper },
     );
@@ -104,6 +115,7 @@ describe('task hooks', () => {
             columns: Object.entries(columns).map(([columnId, taskIds]) => ({ columnId, taskIds })),
           }),
         ),
+      add: (title: string) => act(() => result.current.create.mutateAsync({ title })),
       /** Every card as "id@column", so a card that is there twice shows up twice. */
       cards: () => result.current.board.data.map((task) => `${task.id}@${task.columnId}`).sort(),
     };
@@ -146,6 +158,19 @@ describe('task hooks', () => {
     board.answers[0]?.();
     await waitFor(() => expect(board.queryClient.isMutating()).toBe(0));
     expect(board.cards()).toEqual(['one@review', 'two@todo']);
+  });
+
+  it('keeps a card that was added while a move was being saved', async () => {
+    const board = await openBoard(two);
+    board.move({ todo: ['two'], review: ['one'] });
+    await waitFor(() => expect(board.answers).toHaveLength(1));
+    await board.add('new');
+    const all = ['new@done', 'one@review', 'two@todo'];
+    await waitFor(() => expect(board.cards()).toEqual(all));
+    board.answers[0]?.();
+    await waitFor(() => expect(board.queryClient.isMutating()).toBe(0));
+    await waitFor(() => expect(board.queryClient.isFetching()).toBe(0));
+    expect(board.cards()).toEqual(all);
   });
 
   it('offers Undo once, and Undo puts back that card and no other', async () => {
