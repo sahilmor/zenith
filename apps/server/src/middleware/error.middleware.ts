@@ -3,6 +3,7 @@ import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
 import { ZodError } from 'zod';
 import { env } from '../config/env.js';
+import { captureError } from '../error-tracking.js';
 import { AppError } from '../utils/app-error.js';
 import { sendError } from '../utils/api-response.js';
 import { logger } from '../utils/logger.js';
@@ -40,13 +41,25 @@ export const globalErrorHandler: ErrorRequestHandler = (error, request, response
     return;
   }
 
+  // The route's pattern rather than its address, which can hold an invite token.
+  const where = {
+    requestId: request.requestId,
+    route: `${request.method} ${request.baseUrl}${(request.route as { path?: string } | undefined)?.path ?? ''}`,
+  };
+
   if (error instanceof AppError) {
+    // Such as an email that could not be sent: the person sees why, and so should we.
+    if (error.statusCode >= 500) {
+      logger.error('Request failed', { ...where, error: error.message });
+      captureError(error, where);
+    }
     sendError(response, error.statusCode, error.message, error.errors);
     return;
   }
 
+  captureError(error, where);
   logger.error('Unhandled application error', {
-    requestId: request.requestId,
+    ...where,
     error: error instanceof Error ? error.message : String(error),
     ...(env.NODE_ENV === 'production' || !(error instanceof Error) ? {} : { stack: error.stack }),
   });

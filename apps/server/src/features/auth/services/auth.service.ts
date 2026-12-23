@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { env } from '../../../config/env.js';
+import { captureError } from '../../../error-tracking.js';
 import { EmailService, type EmailSender } from '../../../services/email.service.js';
 import { BadRequestError, ConflictError, UnauthorizedError } from '../../../utils/app-error.js';
 import { logger } from '../../../utils/logger.js';
@@ -53,6 +54,7 @@ export class AuthService {
     } else {
       // A failed email must not fail the signup: the account exists and the email can be resent.
       await this.issueVerificationEmail(user).catch((error: unknown) => {
+        captureError(error, { route: 'verification email after signup' });
         logger.error('Verification email failed after signup', {
           userId: user.id,
           error: error instanceof Error ? error.message : String(error),

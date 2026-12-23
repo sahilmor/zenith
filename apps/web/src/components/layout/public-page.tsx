@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { CookieSettings } from '@/components/common/cookie-notice';
 import { Logo } from '@/components/common/logo';
 import { ThemeButton } from '@/components/common/theme-button';
 
@@ -53,6 +54,7 @@ export function PublicFooter({ rule = true }: Readonly<{ rule?: boolean }>) {
         <Link href="/signup" className="hover:underline">
           Create account
         </Link>
+        <CookieSettings className="cursor-pointer hover:underline" />
       </nav>
       <span className="text-muted md:col-span-3 md:text-right">2026 Zenith</span>
     </footer>

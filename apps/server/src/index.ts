@@ -1,6 +1,7 @@
 import { createServer } from 'node:http';
 import { createApp } from './app.js';
 import { env } from './config/env.js';
+import { captureError, flushErrors, startErrorTracking } from './error-tracking.js';
 import { connectDatabase, disconnectDatabase } from './db/connection.js';
 import { numberOldTasks } from './features/tasks/number-old-tasks.js';
 import { initializeSocketServer } from './sockets/index.js';
@@ -27,6 +28,7 @@ const listen = (httpServer: ReturnType<typeof createServer>, port: number): Prom
   });
 
 const startServer = async (): Promise<void> => {
+  startErrorTracking();
   let databaseConnected = false;
 
   await connectDatabase();
@@ -70,7 +72,9 @@ const startServer = async (): Promise<void> => {
   process.on('SIGINT', () => void shutdown('SIGINT'));
 };
 
-void startServer().catch((error) => {
+void startServer().catch(async (error) => {
+  captureError(error, { route: 'startup' });
+  await flushErrors();
   logger.error('Server startup failed', {
     error: error instanceof Error ? error.message : String(error),
   });

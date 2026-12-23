@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { Archivo } from 'next/font/google';
 import '@/styles/globals.css';
+import { CookieNotice } from '@/components/common/cookie-notice';
 import { siteDescription, siteUrl } from '@/lib/site';
 import { AppProviders } from '@/providers/app-providers';
 
@@ -33,6 +34,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       </head>
       <body className="antialiased">
         <AppProviders>{children}</AppProviders>
+        <CookieNotice />
       </body>
     </html>
   );

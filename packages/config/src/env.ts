@@ -43,6 +43,8 @@ export const serverEnvSchema = z.object({
   SMTP_PASS: optionalString,
   SMTP_FROM: optionalMailFrom,
   RESEND_API_KEY: optionalString,
+  // Error tracking. Empty = off.
+  SENTRY_DSN: optionalString,
   APP_URL: z.string().url().default('http://localhost:3000'),
   // For demo and test accounts: sign up with any address, no verification email is sent.
   SKIP_EMAIL_VERIFICATION: z

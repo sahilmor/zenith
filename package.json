@@ -22,6 +22,7 @@
     "prepare": "husky || true"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@typescript-eslint/eslint-plugin": "^8.35.1",
     "@typescript-eslint/parser": "^8.35.1",
     "eslint": "^9.30.1",

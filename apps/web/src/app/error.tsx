@@ -1,15 +1,18 @@
 'use client';
 
 import Link from 'next/link';
+import { useEffect } from 'react';
 import { Logo } from '@/components/common/logo';
 import { gridClass, kickerClass } from '@/components/layout/public-page';
 import { Button } from '@/components/ui/button';
 import { WarningIcon } from '@/components/ui/icons';
+import { reportError } from '@/lib/error-tracking';
 
 export default function GlobalError({
   error,
   reset,
 }: Readonly<{ error: Error & { digest?: string }; reset: () => void }>) {
+  useEffect(() => reportError(error), [error]);
   return (
     <div className="min-h-screen bg-bg text-ink">
       <div className="mx-auto flex min-h-screen max-w-[1280px] flex-col px-5 md:px-12">
