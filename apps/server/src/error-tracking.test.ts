@@ -52,6 +52,18 @@ it('reports crashes and failed emails, but not wrong input, passwords or tokens'
     .expect(500);
   await request(app).post('/email').expect(502);
   await request(app).post('/typo').expect(400);
+  // Junk, as bots send it: the sender's mistake, so no report and no server error.
+  const junk = await request(app)
+    .post('/typo')
+    .set('Content-Type', 'application/json')
+    .send('{"password": "Hunter2-hunter2')
+    .expect(400);
+  expect(junk.text).not.toContain('Hunter2');
+  await request(app)
+    .post('/typo')
+    .send({ text: 'x'.repeat(200_000) })
+    .expect(413);
+  await request(app).post('/crash/%E0%A4%A').expect(400);
   await flushErrors();
 
   interface Report {

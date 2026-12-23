@@ -57,6 +57,14 @@ export const globalErrorHandler: ErrorRequestHandler = (error, request, response
     return;
   }
 
+  // Express turned the request away before a route ran: broken JSON, a body that is too big, or a
+  // garbled address. The sender's mistake, not ours, and the message can quote what they sent.
+  const status = (error as { status?: unknown } | null)?.status;
+  if (typeof status === 'number' && status >= 400 && status < 500) {
+    sendError(response, status, 'The request could not be read');
+    return;
+  }
+
   captureError(error, where);
   logger.error('Unhandled application error', {
     ...where,

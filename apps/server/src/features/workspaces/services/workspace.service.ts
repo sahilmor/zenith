@@ -389,7 +389,7 @@ export class WorkspaceService {
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/^-+|-+$/g, '')
         .slice(0, 80) || 'workspace';
-    return `${base}-${crypto.randomBytes(4).toString('hex')}`;
+    return `${base}-${crypto.randomBytes(8).toString('hex')}`;
   }
 
   private toWorkspaceSummary(

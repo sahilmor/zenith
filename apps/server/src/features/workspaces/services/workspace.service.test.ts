@@ -67,7 +67,7 @@ describe('WorkspaceService', () => {
       userId: user._id,
     });
 
-    expect(workspace.slug).toMatch(/^design-team-[a-f\d]{8}$/);
+    expect(workspace.slug).toMatch(/^design-team-[a-f\d]{16}$/);
     expect(workspace.currentUserRole).toBe('owner');
     expect(membership?.role).toBe('owner');
   });
