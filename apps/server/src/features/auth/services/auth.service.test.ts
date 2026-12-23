@@ -146,6 +146,23 @@ describe('Authentication flows', () => {
     expect(verify).toHaveBeenCalledTimes(3);
   });
 
+  it('keeps the link someone already has when a new one cannot be sent', async () => {
+    await UserModel.create({ name: 'Ada', email: 'ada@example.com', password: 'Password1' });
+    const email = new UnconfiguredEmailService();
+    email.isConfigured = () => true;
+    const send = vi.spyOn(email, 'sendPasswordReset');
+    const service = new AuthService(undefined, undefined, email);
+    const token = async () =>
+      (await UserModel.findOne().select('+passwordResetToken'))?.passwordResetToken;
+    await service.forgotPassword({ email: 'ada@example.com' });
+    const first = await token();
+    expect(first).toBeTruthy();
+
+    send.mockRejectedValueOnce(new Error('Provider is down'));
+    await expect(service.forgotPassword({ email: 'ada@example.com' })).rejects.toThrow('down');
+    expect(await token()).toBe(first);
+  });
+
   it('answers forgot password the same for everyone, also when the email fails', async () => {
     await UserModel.create({ name: 'Ada', email: 'ada@example.com', password: 'Password1' });
     const send = vi

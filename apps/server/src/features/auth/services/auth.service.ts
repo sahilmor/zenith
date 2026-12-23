@@ -85,9 +85,6 @@ export class AuthService {
     // Over the limit looks the same as no account; the link already sent keeps working.
     if (!user || this.emailLimit(`reset ${user.email}`)) return;
     const { hashedToken, plainToken } = this.createSecureToken();
-    user.passwordResetToken = hashedToken;
-    user.passwordResetExpiresAt = new Date(Date.now() + 60 * 60 * 1000);
-    await this.users.save(user);
     await this.sendAuthEmail('password_reset', user.email, () =>
       this.email.sendPasswordReset({
         to: user.email,
@@ -95,6 +92,10 @@ export class AuthService {
         url: `${env.APP_URL}/reset-password?token=${plainToken}`,
       }),
     );
+    // Only once it is sent: when sending fails, the link they already have keeps working.
+    user.passwordResetToken = hashedToken;
+    user.passwordResetExpiresAt = new Date(Date.now() + 60 * 60 * 1000);
+    await this.users.save(user);
   }
 
   public async resetPassword(input: ResetPasswordInput): Promise<void> {
@@ -135,9 +136,6 @@ export class AuthService {
         429,
       );
     const { hashedToken, plainToken } = this.createSecureToken();
-    user.emailVerificationToken = hashedToken;
-    user.emailVerificationExpiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
-    await this.users.save(user);
     await this.sendAuthEmail('email_verification', user.email, () =>
       this.email.sendEmailVerification({
         to: user.email,
@@ -145,6 +143,9 @@ export class AuthService {
         url: `${env.APP_URL}/verify-email?token=${plainToken}`,
       }),
     );
+    user.emailVerificationToken = hashedToken;
+    user.emailVerificationExpiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    await this.users.save(user);
   }
 
   private createSecureToken(): { plainToken: string; hashedToken: string } {
