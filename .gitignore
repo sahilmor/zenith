@@ -7,6 +7,10 @@ dist
 !.env.example
 coverage
 uploads
+backups
+*.archive.enc
+test-results
+playwright-report
 .turbo
 .DS_Store
 npm-debug.log*
