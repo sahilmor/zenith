@@ -119,7 +119,10 @@ export default function HomePage() {
             <br />
             Whole team.
             <br />
-            <span className="bg-accent px-[0.06em] text-accent-ink">Live.</span>
+            {/* Its own box, so the blue stays clear of the letters above it. */}
+            <span className="mt-[0.06em] inline-block bg-accent px-[0.08em] pb-[0.04em] pt-[0.02em] leading-[0.82] text-accent-ink">
+              Live.
+            </span>
           </h1>
           <p className="text-xl leading-normal md:col-span-4 md:col-start-5">
             Zenith puts your team&apos;s work on one board. Move a card and it moves for everyone,
