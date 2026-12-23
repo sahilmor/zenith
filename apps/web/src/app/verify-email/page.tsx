@@ -45,8 +45,8 @@ export default function VerifyEmailPage() {
               <CheckIcon weight="bold" className="size-7" />
             </span>
             <p className="text-lg leading-normal">
-              <span className="font-semibold">{verify.data.user.email}</span> is confirmed. Every
-              part of Zenith is open to you now.
+              <span className="font-semibold">{verify.data.user.email}</span> is confirmed. You can
+              invite people to your workspace now.
             </p>
           </div>
           <Link href="/dashboard" className={bigButtonClass}>

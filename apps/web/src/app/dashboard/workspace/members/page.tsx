@@ -40,6 +40,8 @@ export default function WorkspaceMembersPage() {
   const resend = useInviteMember(workspaceId);
 
   const myUserId = useAuthStore((state) => state.user?.id);
+  // The notice at the top of the page says why these buttons are off.
+  const verified = useAuthStore((state) => state.user?.isVerified ?? false);
   const myRole = useWorkspaceRole(workspaceId);
   const canManage = myRole === 'owner' || myRole === 'admin';
   const invitations = useInvitations(workspaceId, canManage);
@@ -62,7 +64,11 @@ export default function WorkspaceMembersPage() {
         title="Members"
         description="Everyone here can open every board in this workspace."
         actions={
-          canManage ? <Button onClick={() => setInviteOpen(true)}>Invite people</Button> : null
+          canManage ? (
+            <Button disabled={!verified} onClick={() => setInviteOpen(true)}>
+              Invite people
+            </Button>
+          ) : null
         }
       />
       <div className="grid gap-10 px-4 py-6 md:px-7 xl:grid-cols-[minmax(0,1fr)_320px]">
@@ -217,7 +223,7 @@ export default function WorkspaceMembersPage() {
                               <Button
                                 variant="quiet"
                                 size="sm"
-                                disabled={resend.isPending}
+                                disabled={resend.isPending || !verified}
                                 onClick={() =>
                                   resend.mutate({
                                     email: invite.email,
@@ -251,7 +257,7 @@ export default function WorkspaceMembersPage() {
         </aside>
       </div>
       <InviteMemberDialog
-        open={inviteOpen}
+        open={inviteOpen && verified}
         workspaceId={workspaceId}
         onClose={() => setInviteOpen(false)}
       />

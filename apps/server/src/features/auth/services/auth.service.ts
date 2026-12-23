@@ -11,7 +11,6 @@ import type {
   ChangePasswordInput,
   ForgotPasswordInput,
   LoginInput,
-  ResendVerificationInput,
   ResetPasswordInput,
   SignupInput,
   UpdateAccountInput,
@@ -94,6 +93,8 @@ export class AuthService {
     user.password = input.password;
     user.passwordResetToken = null;
     user.passwordResetExpiresAt = null;
+    // The link came by email, so the address is theirs.
+    user.isVerified = true;
     await this.users.save(user);
     await this.revokeAllRefreshTokens(user.id);
   }
@@ -108,10 +109,12 @@ export class AuthService {
     return this.createAuthResult(user);
   }
 
-  public async resendVerification(input: ResendVerificationInput): Promise<void> {
-    const user = await this.users.findByEmail(input.email);
-    if (!user || user.isVerified) return;
-    await this.issueVerificationEmail(user);
+  /** Returns the account, so a page that still thinks it is unverified can catch up. */
+  public async resendVerification(userId: string): Promise<SafeUser> {
+    const user = await this.users.findById(userId);
+    if (!user) throw new UnauthorizedError('User no longer exists');
+    if (!user.isVerified) await this.issueVerificationEmail(user);
+    return this.toSafeUser(user);
   }
 
   private async issueVerificationEmail(user: UserDocument): Promise<void> {

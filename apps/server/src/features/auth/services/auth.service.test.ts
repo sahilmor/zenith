@@ -118,6 +118,8 @@ describe('Authentication flows', () => {
       .post('/api/auth/login')
       .send({ email: 'ada@example.com', password: 'NewPassword1' })
       .expect(200);
+    // The reset link came by email, which also proves the address.
+    expect((await UserModel.findById(user._id))?.isVerified).toBe(true);
   });
 
   it('still signs up when the verification email cannot be sent', async () => {
@@ -146,6 +148,30 @@ describe('Authentication flows', () => {
     } finally {
       env.SKIP_EMAIL_VERIFICATION = false;
     }
+  });
+
+  it('sends a new link to an unverified account only, and tells the page either way', async () => {
+    const sent: string[] = [];
+    class RecordingEmailService extends UnconfiguredEmailService {
+      public override async sendEmailVerification(input?: { to: string }): Promise<void> {
+        await Promise.resolve(sent.push(input?.to ?? ''));
+      }
+      public override isConfigured(): boolean {
+        return true;
+      }
+    }
+    const service = new AuthService(undefined, undefined, new RecordingEmailService());
+    const { user } = await service.signup({
+      name: 'Ada',
+      email: 'ada@example.com',
+      password: 'Password1',
+    });
+    expect((await service.resendVerification(user.id)).isVerified).toBe(false);
+    expect(sent).toEqual(['ada@example.com', 'ada@example.com']);
+
+    await UserModel.updateOne({ _id: user.id }, { isVerified: true });
+    expect((await service.resendVerification(user.id)).isVerified).toBe(true);
+    expect(sent).toHaveLength(2);
   });
 
   it('does not block password reset when email is not configured', async () => {

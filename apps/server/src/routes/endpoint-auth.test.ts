@@ -37,13 +37,13 @@ const publicRoutes = new Set([
   'post /api/auth/forgot-password',
   'post /api/auth/reset-password',
   'post /api/auth/verify-email',
-  'post /api/auth/resend-verification',
   ...['', '/live', '/ready'].flatMap((path) => [`get /api/health${path}`, `get /health${path}`]),
 ]);
 
 // Signed in, but about yourself: there is nobody else's data to reach.
 const ownRoutes = new Set([
   'patch /api/auth/me',
+  'post /api/auth/resend-verification',
   'post /api/auth/change-password',
   'get /api/notifications',
   'get /api/notifications/unread-count',
@@ -69,6 +69,7 @@ describe('auth on every endpoint', () => {
       name: 'Some One',
       email,
       password: 'Secure-password-1',
+      isVerified: true,
     }) as Promise<UserDocument>;
   const send = (route: string, token?: string) => {
     const [method, path] = route.split(' ') as [Method, string];

@@ -14,6 +14,11 @@ class MockEmailService {
     this.sent.push(input);
   }
 
+  /** What the person who got the last email has: the code in its link. */
+  public lastToken(): string {
+    return new URL(this.sent.at(-1)?.acceptUrl ?? '').searchParams.get('token') ?? '';
+  }
+
   public async sendEmailVerification(): Promise<void> {
     await Promise.resolve();
   }
@@ -27,11 +32,16 @@ class MockEmailService {
   }
 }
 
-const createUser = async (email: string, name = 'Test User'): Promise<UserDocument> =>
+const createUser = async (
+  email: string,
+  name = 'Test User',
+  isVerified = true,
+): Promise<UserDocument> =>
   UserModel.create({
     name,
     email,
     password: 'secure-password',
+    isVerified,
   }) as Promise<UserDocument>;
 
 describe('WorkspaceService', () => {
@@ -120,7 +130,7 @@ describe('WorkspaceService', () => {
     expect(email.sent).toHaveLength(1);
     expect(storedInvitation?.token).toBeTruthy();
 
-    const accepted = await service.acceptInvitation(invitee, storedInvitation?.token ?? '');
+    const accepted = await service.acceptInvitation(invitee, email.lastToken());
     const membership = await WorkspaceMemberModel.findOne({
       workspaceId: workspace.id,
       userId: invitee._id,
@@ -129,6 +139,29 @@ describe('WorkspaceService', () => {
     expect(accepted.id).toBe(workspace.id);
     expect(membership?.role).toBe('manager');
     expect(membership?.status).toBe('active');
+  });
+
+  it('lets only people with a confirmed address invite, and an accepted invite confirms it', async () => {
+    const owner = await createUser('owner@example.com');
+    const invitee = await createUser('invitee@example.com', 'Invitee User', false);
+    const email = new MockEmailService();
+    const service = new WorkspaceService(undefined, undefined, email);
+    const own = await service.createWorkspace(invitee._id, { name: 'Own', visibility: 'private' });
+    const inviteFrom = (workspaceId: string, user: UserDocument, to: string) =>
+      service.inviteMember(new mongoose.Types.ObjectId(workspaceId), user._id, {
+        email: to,
+        role: 'member',
+      });
+
+    await expect(inviteFrom(own.id, invitee, 'spam@example.com')).rejects.toThrow('Confirm your');
+    expect(email.sent).toHaveLength(0);
+
+    const acme = await service.createWorkspace(owner._id, { name: 'Acme', visibility: 'private' });
+    await inviteFrom(acme.id, owner, invitee.email);
+    await service.acceptInvitation(invitee, email.lastToken());
+    expect((await UserModel.findById(invitee._id))?.isVerified).toBe(true);
+    await inviteFrom(own.id, invitee, 'friend@example.com');
+    expect(email.sent).toHaveLength(2);
   });
 
   it('lets only owners give, change or remove the owner role', async () => {
@@ -196,16 +229,11 @@ describe('WorkspaceService', () => {
       visibility: 'private',
     });
 
-    const invitation = await service.inviteMember(
-      new mongoose.Types.ObjectId(workspace.id),
-      owner._id,
-      {
-        email: 'Invitee@Example.com',
-        role: 'member',
-      },
-    );
-    const storedInvitation = await WorkspaceInvitationModel.findById(invitation.id);
-    const token = storedInvitation?.token ?? '';
+    await service.inviteMember(new mongoose.Types.ObjectId(workspace.id), owner._id, {
+      email: 'Invitee@Example.com',
+      role: 'member',
+    });
+    const token = email.lastToken();
 
     const preview = await service.previewInvitation(token);
 

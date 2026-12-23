@@ -34,6 +34,7 @@ export default function AcceptInvitationPage() {
   const user = useAuthStore((state) => state.user);
   const hydrated = useAuthStore((state) => state.hydrated);
   const clearSession = useAuthStore((state) => state.clearSession);
+  const setUser = useAuthStore((state) => state.setUser);
   const setCurrentWorkspaceId = useWorkspaceStore((state) => state.setCurrentWorkspaceId);
   const preview = useInvitationPreview(token, hydrated && Boolean(accessToken));
   const accept = useAcceptInvitation();
@@ -167,7 +168,11 @@ export default function AcceptInvitationPage() {
             disabled={accept.isPending}
             onClick={() =>
               accept.mutate(token, {
-                onSuccess: (workspace) => setCurrentWorkspaceId(workspace.id),
+                onSuccess: (workspace) => {
+                  setCurrentWorkspaceId(workspace.id);
+                  // The invite came by email, so accepting it also confirms the address.
+                  if (user) setUser({ ...user, isVerified: true });
+                },
               })
             }
           >

@@ -150,6 +150,9 @@ export class WorkspaceService {
     const { workspace } = await this.requireManager(workspaceId, userId);
     const inviter = await this.users.findById(userId.toString());
     if (!inviter) throw new NotFoundError('Inviting user not found');
+    // Otherwise anyone could make an account with a made-up address and send email through Zenith.
+    if (!inviter.isVerified)
+      throw new ForbiddenError('Confirm your email address before you invite people');
     const existingUser = await this.users.findByEmail(input.email);
     if (existingUser) {
       const existingMembership = await this.workspaces.findMembership(
@@ -302,6 +305,11 @@ export class WorkspaceService {
       { _id: invitation._id },
       { status: 'accepted', acceptedAt: new Date() },
     );
+    // The link came by email to this address, so it is theirs.
+    if (!user.isVerified) {
+      user.isVerified = true;
+      await user.save();
+    }
     const workspace = await this.getWorkspace(invitation.workspaceId, user._id);
     realtimeService.emitMutation({
       resource: 'member',

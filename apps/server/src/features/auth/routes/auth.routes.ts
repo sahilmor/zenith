@@ -20,7 +20,6 @@ import {
   forgotPasswordSchema,
   loginSchema,
   refreshTokenSchema,
-  resendVerificationSchema,
   resetPasswordSchema,
   signupSchema,
   updateAccountSchema,
@@ -45,12 +44,7 @@ authRouter.post(
 );
 authRouter.post('/reset-password', credentialLimit, validate(resetPasswordSchema), resetPassword);
 authRouter.post('/verify-email', credentialLimit, validate(verifyEmailSchema), verifyEmail);
-authRouter.post(
-  '/resend-verification',
-  credentialLimit,
-  validate(resendVerificationSchema),
-  resendVerification,
-);
+authRouter.post('/resend-verification', verifyToken, credentialLimit, resendVerification);
 authRouter.patch('/me', verifyToken, validate(updateAccountSchema), updateAccount);
 authRouter.post(
   '/change-password',

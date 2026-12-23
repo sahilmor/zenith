@@ -10,6 +10,7 @@ interface AuthState {
   refreshToken: string | null;
   hydrated: boolean;
   setSession: (payload: AuthPayload) => void;
+  setUser: (user: AuthUser) => void;
   clearSession: () => void;
   setHydrated: () => void;
 }
@@ -27,6 +28,7 @@ export const useAuthStore = create<AuthState>()(
           accessToken: payload.accessToken,
           refreshToken: payload.refreshToken,
         }),
+      setUser: (user) => set({ user }),
       clearSession: () => set({ user: null, accessToken: null, refreshToken: null }),
       setHydrated: () => set({ hydrated: true }),
     }),

@@ -57,15 +57,15 @@ export const verifyEmail: RequestHandler = asyncHandler(async (request, response
   sendSuccess(response, 200, 'Email verified', result);
 });
 
-export const resendVerification: RequestHandler = asyncHandler(async (request, response) => {
-  await authService.resendVerification(request.body);
-  sendSuccess(response, 200, 'If verification is required, a new link has been sent');
-});
-
 const userId = (request: Parameters<RequestHandler>[0]): string => {
   if (!request.user) throw new UnauthorizedError('Authentication required');
   return request.user.id;
 };
+
+export const resendVerification: RequestHandler = asyncHandler(async (request, response) => {
+  const user = await authService.resendVerification(userId(request));
+  sendSuccess(response, 200, 'Verification email sent', user);
+});
 
 export const updateAccount: RequestHandler = asyncHandler(async (request, response) => {
   const user = await authService.updateAccount(userId(request), request.body);
