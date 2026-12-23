@@ -125,6 +125,27 @@ describe('Authentication flows', () => {
     expect((await UserModel.findById(user._id))?.isVerified).toBe(true);
   });
 
+  it('sends at most 3 emails of a kind to one address in an hour', async () => {
+    await UserModel.create({ name: 'Ada', email: 'ada@example.com', password: 'Password1' });
+    const email = new UnconfiguredEmailService();
+    email.isConfigured = () => true;
+    const reset = vi.spyOn(email, 'sendPasswordReset');
+    const verify = vi.spyOn(email, 'sendEmailVerification');
+    const service = new AuthService(undefined, undefined, email);
+    for (let i = 0; i < 5; i += 1) await service.forgotPassword({ email: 'ada@example.com' });
+    expect(reset).toHaveBeenCalledTimes(3);
+
+    const { user } = await service.signup({
+      name: 'Bob',
+      email: 'bob@example.com',
+      password: 'Password1',
+    });
+    await service.resendVerification(user.id);
+    await service.resendVerification(user.id);
+    await expect(service.resendVerification(user.id)).rejects.toMatchObject({ statusCode: 429 });
+    expect(verify).toHaveBeenCalledTimes(3);
+  });
+
   it('answers forgot password the same for everyone, also when the email fails', async () => {
     await UserModel.create({ name: 'Ada', email: 'ada@example.com', password: 'Password1' });
     const send = vi

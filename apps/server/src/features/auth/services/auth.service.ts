@@ -2,7 +2,13 @@ import crypto from 'node:crypto';
 import { env } from '../../../config/env.js';
 import { captureError } from '../../../error-tracking.js';
 import { EmailService, type EmailSender } from '../../../services/email.service.js';
-import { BadRequestError, ConflictError, UnauthorizedError } from '../../../utils/app-error.js';
+import { createLimiter } from '../../../middleware/security.middleware.js';
+import {
+  AppError,
+  BadRequestError,
+  ConflictError,
+  UnauthorizedError,
+} from '../../../utils/app-error.js';
 import { logger } from '../../../utils/logger.js';
 import type { UserDocument } from '../../users/models/user.model.js';
 import { RefreshTokenModel } from '../models/refresh-token.model.js';
@@ -37,6 +43,9 @@ interface SafeUser {
 }
 
 export class AuthService {
+  // Per address and kind of email, so nobody can flood an inbox or use up the day's emails on it.
+  private readonly emailLimit = createLimiter(3, 60 * 60 * 1000);
+
   public constructor(
     private readonly users = new UserRepository(),
     private readonly tokens = new TokenService(),
@@ -73,7 +82,8 @@ export class AuthService {
 
   public async forgotPassword(input: ForgotPasswordInput): Promise<void> {
     const user = await this.users.findByEmail(input.email);
-    if (!user) return;
+    // Over the limit looks the same as no account; the link already sent keeps working.
+    if (!user || this.emailLimit(`reset ${user.email}`)) return;
     const { hashedToken, plainToken } = this.createSecureToken();
     user.passwordResetToken = hashedToken;
     user.passwordResetExpiresAt = new Date(Date.now() + 60 * 60 * 1000);
@@ -118,6 +128,12 @@ export class AuthService {
   }
 
   private async issueVerificationEmail(user: UserDocument): Promise<void> {
+    const wait = this.emailLimit(`verify ${user.email}`);
+    if (wait)
+      throw new AppError(
+        `We sent this email 3 times already. Check your spam folder, or try again in ${Math.ceil(wait / 60)} minutes.`,
+        429,
+      );
     const { hashedToken, plainToken } = this.createSecureToken();
     user.emailVerificationToken = hashedToken;
     user.emailVerificationExpiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
