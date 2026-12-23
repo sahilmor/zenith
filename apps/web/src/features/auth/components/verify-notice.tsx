@@ -12,7 +12,11 @@ export function VerifyNotice() {
   const setUser = useAuthStore((state) => state.setUser);
   const send = useMutation({
     mutationKey: ['resend-verification'],
-    meta: { loadingTitle: 'Sending the email', errorTitle: 'Unable to send the email' },
+    meta: {
+      loadingTitle: 'Sending the email',
+      successTitle: 'Email sent',
+      errorTitle: 'Unable to send the email',
+    },
     mutationFn: () => apiRequest<AuthUser>('/api/auth/resend-verification', { method: 'POST' }),
     // Confirmed on another device in the meantime? Then this hides the notice.
     onSuccess: setUser,
@@ -26,13 +30,13 @@ export function VerifyNotice() {
       <p role="status" className="min-w-0 text-[15px] leading-normal">
         {send.isSuccess ? (
           <>
-            Sent to <span className="break-all font-semibold">{user.email}</span>. Not there? Check
-            your spam folder.
+            Sent to <span className="break-words font-semibold">{user.email}</span>. Not there?
+            Check your spam folder.
           </>
         ) : (
           <>
             Open the link we emailed to{' '}
-            <span className="break-all font-semibold">{user.email}</span>. You can invite people
+            <span className="break-words font-semibold">{user.email}</span>. You can invite people
             after that.
           </>
         )}

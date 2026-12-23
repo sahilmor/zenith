@@ -1,6 +1,7 @@
 // The real API on an empty in-memory database, for the browser tests. Nothing here is kept.
 import { randomBytes } from 'node:crypto';
 import { createRequire } from 'node:module';
+import { MongoClient } from 'mongodb';
 
 const require = createRequire(new URL('../apps/server/package.json', import.meta.url));
 const { MongoMemoryServer } = require('mongodb-memory-server') as {
@@ -22,13 +23,23 @@ Object.assign(process.env, {
   CORS_ORIGINS: 'http://localhost:3100',
   APP_URL: 'http://localhost:3100',
   REFRESH_COOKIE_DOMAIN: '',
-  SKIP_EMAIL_VERIFICATION: 'true',
+  SKIP_EMAIL_VERIFICATION: 'false',
   RATE_LIMIT_MAX: '100000',
   AUTH_RATE_LIMIT_MAX: '100000',
-  RESEND_API_KEY: '',
-  SMTP_HOST: '',
+  RESEND_API_KEY: 'not-a-real-key',
+  EMAIL_FROM: 'Zenith <no-reply@example.test>',
   SENTRY_DSN: '',
 });
+
+// Stands in for Resend: keeps every email in the database, where the tests open its link.
+const mailbox = new MongoClient(mongo.getUri('zenith-e2e')).db().collection('sentemails');
+const realFetch = globalThis.fetch;
+globalThis.fetch = async (input, init) => {
+  if (input !== 'https://api.resend.com/emails') return realFetch(input, init);
+  await mailbox.insertOne(JSON.parse(String(init?.body)) as object);
+  return new Response('{}', { status: 200 });
+};
+
 // In a variable, so the type check of the tests does not take in the whole server.
 const server = '../apps/server/src/index.js';
 await import(server);

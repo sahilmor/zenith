@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { MongoClient, ObjectId } from 'mongodb';
+import { MongoClient, ObjectId, type Db } from 'mongodb';
 import { expect, type APIRequestContext, type Page } from '@playwright/test';
 
 const api = 'http://localhost:4100';
@@ -28,23 +28,35 @@ const post = async <T>(
   return ((await response.json()) as { data: T }).data;
 };
 
-/** Makes an account through the API and signs this browser in, with the cookie question answered. */
-export const signIn = async (page: Page, name = 'Ada Byron'): Promise<Person> => {
+/** Answers the cookie question, which would otherwise cover the bottom of the page. */
+export const rejectCookies = (page: Page) =>
+  page.addInitScript(() =>
+    localStorage.setItem(
+      'zenith-consent',
+      JSON.stringify({ state: { consent: 'rejected' }, version: 0 }),
+    ),
+  );
+
+/** Makes an account through the API, and leaves this browser signed out. */
+export const signUp = async (page: Page, name = 'Ada Byron'): Promise<Person> => {
   const login = newLogin();
   const session = await post<Person['session']>(page.request, '/api/auth/signup', {
     name,
     ...login,
   });
+  return { login, session };
+};
+
+/** Makes an account through the API and signs this browser in, with the cookie question answered. */
+export const signIn = async (page: Page, name?: string): Promise<Person> => {
+  const person = await signUp(page, name);
+  await rejectCookies(page);
   await page.addInitScript((state) => {
     if (sessionStorage.getItem('seeded')) return;
     sessionStorage.setItem('seeded', 'yes');
     localStorage.setItem('pm-auth', JSON.stringify({ state, version: 0 }));
-    localStorage.setItem(
-      'zenith-consent',
-      JSON.stringify({ state: { consent: 'rejected' }, version: 0 }),
-    );
-  }, session);
-  return { login, session };
+  }, person.session);
+  return person;
 };
 
 export const newBoard = async (page: Page, person: Person) => {
@@ -63,13 +75,19 @@ export const newBoard = async (page: Page, person: Person) => {
   return { workspaceId: workspace.id, path: `/dashboard/projects/${project.id}` };
 };
 
-/** Invites arrive by email, and tests send none: put the person in the workspace directly. */
-export const joinWorkspace = async (workspaceId: string, person: Person): Promise<void> => {
+const withDatabase = async <T>(work: (db: Db) => Promise<T>): Promise<T> => {
   const client = await MongoClient.connect('mongodb://127.0.0.1:27199');
-  await client
-    .db('zenith-e2e')
-    .collection('workspacemembers')
-    .insertOne({
+  try {
+    return await work(client.db('zenith-e2e'));
+  } finally {
+    await client.close();
+  }
+};
+
+/** Puts someone in a workspace directly. email.spec.ts goes through a real invite. */
+export const joinWorkspace = (workspaceId: string, person: Person) =>
+  withDatabase((db) =>
+    db.collection('workspacemembers').insertOne({
       workspaceId: new ObjectId(workspaceId),
       userId: new ObjectId(person.session.user.id),
       role: 'member',
@@ -77,8 +95,25 @@ export const joinWorkspace = async (workspaceId: string, person: Person): Promis
       joinedAt: new Date(),
       createdAt: new Date(),
       updatedAt: new Date(),
-    });
-  await client.close();
+    }),
+  );
+
+/** The link in the newest email to this address whose link contains `part`. */
+export const emailedLink = async (to: string, part: string): Promise<string> => {
+  let link: string | undefined;
+  await expect(async () => {
+    const [email] = await withDatabase((db) =>
+      db
+        .collection<{ to: string; text: string }>('sentemails')
+        .find({ to, text: { $regex: part } })
+        .sort({ _id: -1 })
+        .limit(1)
+        .toArray(),
+    );
+    link = /http:\S+/.exec(email?.text ?? '')?.[0];
+    expect(link, `an email to ${to} with ${part}`).toBeTruthy();
+  }).toPass({ timeout: 10_000 });
+  return link ?? '';
 };
 
 export const column = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
