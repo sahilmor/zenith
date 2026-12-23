@@ -5,7 +5,7 @@
 | Site     | Vercel        | `https://www.zenithtasks.space` (the bare domain redirects here) |
 | API      | Render        | `https://zenith-hr5v.onrender.com`                               |
 | Database | MongoDB Atlas | in `MONGODB_URI` on Render                                       |
-| Email    | Resend        | sends as `SMTP_FROM`                                             |
+| Email    | Resend        | sends as `EMAIL_FROM`                                            |
 | Errors   | Sentry        | off until `SENTRY_DSN` is set                                    |
 
 Merging to `main` deploys both. `railway.json` is left over from an earlier host and is not used.
@@ -21,7 +21,7 @@ Merging to `main` deploys both. `railway.json` is left over from an earlier host
 | `MONGODB_URI`                           | Secret                                                                   |
 | `JWT_SECRET`, `JWT_REFRESH_SECRET`      | Secret, 32 characters or more, different. Changing them signs people out |
 | `CLIENT_URL`, `APP_URL`, `CORS_ORIGINS` | The site's address. `CORS_ORIGINS` takes several, with commas            |
-| `RESEND_API_KEY`, `SMTP_FROM`           | The sender's domain has to be verified in Resend                         |
+| `RESEND_API_KEY`, `EMAIL_FROM`          | The sender's domain has to be verified in Resend                         |
 | `SKIP_EMAIL_VERIFICATION`               | `true` lets anyone sign up with any address. For testing only            |
 | `SENTRY_DSN`                            | Optional. Turns on error reports                                         |
 | `RATE_LIMIT_MAX`, `AUTH_RATE_LIMIT_MAX` | Optional. Requests per address in 15 minutes: everything, and sign-in    |

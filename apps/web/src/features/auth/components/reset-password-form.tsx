@@ -50,7 +50,7 @@ export function LinkExpired({ what }: Readonly<{ what: 'reset' | 'verify' }>) {
         <p className="text-base">
           {what === 'reset'
             ? 'Password reset links work for one hour. Ask for a new one and use the latest email.'
-            : 'Email check links work for one day. Sign in and ask for a new one.'}
+            : 'Email check links work for one day, and only once. Sign in: if your address still needs checking, you can send a new link from there.'}
         </p>
       </RuledMessage>
       <Link href={what === 'reset' ? '/forgot-password' : '/login'} className={bigButtonClass}>

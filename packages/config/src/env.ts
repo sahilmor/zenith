@@ -37,12 +37,9 @@ export const serverEnvSchema = z.object({
   AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(30),
   // Set by Render itself. Tells us its proxies are in front, so visitor addresses are read right.
   RENDER: optionalString,
-  SMTP_HOST: optionalString,
-  SMTP_PORT: z.coerce.number().int().positive().optional(),
-  SMTP_USER: optionalString,
-  SMTP_PASS: optionalString,
-  SMTP_FROM: optionalMailFrom,
+  // Resend sends the emails. Without these, development prints the links instead.
   RESEND_API_KEY: optionalString,
+  EMAIL_FROM: optionalMailFrom,
   // Error tracking. Empty = off.
   SENTRY_DSN: optionalString,
   APP_URL: z.string().url().default('http://localhost:3000'),

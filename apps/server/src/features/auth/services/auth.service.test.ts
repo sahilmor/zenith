@@ -1,11 +1,11 @@
 import crypto from 'node:crypto';
 import request from 'supertest';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import { createApp } from '../../../app.js';
 import { env } from '../../../config/env.js';
-import type { EmailSender } from '../../../services/email.service.js';
+import { EmailService, type EmailSender } from '../../../services/email.service.js';
 import { UserModel } from '../../users/models/user.model.js';
 import { AuthService } from './auth.service.js';
 
@@ -99,11 +99,14 @@ describe('Authentication flows', () => {
       .send({ email: 'ada@example.com' })
       .expect(200);
 
-    const user = await UserModel.findOne({ email: 'ada@example.com' }).select(
-      '+passwordResetToken +passwordResetExpiresAt',
-    );
-    if (!user) throw new Error('Expected user');
-    expect(user?.passwordResetToken).toBeTruthy();
+    // The answer does not wait for this.
+    const user = await vi.waitFor(async () => {
+      const found = await UserModel.findOne({ passwordResetToken: { $ne: null } }).select(
+        '+passwordResetToken +passwordResetExpiresAt',
+      );
+      if (!found) throw new Error('No reset token yet');
+      return found;
+    });
     const resetToken = 'reset-token-with-production-length-123';
     user.passwordResetToken = hashToken(resetToken);
     user.passwordResetExpiresAt = new Date(Date.now() + 60_000);
@@ -118,6 +121,65 @@ describe('Authentication flows', () => {
       .post('/api/auth/login')
       .send({ email: 'ada@example.com', password: 'NewPassword1' })
       .expect(200);
+    // The reset link came by email, which also proves the address.
+    expect((await UserModel.findById(user._id))?.isVerified).toBe(true);
+  });
+
+  it('sends at most 3 emails of a kind to one address in an hour', async () => {
+    await UserModel.create({ name: 'Ada', email: 'ada@example.com', password: 'Password1' });
+    const email = new UnconfiguredEmailService();
+    email.isConfigured = () => true;
+    const reset = vi.spyOn(email, 'sendPasswordReset');
+    const verify = vi.spyOn(email, 'sendEmailVerification');
+    const service = new AuthService(undefined, undefined, email);
+    for (let i = 0; i < 5; i += 1) await service.forgotPassword({ email: 'ada@example.com' });
+    expect(reset).toHaveBeenCalledTimes(3);
+
+    const { user } = await service.signup({
+      name: 'Bob',
+      email: 'bob@example.com',
+      password: 'Password1',
+    });
+    await service.resendVerification(user.id);
+    await service.resendVerification(user.id);
+    await expect(service.resendVerification(user.id)).rejects.toMatchObject({ statusCode: 429 });
+    expect(verify).toHaveBeenCalledTimes(3);
+  });
+
+  it('keeps the link someone already has when a new one cannot be sent', async () => {
+    await UserModel.create({ name: 'Ada', email: 'ada@example.com', password: 'Password1' });
+    const email = new UnconfiguredEmailService();
+    email.isConfigured = () => true;
+    const send = vi.spyOn(email, 'sendPasswordReset');
+    const service = new AuthService(undefined, undefined, email);
+    const token = async () =>
+      (await UserModel.findOne().select('+passwordResetToken'))?.passwordResetToken;
+    await service.forgotPassword({ email: 'ada@example.com' });
+    const first = await token();
+    expect(first).toBeTruthy();
+
+    send.mockRejectedValueOnce(new Error('Provider is down'));
+    await expect(service.forgotPassword({ email: 'ada@example.com' })).rejects.toThrow('down');
+    expect(await token()).toBe(first);
+  });
+
+  it('answers forgot password the same for everyone, also when the email fails', async () => {
+    await UserModel.create({ name: 'Ada', email: 'ada@example.com', password: 'Password1' });
+    const send = vi
+      .spyOn(EmailService.prototype, 'sendPasswordReset')
+      .mockRejectedValue(new Error('Provider is down'));
+    vi.spyOn(EmailService.prototype, 'isConfigured').mockReturnValue(true);
+    try {
+      const app = createApp();
+      const ask = (email: string) => request(app).post('/api/auth/forgot-password').send({ email });
+      const known = await ask('ada@example.com');
+      const unknown = await ask('nobody@example.com');
+      expect(known.status).toBe(200);
+      expect(known.text).toBe(unknown.text);
+      await vi.waitFor(() => expect(send).toHaveBeenCalledOnce());
+    } finally {
+      vi.restoreAllMocks();
+    }
   });
 
   it('still signs up when the verification email cannot be sent', async () => {
@@ -146,6 +208,30 @@ describe('Authentication flows', () => {
     } finally {
       env.SKIP_EMAIL_VERIFICATION = false;
     }
+  });
+
+  it('sends a new link to an unverified account only, and tells the page either way', async () => {
+    const sent: string[] = [];
+    class RecordingEmailService extends UnconfiguredEmailService {
+      public override async sendEmailVerification(input?: { to: string }): Promise<void> {
+        await Promise.resolve(sent.push(input?.to ?? ''));
+      }
+      public override isConfigured(): boolean {
+        return true;
+      }
+    }
+    const service = new AuthService(undefined, undefined, new RecordingEmailService());
+    const { user } = await service.signup({
+      name: 'Ada',
+      email: 'ada@example.com',
+      password: 'Password1',
+    });
+    expect((await service.resendVerification(user.id)).isVerified).toBe(false);
+    expect(sent).toEqual(['ada@example.com', 'ada@example.com']);
+
+    await UserModel.updateOne({ _id: user.id }, { isVerified: true });
+    expect((await service.resendVerification(user.id)).isVerified).toBe(true);
+    expect(sent).toHaveLength(2);
   });
 
   it('does not block password reset when email is not configured', async () => {

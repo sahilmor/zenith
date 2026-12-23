@@ -1,5 +1,6 @@
 import type { WorkspaceRole } from '@pm/types';
 import type { QueryFilter, Types } from 'mongoose';
+import { hashInvitationToken } from '../invitation-token.js';
 import { UserModel } from '../../users/models/user.model.js';
 import { WorkspaceInvitationModel } from '../models/workspace-invitation.model.js';
 import {
@@ -144,11 +145,22 @@ export class WorkspaceRepository {
     invitedBy: Types.ObjectId;
     expiresAt: Date;
   }) {
-    return WorkspaceInvitationModel.create(input);
+    const invitation = await WorkspaceInvitationModel.create({
+      ...input,
+      token: hashInvitationToken(input.token),
+    });
+    // One open invite per person: the newest link is the one that works.
+    await WorkspaceInvitationModel.deleteMany({
+      _id: { $ne: invitation._id },
+      workspaceId: invitation.workspaceId,
+      email: invitation.email,
+      status: { $in: ['pending', 'expired'] },
+    });
+    return invitation;
   }
 
   public async findInvitationByToken(token: string) {
-    return WorkspaceInvitationModel.findOne({ token }).exec();
+    return WorkspaceInvitationModel.findOne({ token: hashInvitationToken(token) }).exec();
   }
 
   public async listInvitations(workspaceId: Types.ObjectId) {

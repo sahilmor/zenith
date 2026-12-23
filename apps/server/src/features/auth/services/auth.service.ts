@@ -2,7 +2,13 @@ import crypto from 'node:crypto';
 import { env } from '../../../config/env.js';
 import { captureError } from '../../../error-tracking.js';
 import { EmailService, type EmailSender } from '../../../services/email.service.js';
-import { BadRequestError, ConflictError, UnauthorizedError } from '../../../utils/app-error.js';
+import { createLimiter } from '../../../middleware/security.middleware.js';
+import {
+  AppError,
+  BadRequestError,
+  ConflictError,
+  UnauthorizedError,
+} from '../../../utils/app-error.js';
 import { logger } from '../../../utils/logger.js';
 import type { UserDocument } from '../../users/models/user.model.js';
 import { RefreshTokenModel } from '../models/refresh-token.model.js';
@@ -11,7 +17,6 @@ import type {
   ChangePasswordInput,
   ForgotPasswordInput,
   LoginInput,
-  ResendVerificationInput,
   ResetPasswordInput,
   SignupInput,
   UpdateAccountInput,
@@ -38,6 +43,9 @@ interface SafeUser {
 }
 
 export class AuthService {
+  // Per address and kind of email, so nobody can flood an inbox or use up the day's emails on it.
+  private readonly emailLimit = createLimiter(3, 60 * 60 * 1000);
+
   public constructor(
     private readonly users = new UserRepository(),
     private readonly tokens = new TokenService(),
@@ -74,11 +82,9 @@ export class AuthService {
 
   public async forgotPassword(input: ForgotPasswordInput): Promise<void> {
     const user = await this.users.findByEmail(input.email);
-    if (!user) return;
+    // Over the limit looks the same as no account; the link already sent keeps working.
+    if (!user || this.emailLimit(`reset ${user.email}`)) return;
     const { hashedToken, plainToken } = this.createSecureToken();
-    user.passwordResetToken = hashedToken;
-    user.passwordResetExpiresAt = new Date(Date.now() + 60 * 60 * 1000);
-    await this.users.save(user);
     await this.sendAuthEmail('password_reset', user.email, () =>
       this.email.sendPasswordReset({
         to: user.email,
@@ -86,6 +92,10 @@ export class AuthService {
         url: `${env.APP_URL}/reset-password?token=${plainToken}`,
       }),
     );
+    // Only once it is sent: when sending fails, the link they already have keeps working.
+    user.passwordResetToken = hashedToken;
+    user.passwordResetExpiresAt = new Date(Date.now() + 60 * 60 * 1000);
+    await this.users.save(user);
   }
 
   public async resetPassword(input: ResetPasswordInput): Promise<void> {
@@ -94,6 +104,8 @@ export class AuthService {
     user.password = input.password;
     user.passwordResetToken = null;
     user.passwordResetExpiresAt = null;
+    // The link came by email, so the address is theirs.
+    user.isVerified = true;
     await this.users.save(user);
     await this.revokeAllRefreshTokens(user.id);
   }
@@ -108,17 +120,22 @@ export class AuthService {
     return this.createAuthResult(user);
   }
 
-  public async resendVerification(input: ResendVerificationInput): Promise<void> {
-    const user = await this.users.findByEmail(input.email);
-    if (!user || user.isVerified) return;
-    await this.issueVerificationEmail(user);
+  /** Returns the account, so a page that still thinks it is unverified can catch up. */
+  public async resendVerification(userId: string): Promise<SafeUser> {
+    const user = await this.users.findById(userId);
+    if (!user) throw new UnauthorizedError('User no longer exists');
+    if (!user.isVerified) await this.issueVerificationEmail(user);
+    return this.toSafeUser(user);
   }
 
   private async issueVerificationEmail(user: UserDocument): Promise<void> {
+    const wait = this.emailLimit(`verify ${user.email}`);
+    if (wait)
+      throw new AppError(
+        `We sent this email 3 times already. Check your spam folder, or try again in ${Math.ceil(wait / 60)} minutes.`,
+        429,
+      );
     const { hashedToken, plainToken } = this.createSecureToken();
-    user.emailVerificationToken = hashedToken;
-    user.emailVerificationExpiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
-    await this.users.save(user);
     await this.sendAuthEmail('email_verification', user.email, () =>
       this.email.sendEmailVerification({
         to: user.email,
@@ -126,6 +143,9 @@ export class AuthService {
         url: `${env.APP_URL}/verify-email?token=${plainToken}`,
       }),
     );
+    user.emailVerificationToken = hashedToken;
+    user.emailVerificationExpiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    await this.users.save(user);
   }
 
   private createSecureToken(): { plainToken: string; hashedToken: string } {

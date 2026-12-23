@@ -2,6 +2,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import { UserModel, type UserDocument } from '../../users/models/user.model.js';
+import { hashOldInvitationTokens } from '../invitation-token.js';
 import { WorkspaceInvitationModel } from '../models/workspace-invitation.model.js';
 import { WorkspaceMemberModel } from '../models/workspace-member.model.js';
 import { WorkspaceModel } from '../models/workspace.model.js';
@@ -12,6 +13,11 @@ class MockEmailService {
 
   public async sendWorkspaceInvitation(input: { to: string; acceptUrl: string }): Promise<void> {
     this.sent.push(input);
+  }
+
+  /** What the person who got the last email has: the code in its link. */
+  public lastToken(): string {
+    return new URL(this.sent.at(-1)?.acceptUrl ?? '').searchParams.get('token') ?? '';
   }
 
   public async sendEmailVerification(): Promise<void> {
@@ -27,11 +33,16 @@ class MockEmailService {
   }
 }
 
-const createUser = async (email: string, name = 'Test User'): Promise<UserDocument> =>
+const createUser = async (
+  email: string,
+  name = 'Test User',
+  isVerified = true,
+): Promise<UserDocument> =>
   UserModel.create({
     name,
     email,
     password: 'secure-password',
+    isVerified,
   }) as Promise<UserDocument>;
 
 describe('WorkspaceService', () => {
@@ -119,8 +130,9 @@ describe('WorkspaceService', () => {
     const storedInvitation = await WorkspaceInvitationModel.findById(invitation.id);
     expect(email.sent).toHaveLength(1);
     expect(storedInvitation?.token).toBeTruthy();
+    expect(storedInvitation?.token).not.toBe(email.lastToken());
 
-    const accepted = await service.acceptInvitation(invitee, storedInvitation?.token ?? '');
+    const accepted = await service.acceptInvitation(invitee, email.lastToken());
     const membership = await WorkspaceMemberModel.findOne({
       workspaceId: workspace.id,
       userId: invitee._id,
@@ -129,6 +141,81 @@ describe('WorkspaceService', () => {
     expect(accepted.id).toBe(workspace.id);
     expect(membership?.role).toBe('manager');
     expect(membership?.status).toBe('active');
+  });
+
+  it('replaces the old invite when it is sent again', async () => {
+    const owner = await createUser('owner@example.com');
+    const invitee = await createUser('invitee@example.com');
+    const email = new MockEmailService();
+    const service = new WorkspaceService(undefined, undefined, email);
+    const workspace = await service.createWorkspace(owner._id, {
+      name: 'Acme',
+      visibility: 'private',
+    });
+    const workspaceId = new mongoose.Types.ObjectId(workspace.id);
+    const invite = (to: string) =>
+      service.inviteMember(workspaceId, owner._id, { email: to, role: 'member' });
+    await invite('Invitee@Example.com');
+    const oldToken = email.lastToken();
+    await invite('someone.else@example.com');
+    await invite('invitee@example.com');
+
+    const open = await service.listInvitations(workspaceId, owner._id);
+    expect(open.map((invitation) => invitation.email).sort()).toEqual([
+      'invitee@example.com',
+      'someone.else@example.com',
+    ]);
+    await expect(service.acceptInvitation(invitee, oldToken)).rejects.toThrow('not found');
+    await expect(service.acceptInvitation(invitee, email.lastToken())).resolves.toBeTruthy();
+  });
+
+  it('keeps links from before codes were hashed working', async () => {
+    const owner = await createUser('owner@example.com');
+    const invitee = await createUser('invitee@example.com');
+    const service = new WorkspaceService(undefined, undefined, new MockEmailService());
+    const workspace = await service.createWorkspace(owner._id, {
+      name: 'Acme',
+      visibility: 'private',
+    });
+    const token = 'a1'.repeat(32);
+    await WorkspaceInvitationModel.create({
+      workspaceId: workspace.id,
+      email: invitee.email,
+      token,
+      role: 'member',
+      invitedBy: owner._id,
+      expiresAt: new Date(Date.now() + 60_000),
+    });
+    expect(await hashOldInvitationTokens()).toBe(1);
+    expect(await hashOldInvitationTokens()).toBe(0);
+    const stored = (await WorkspaceInvitationModel.findOne())?.token ?? '';
+    expect(stored).not.toBe(token);
+    // Someone who read the database can't use what is in it.
+    await expect(service.acceptInvitation(invitee, stored)).rejects.toThrow('not found');
+    await expect(service.acceptInvitation(invitee, token)).resolves.toBeTruthy();
+  });
+
+  it('lets only people with a confirmed address invite, and an accepted invite confirms it', async () => {
+    const owner = await createUser('owner@example.com');
+    const invitee = await createUser('invitee@example.com', 'Invitee User', false);
+    const email = new MockEmailService();
+    const service = new WorkspaceService(undefined, undefined, email);
+    const own = await service.createWorkspace(invitee._id, { name: 'Own', visibility: 'private' });
+    const inviteFrom = (workspaceId: string, user: UserDocument, to: string) =>
+      service.inviteMember(new mongoose.Types.ObjectId(workspaceId), user._id, {
+        email: to,
+        role: 'member',
+      });
+
+    await expect(inviteFrom(own.id, invitee, 'spam@example.com')).rejects.toThrow('Confirm your');
+    expect(email.sent).toHaveLength(0);
+
+    const acme = await service.createWorkspace(owner._id, { name: 'Acme', visibility: 'private' });
+    await inviteFrom(acme.id, owner, invitee.email);
+    await service.acceptInvitation(invitee, email.lastToken());
+    expect((await UserModel.findById(invitee._id))?.isVerified).toBe(true);
+    await inviteFrom(own.id, invitee, 'friend@example.com');
+    expect(email.sent).toHaveLength(2);
   });
 
   it('lets only owners give, change or remove the owner role', async () => {
@@ -196,16 +283,11 @@ describe('WorkspaceService', () => {
       visibility: 'private',
     });
 
-    const invitation = await service.inviteMember(
-      new mongoose.Types.ObjectId(workspace.id),
-      owner._id,
-      {
-        email: 'Invitee@Example.com',
-        role: 'member',
-      },
-    );
-    const storedInvitation = await WorkspaceInvitationModel.findById(invitation.id);
-    const token = storedInvitation?.token ?? '';
+    await service.inviteMember(new mongoose.Types.ObjectId(workspace.id), owner._id, {
+      email: 'Invitee@Example.com',
+      role: 'member',
+    });
+    const token = email.lastToken();
 
     const preview = await service.previewInvitation(token);
 

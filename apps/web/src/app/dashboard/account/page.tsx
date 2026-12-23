@@ -18,6 +18,7 @@ import { useThemeStore, type ThemePreference } from '@/stores/theme-store';
 export default function AccountPage() {
   const user = useAuthStore((state) => state.user);
   const setSession = useAuthStore((state) => state.setSession);
+  const setUser = useAuthStore((state) => state.setUser);
   const preference = useThemeStore((state) => state.preference);
   const signOut = useSignOut();
   // Null until edited, so it shows the saved name once the session has loaded.
@@ -31,10 +32,7 @@ export default function AccountPage() {
     meta: { successTitle: 'Name saved', errorTitle: "Couldn't save your name" },
     mutationFn: () =>
       apiRequest<AuthUser>('/api/auth/me', { method: 'PATCH', body: { name: name.trim() } }),
-    onSuccess: (next) => {
-      const { accessToken, refreshToken } = useAuthStore.getState();
-      if (accessToken && refreshToken) setSession({ user: next, accessToken, refreshToken });
-    },
+    onSuccess: setUser,
   });
 
   const changePassword = useMutation({

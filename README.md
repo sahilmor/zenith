@@ -20,8 +20,8 @@ npm run dev
 Set `MONGODB_URI` and two different JWT secrets of 32 characters or more in both `.env` files. The
 web app opens on `http://localhost:3000`, the API on `http://localhost:4000`.
 
-No email provider on your computer? Set `SKIP_EMAIL_VERIFICATION=true`, and new accounts can sign in
-right away. Invites and password resets still need Resend or SMTP.
+No email provider on your computer? The server's log shows the link of every email it would have
+sent. Set `SKIP_EMAIL_VERIFICATION=true` to have new accounts count as confirmed right away.
 
 ## Where things are
 

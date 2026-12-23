@@ -2,48 +2,43 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { env } from '../config/env.js';
 import { EmailService } from './email.service.js';
 
+const reset = { to: 'ada@example.com', name: 'Ada', url: 'http://localhost/reset?token=abc' };
+
 describe('EmailService', () => {
   const saved = { ...env };
+  const answerWith = (answer: () => Promise<Response>) => {
+    Object.assign(env, { RESEND_API_KEY: 're_test_key', EMAIL_FROM: 'Zenith <team@example.com>' });
+    const mock = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(answer);
+    vi.stubGlobal('fetch', mock);
+    return mock;
+  };
 
   afterEach(() => {
     Object.assign(env, saved);
     vi.unstubAllGlobals();
   });
 
-  it('uses the Resend API rather than SMTP when both are set up', async () => {
-    Object.assign(env, {
-      RESEND_API_KEY: 're_test_key',
-      SMTP_HOST: 'smtp.resend.com',
-      SMTP_PORT: 465,
-      SMTP_USER: 'resend',
-      SMTP_PASS: 'smtp-pass',
-      SMTP_FROM: 'Zenith <team@example.com>',
-    });
-    const fetchMock = vi.fn(() => Promise.resolve(new Response('{}', { status: 200 })));
-    vi.stubGlobal('fetch', fetchMock);
+  it('sends through Resend, with nothing from a name read as HTML', async () => {
+    const mock = answerWith(() => Promise.resolve(new Response('{}')));
+    await new EmailService().sendPasswordReset({ ...reset, name: '<b>Ada</b>' });
 
-    await new EmailService().sendPasswordReset({
-      to: 'ada@example.com',
-      name: 'Ada',
-      url: 'http://localhost:3000/reset-password?token=abc',
-    });
-
-    expect(fetchMock).toHaveBeenCalledWith('https://api.resend.com/emails', expect.anything());
+    const [url, init] = mock.mock.calls[0] ?? [];
+    expect(url).toBe('https://api.resend.com/emails');
+    const body = JSON.parse(String(init?.body)) as Record<string, string>;
+    expect(body).toMatchObject({ from: 'Zenith <team@example.com>', to: 'ada@example.com' });
+    expect(body.text).toContain(reset.url);
+    expect(body.html).toContain(reset.url);
+    expect(body.html).not.toContain('<b>Ada');
   });
 
-  it('reports a failed delivery as a server error, not a bad request', async () => {
-    Object.assign(env, { RESEND_API_KEY: 're_test_key', SMTP_FROM: 'Zenith <team@example.com>' });
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(() => Promise.reject(new Error('Connection timeout'))),
-    );
-
-    await expect(
-      new EmailService().sendPasswordReset({
-        to: 'ada@example.com',
-        name: 'Ada',
-        url: 'http://localhost:3000/reset-password?token=abc',
-      }),
-    ).rejects.toMatchObject({ statusCode: 502 });
+  it.each([
+    ['is down', () => Promise.reject(new Error('Connection timeout'))],
+    ['says no', () => Promise.resolve(new Response('only to owner@example.com', { status: 403 }))],
+  ])('fails as a server error without the reason when Resend %s', async (_name, answer) => {
+    answerWith(answer);
+    await expect(new EmailService().sendPasswordReset(reset)).rejects.toMatchObject({
+      statusCode: 502,
+      message: 'The email could not be sent. Try again later.',
+    });
   });
 });
