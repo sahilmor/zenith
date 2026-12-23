@@ -7,6 +7,8 @@ import { createApp } from '../app.js';
 import { TokenService } from '../features/auth/services/token.service.js';
 import { NotificationModel } from '../features/notifications/models/notification.model.js';
 import { UserModel, type UserDocument } from '../features/users/models/user.model.js';
+import { hashInvitationToken } from '../features/workspaces/invitation-token.js';
+import { WorkspaceInvitationModel } from '../features/workspaces/models/workspace-invitation.model.js';
 import { WorkspaceMemberModel } from '../features/workspaces/models/workspace-member.model.js';
 
 type Method = 'get' | 'post' | 'patch' | 'put' | 'delete';
@@ -110,8 +112,9 @@ describe('auth on every endpoint', () => {
     ids.subtaskId = (await create(`/api/tasks/${ids.taskId}/subtasks`, { title: 'Step' })).id;
     ids.commentId = (await create(`/api/tasks/${ids.taskId}/comments`, { content: 'Hush' })).id;
     await create(`/api/workspaces/${ids.workspaceId}/invitations`, { email: 'new@example.test' });
-    ids.token =
-      (await mongoose.connection.collection('workspaceinvitations').findOne({}))?.token ?? '';
+    // The real code is only in the email, so give the invite one that is known here.
+    ids.token = 'ab'.repeat(32);
+    await WorkspaceInvitationModel.updateOne({}, { token: hashInvitationToken(ids.token) });
     ids.memberId = (await WorkspaceMemberModel.findOne({ userId: owner._id }))?.id ?? '';
     ids.notificationId = (
       await NotificationModel.create({
@@ -176,6 +179,8 @@ describe('auth on every endpoint', () => {
       if (status !== 403 && status !== 404) open.push(`${route} gave ${status}`);
     }
     expect(open).toEqual([]);
+    // Turned away for being someone else, and not because the code is wrong.
+    expect((await send('post /api/workspaces/invitations/accept', token)).status).toBe(403);
   });
 
   it('turns away database operators and script-shaped ids', async () => {

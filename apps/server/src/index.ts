@@ -4,6 +4,7 @@ import { env } from './config/env.js';
 import { captureError, flushErrors, startErrorTracking } from './error-tracking.js';
 import { connectDatabase, disconnectDatabase } from './db/connection.js';
 import { numberOldTasks } from './features/tasks/number-old-tasks.js';
+import { hashOldInvitationTokens } from './features/workspaces/invitation-token.js';
 import { initializeSocketServer } from './sockets/index.js';
 import { logger } from './utils/logger.js';
 
@@ -35,6 +36,8 @@ const startServer = async (): Promise<void> => {
   databaseConnected = true;
   const numbered = await numberOldTasks();
   if (numbered) logger.info(`Gave card numbers to ${numbered} older cards`);
+  const hashed = await hashOldInvitationTokens();
+  if (hashed) logger.info(`Hashed the codes of ${hashed} older invites`);
   const app = createApp();
   const httpServer = createServer(app);
   const io = initializeSocketServer(httpServer);
