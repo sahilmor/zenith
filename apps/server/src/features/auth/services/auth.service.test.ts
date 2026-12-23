@@ -1,11 +1,11 @@
 import crypto from 'node:crypto';
 import request from 'supertest';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import { createApp } from '../../../app.js';
 import { env } from '../../../config/env.js';
-import type { EmailSender } from '../../../services/email.service.js';
+import { EmailService, type EmailSender } from '../../../services/email.service.js';
 import { UserModel } from '../../users/models/user.model.js';
 import { AuthService } from './auth.service.js';
 
@@ -99,11 +99,14 @@ describe('Authentication flows', () => {
       .send({ email: 'ada@example.com' })
       .expect(200);
 
-    const user = await UserModel.findOne({ email: 'ada@example.com' }).select(
-      '+passwordResetToken +passwordResetExpiresAt',
-    );
-    if (!user) throw new Error('Expected user');
-    expect(user?.passwordResetToken).toBeTruthy();
+    // The answer does not wait for this.
+    const user = await vi.waitFor(async () => {
+      const found = await UserModel.findOne({ passwordResetToken: { $ne: null } }).select(
+        '+passwordResetToken +passwordResetExpiresAt',
+      );
+      if (!found) throw new Error('No reset token yet');
+      return found;
+    });
     const resetToken = 'reset-token-with-production-length-123';
     user.passwordResetToken = hashToken(resetToken);
     user.passwordResetExpiresAt = new Date(Date.now() + 60_000);
@@ -120,6 +123,25 @@ describe('Authentication flows', () => {
       .expect(200);
     // The reset link came by email, which also proves the address.
     expect((await UserModel.findById(user._id))?.isVerified).toBe(true);
+  });
+
+  it('answers forgot password the same for everyone, also when the email fails', async () => {
+    await UserModel.create({ name: 'Ada', email: 'ada@example.com', password: 'Password1' });
+    const send = vi
+      .spyOn(EmailService.prototype, 'sendPasswordReset')
+      .mockRejectedValue(new Error('Provider is down'));
+    vi.spyOn(EmailService.prototype, 'isConfigured').mockReturnValue(true);
+    try {
+      const app = createApp();
+      const ask = (email: string) => request(app).post('/api/auth/forgot-password').send({ email });
+      const known = await ask('ada@example.com');
+      const unknown = await ask('nobody@example.com');
+      expect(known.status).toBe(200);
+      expect(known.text).toBe(unknown.text);
+      await vi.waitFor(() => expect(send).toHaveBeenCalledOnce());
+    } finally {
+      vi.restoreAllMocks();
+    }
   });
 
   it('still signs up when the verification email cannot be sent', async () => {
