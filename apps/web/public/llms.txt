@@ -1,0 +1,27 @@
+# Zenith
+
+> Zenith is a shared task board for small teams. Each project has one board, and every change shows on every teammate's screen right away, without a refresh.
+
+It runs in the browser on computers, tablets and phones, and can be added to a phone's home screen.
+
+## What it does
+
+- One board per project, with columns you can rename, add and archive
+- Cards with a title, description, people, due date, priority, labels, subtasks and comments
+- Live updates: moves, edits and new cards appear for everyone, and you see who has a card open
+- Filters for your own cards, overdue, due in 7 days, person, label and priority
+- Every card has a number, such as WEB-14, and its own link
+- Workspaces with roles (owner, admin, manager, member, guest) and email invites
+- Mentions and in-app notifications
+
+## How to start
+
+1. Create an account and name your workspace. The first project and its board are ready at once.
+2. Invite people by email and choose a role for each. An invite works for seven days.
+3. Add cards, drag them across columns, assign and date them.
+
+## Pages
+
+- [Home](https://www.zenithtasks.space/): what Zenith is, how it works, common questions
+- [Create an account](https://www.zenithtasks.space/signup)
+- [Sign in](https://www.zenithtasks.space/login)

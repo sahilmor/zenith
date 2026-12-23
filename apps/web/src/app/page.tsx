@@ -1,12 +1,12 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { gridClass, kickerClass, PublicFooter, PublicPage } from '@/components/layout/public-page';
+import { siteDescription, siteUrl } from '@/lib/site';
 import { cn } from '@/lib/utils';
 
 export const metadata: Metadata = {
-  title: 'Zenith | A live task board for small teams',
-  description:
-    'One shared board per project. Move a card and it moves for everyone, right away. Assign it, date it, discuss it.',
+  title: { absolute: 'Zenith | A live task board for small teams' },
+  alternates: { canonical: '/' },
 };
 
 const steps = [
@@ -38,6 +38,10 @@ const features = [
 
 const questions = [
   [
+    'What is Zenith?',
+    "A shared task board for small teams. Each project has one board, and every change shows on every teammate's screen right away.",
+  ],
+  [
     'Do my teammates need an account?',
     'Yes. They create one from the invite email. Invites work for seven days.',
   ],
@@ -46,10 +50,53 @@ const questions = [
     'Yes. Choose a role per person when you invite them, and change it any time in Members.',
   ],
   [
-    'I forgot my password.',
+    'Does it work on a phone?',
+    'Yes, in the browser on phones, tablets and computers. You can also add it to your home screen.',
+  ],
+  [
+    'What if I forget my password?',
     'Use Forgot password on the sign-in page. The link works for one hour.',
   ],
 ];
+
+// Tells search engines and answer engines, in their own format, what this page says.
+const structuredData = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'Organization',
+      '@id': `${siteUrl}/#organization`,
+      name: 'Zenith',
+      url: `${siteUrl}/`,
+      logo: `${siteUrl}/brand/zenith-icon.png`,
+    },
+    {
+      '@type': 'WebSite',
+      '@id': `${siteUrl}/#website`,
+      name: 'Zenith',
+      url: `${siteUrl}/`,
+      publisher: { '@id': `${siteUrl}/#organization` },
+    },
+    {
+      '@type': 'SoftwareApplication',
+      name: 'Zenith',
+      url: `${siteUrl}/`,
+      description: siteDescription,
+      applicationCategory: 'BusinessApplication',
+      operatingSystem: 'Web',
+      featureList: features.map(([title]) => title),
+      publisher: { '@id': `${siteUrl}/#organization` },
+    },
+    {
+      '@type': 'FAQPage',
+      mainEntity: questions.map(([question, answer]) => ({
+        '@type': 'Question',
+        name: question,
+        acceptedAnswer: { '@type': 'Answer', text: answer },
+      })),
+    },
+  ],
+};
 
 const sectionClass = `${gridClass} gap-y-4 border-t-[3px] border-ink pb-20 pt-4`;
 const sectionHeading = 'text-[15px] font-semibold md:col-span-3';
@@ -57,6 +104,10 @@ const sectionHeading = 'text-[15px] font-semibold md:col-span-3';
 export default function HomePage() {
   return (
     <PublicPage>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
+      />
       <main>
         <section className={`${gridClass} gap-y-6 pb-24 pt-10`}>
           <p className={`${kickerClass} md:col-span-3`}>Shared task board for small teams</p>

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { Archivo } from 'next/font/google';
 import '@/styles/globals.css';
+import { siteDescription, siteUrl } from '@/lib/site';
 import { AppProviders } from '@/providers/app-providers';
 
 const archivo = Archivo({
@@ -10,8 +11,14 @@ const archivo = Archivo({
 });
 
 export const metadata: Metadata = {
-  title: 'Zenith',
-  description: 'A live task board for small teams.',
+  metadataBase: new URL(siteUrl),
+  title: { default: 'Zenith', template: '%s | Zenith' },
+  description: siteDescription,
+  applicationName: 'Zenith',
+  openGraph: { type: 'website', siteName: 'Zenith', locale: 'en_US' },
+  twitter: { card: 'summary_large_image' },
+  // From Google Search Console, when the site is verified with a tag instead of a DNS record.
+  verification: { google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION ?? null },
   appleWebApp: { capable: true, title: 'Zenith' },
 };
 

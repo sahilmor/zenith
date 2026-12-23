@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import { LegalPage } from '@/components/layout/legal-page';
 
-export const metadata: Metadata = { title: 'Privacy | Zenith' };
+// Kept out of search until the blanks are filled in; then drop robots and add it to the sitemap.
+export const metadata: Metadata = { title: 'Privacy', robots: { index: false } };
 
 const sections = [
   [
