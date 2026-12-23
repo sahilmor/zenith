@@ -8,7 +8,6 @@
     "build": "tsc -p tsconfig.json --noEmit && tsup src/index.ts --format esm --dts --clean",
     "start": "NODE_ENV=production node dist/index.js",
     "lint": "eslint .",
-    "email:verify": "tsx scripts/verify-smtp.ts",
     "test": "vitest run --hookTimeout 60000 --testTimeout 60000 --fileParallelism=false",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
@@ -24,7 +23,6 @@
     "jsonwebtoken": "^9.0.2",
     "mongoose": "^9.13.6",
     "morgan": "^1.12.1",
-    "nodemailer": "^10.1.4",
     "socket.io": "^4.8.1",
     "zod": "^4.6.7"
   },
@@ -35,7 +33,6 @@
     "@types/jsonwebtoken": "^9.0.10",
     "@types/morgan": "^1.9.10",
     "@types/node": "^22.13.0",
-    "@types/nodemailer": "^8.0.1",
     "@types/supertest": "^7.2.0",
     "mongodb-memory-server": "^11.2.0",
     "socket.io-client": "^4.8.3",

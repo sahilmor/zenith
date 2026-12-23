@@ -9,11 +9,7 @@ process.env.APP_URL = 'http://localhost:3000';
 // All tests come from one address.
 process.env.AUTH_RATE_LIMIT_MAX = '1000';
 process.env.RESEND_API_KEY = '';
-process.env.SMTP_HOST = '';
-process.env.SMTP_PORT = '2525';
-process.env.SMTP_USER = '';
-process.env.SMTP_PASS = '';
-process.env.SMTP_FROM = '';
+process.env.EMAIL_FROM = '';
 
 // Each test file opens its own mongoose connection against a fresh
 // mongodb-memory-server instance and disconnects in afterAll. With the

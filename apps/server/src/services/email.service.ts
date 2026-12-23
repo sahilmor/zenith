@@ -1,4 +1,3 @@
-import nodemailer, { type Transporter } from 'nodemailer';
 import { env } from '../config/env.js';
 import { AppError } from '../utils/app-error.js';
 import { logger } from '../utils/logger.js';
@@ -42,21 +41,16 @@ export interface EmailSender {
   isConfigured(): boolean;
 }
 
-// A slow email provider must not leave signup or password reset waiting forever.
-const emailTimeoutMs = 10_000;
-
 export class EmailService implements EmailSender {
-  private transporter: Transporter | null = null;
-
   public async sendWorkspaceInvitation(input: InvitationEmailInput): Promise<void> {
     const email = this.renderTemplate({
       title: `Join ${input.workspaceName} on Zenith`,
       preheader: `${input.invitedByName} invited you to collaborate in ${input.workspaceName}.`,
-      greeting: 'You have been invited',
+      greeting: 'Hello',
       intro: `${input.invitedByName} invited you to join ${input.workspaceName} on Zenith.`,
       details: [
         'Zenith is a shared task board that updates live for everyone on the team.',
-        'Accept this invitation to join the workspace and start collaborating with your team.',
+        'Use this email address to sign in or create an account. The invitation works for seven days.',
       ],
       ctaLabel: 'Accept invitation',
       ctaUrl: input.acceptUrl,
@@ -78,8 +72,8 @@ export class EmailService implements EmailSender {
       intro:
         'Welcome to Zenith. Please verify your email address to finish setting up your account.',
       details: [
-        'Verification helps keep your workspace secure and ensures account recovery emails reach you.',
-        'This verification link expires for your protection.',
+        'After that you can invite people to your workspace, and we know that password resets reach you.',
+        'This link works for one day.',
       ],
       ctaLabel: 'Verify email',
       ctaUrl: input.url,
@@ -116,7 +110,7 @@ export class EmailService implements EmailSender {
   }
 
   public isConfigured(): boolean {
-    return this.hasSmtpConfig() || this.hasResendConfig();
+    return Boolean(env.RESEND_API_KEY && env.EMAIL_FROM);
   }
 
   private async send({ link, ...message }: EmailMessage): Promise<void> {
@@ -131,97 +125,27 @@ export class EmailService implements EmailSender {
       return;
     }
     try {
-      // Resend's HTTPS API first: hosts like Render's free plan block the SMTP ports outright.
-      if (this.hasResendConfig()) {
-        await this.sendWithResend(message);
-        return;
-      }
-      this.assertSmtpSenderIsProviderCompatible();
-      await this.getTransporter().sendMail({ from: env.SMTP_FROM, ...message });
+      const response = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        // A slow provider must not leave someone waiting forever.
+        signal: AbortSignal.timeout(10_000),
+        headers: {
+          Authorization: `Bearer ${env.RESEND_API_KEY}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ from: env.EMAIL_FROM, ...message }),
+      });
+      if (!response.ok)
+        throw new Error(`Resend answered ${response.status}: ${await response.text()}`);
     } catch (error) {
-      // Delivery failures are the server's problem, not the request's: answer 5xx, never 400.
-      if (error instanceof AppError) throw error;
-      throw new AppError(
-        `Email could not be sent: ${error instanceof Error ? error.message : String(error)}`,
-        502,
-      );
+      // The reason is for us only: Resend's can name the address that owns the account.
+      logger.error('Email could not be sent', {
+        reason: error instanceof Error ? error.message : String(error),
+      });
+      const failure = new AppError('The email could not be sent. Try again later.', 502);
+      failure.cause = error;
+      throw failure;
     }
-  }
-
-  private async sendWithResend(message: Omit<EmailMessage, 'link'>): Promise<void> {
-    const response = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      signal: AbortSignal.timeout(emailTimeoutMs),
-      headers: {
-        Authorization: `Bearer ${env.RESEND_API_KEY}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        from: env.SMTP_FROM,
-        to: [message.to],
-        subject: message.subject,
-        text: message.text,
-        html: message.html,
-      }),
-    });
-
-    if (!response.ok) {
-      const detail = await this.readProviderError(response);
-      throw new AppError(
-        detail
-          ? `Email provider rejected the message: ${detail}`
-          : 'Email provider rejected the message',
-        502,
-      );
-    }
-  }
-
-  private getTransporter(): Transporter {
-    if (this.transporter) return this.transporter;
-    if (!env.SMTP_HOST || !env.SMTP_PORT || !env.SMTP_USER || !env.SMTP_PASS || !env.SMTP_FROM) {
-      throw new AppError('Email service is not configured', 503);
-    }
-    this.transporter = nodemailer.createTransport({
-      host: env.SMTP_HOST,
-      port: env.SMTP_PORT,
-      secure: env.SMTP_PORT === 465,
-      auth: {
-        user: env.SMTP_USER,
-        pass: env.SMTP_PASS,
-      },
-      connectionTimeout: emailTimeoutMs,
-      greetingTimeout: emailTimeoutMs,
-      socketTimeout: emailTimeoutMs,
-    });
-    return this.transporter;
-  }
-
-  private hasSmtpConfig(): boolean {
-    return Boolean(
-      env.SMTP_HOST && env.SMTP_PORT && env.SMTP_USER && env.SMTP_PASS && env.SMTP_FROM,
-    );
-  }
-
-  private hasResendConfig(): boolean {
-    return Boolean(env.RESEND_API_KEY && env.SMTP_FROM);
-  }
-
-  private assertSmtpSenderIsProviderCompatible(): void {
-    if (!env.SMTP_HOST || !env.SMTP_FROM) return;
-    const host = env.SMTP_HOST.toLowerCase();
-    const fromAddress = this.extractEmailAddress(env.SMTP_FROM);
-    if (host.includes('resend.com') && fromAddress.endsWith('@gmail.com')) {
-      throw new AppError(
-        'Resend SMTP cannot send from gmail.com. Use a verified Resend sender domain or switch to Gmail SMTP with a Gmail app password.',
-        503,
-      );
-    }
-  }
-
-  private extractEmailAddress(value: string): string {
-    const trimmed = value.trim();
-    const angleMatch = /^.+?\s*<([^<>]+)>$/.exec(trimmed);
-    return (angleMatch?.[1] ?? trimmed).toLowerCase();
   }
 
   private renderTemplate(input: TemplateInput): Pick<EmailMessage, 'text' | 'html'> {
@@ -322,21 +246,5 @@ export class EmailService implements EmailSender {
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#39;');
-  }
-
-  private async readProviderError(response: Response): Promise<string | null> {
-    try {
-      const body = (await response.json()) as {
-        message?: unknown;
-        error?: unknown;
-        name?: unknown;
-      };
-      const message = typeof body.message === 'string' ? body.message : null;
-      const error = typeof body.error === 'string' ? body.error : null;
-      const name = typeof body.name === 'string' ? body.name : null;
-      return [name, message ?? error].filter(Boolean).join(': ') || null;
-    } catch {
-      return null;
-    }
   }
 }
