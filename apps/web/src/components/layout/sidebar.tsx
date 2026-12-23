@@ -4,6 +4,7 @@ import * as RadixDialog from '@radix-ui/react-dialog';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState } from 'react';
+import { Logo } from '@/components/common/logo';
 import { Avatar } from '@/components/ui/avatar';
 import { XIcon } from '@/components/ui/icons';
 import { useProjects } from '@/features/projects/api/project-hooks';
@@ -37,12 +38,8 @@ function SidebarContent() {
   return (
     <aside className="app-scrollbar flex h-full w-64 flex-col gap-6 overflow-y-auto border-r border-ink bg-surface px-5 py-5 text-ink">
       <div className="flex items-center justify-between">
-        <Link
-          href="/dashboard/projects"
-          onClick={closeMobile}
-          className="text-2xl font-extrabold tracking-[-0.04em]"
-        >
-          Zenith
+        <Link href="/dashboard/projects" onClick={closeMobile}>
+          <Logo className="text-2xl" />
         </Link>
         <RadixDialog.Close aria-label="Close menu" className="cursor-pointer p-1 lg:hidden">
           <XIcon className="size-5" />
