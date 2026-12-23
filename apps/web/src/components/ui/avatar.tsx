@@ -1,3 +1,4 @@
+import { toneFor } from '@/lib/tone';
 import { cn } from '@/lib/utils';
 
 interface AvatarProps {
@@ -5,8 +6,6 @@ interface AvatarProps {
   src?: string | null | undefined;
   className?: string;
 }
-
-const tones = ['bg-ink text-bg', 'bg-accent text-accent-ink', 'bg-chip text-ink'];
 
 export const initials = (name: string | null | undefined): string =>
   (name ?? '')
@@ -17,14 +16,12 @@ export const initials = (name: string | null | undefined): string =>
     .toUpperCase() || '?';
 
 export function Avatar({ name, src, className }: AvatarProps) {
-  // Same person, same colour, on every screen.
-  const tone = tones[[...(name ?? '')].reduce((sum, char) => sum + char.charCodeAt(0), 0) % 3];
   return (
     <span
       title={name ?? undefined}
       className={cn(
         'inline-flex size-8 shrink-0 items-center justify-center overflow-hidden text-xs font-extrabold',
-        tone,
+        toneFor(name ?? '').fill,
         className,
       )}
     >

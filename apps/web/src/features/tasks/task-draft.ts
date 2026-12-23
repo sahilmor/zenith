@@ -29,6 +29,16 @@ export const toTaskDraft = (task: Task): TaskDraft => ({
   labels: task.labels.join(', '),
 });
 
+/** "Design, Launch" as separate labels, each once. */
+export const splitLabels = (typed: string): string[] => [
+  ...new Set(
+    typed
+      .split(',')
+      .map((label) => label.trim())
+      .filter(Boolean),
+  ),
+];
+
 export const toTaskInput = (draft: TaskDraft) =>
   ({
     title: draft.title.trim(),
@@ -36,14 +46,7 @@ export const toTaskInput = (draft: TaskDraft) =>
     priority: draft.priority,
     assigneeIds: draft.assigneeIds,
     dueDate: fromDateInput(draft.dueDate),
-    labels: [
-      ...new Set(
-        draft.labels
-          .split(',')
-          .map((label) => label.trim())
-          .filter(Boolean),
-      ),
-    ],
+    labels: splitLabels(draft.labels),
   }) satisfies CreateTaskInput;
 
 export const changedTaskInput = (task: Task, draft: TaskDraft): UpdateTaskInput => {
