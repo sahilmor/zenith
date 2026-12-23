@@ -22,6 +22,10 @@ const createNextConfig = (phase: string): NextConfig => ({
       ],
     },
     {
+      source: '/brand/:file*',
+      headers: [{ key: 'Cache-Control', value: 'public, max-age=604800' }],
+    },
+    {
       // Private or one-time pages. Search engines may open them but must not list them.
       source:
         '/:page(dashboard|onboarding|invitations|forgot-password|reset-password|verify-email|unauthorized)/:rest*',

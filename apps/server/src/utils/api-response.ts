@@ -1,11 +1,12 @@
 import type { Response } from 'express';
 
+// No timestamp in here: the same answer has to look the same twice for the browser's copy to count
+// as unchanged. The Date header says when it was sent.
 export interface ApiResponse<TData = unknown> {
   success: boolean;
   message: string;
   data: TData | null;
   errors: unknown[] | null;
-  timestamp: string;
 }
 
 const createResponse = <TData>(
@@ -18,7 +19,6 @@ const createResponse = <TData>(
   message,
   data,
   errors,
-  timestamp: new Date().toISOString(),
 });
 
 export const sendSuccess = <TData>(

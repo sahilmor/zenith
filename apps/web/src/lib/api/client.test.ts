@@ -39,7 +39,6 @@ describe('apiRequest', () => {
           message: 'Deleted',
           data: null,
           errors: null,
-          timestamp: new Date().toISOString(),
         }),
       ),
     );
@@ -54,7 +53,7 @@ describe('apiRequest', () => {
       authState.accessToken = payload.accessToken;
     });
     const ok = (data: unknown) =>
-      jsonResponse({ success: true, message: 'OK', data, errors: null, timestamp: '' });
+      jsonResponse({ success: true, message: 'OK', data, errors: null });
     const fetchMock = vi.fn((url: string, init: RequestInit) => {
       if (url.endsWith('/api/auth/refresh'))
         return Promise.resolve(ok({ accessToken: 'fresh-token', refreshToken: 'next', user: {} }));
