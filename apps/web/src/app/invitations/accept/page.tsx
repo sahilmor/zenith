@@ -44,7 +44,8 @@ export default function AcceptInvitationPage() {
     Boolean(user?.email && invite) &&
     normalizeEmail(user?.email ?? '') === normalizeEmail(invite?.email ?? '');
 
-  if (!token || preview.isError || accept.isError) {
+  // Joining uses the invite up, so looking it up again after that fails. That is no error.
+  if (!token || accept.isError || (preview.isError && !accept.isSuccess)) {
     return (
       <AuthShell
         kicker="Invites work for seven days, and only once."
