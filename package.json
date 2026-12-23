@@ -19,9 +19,16 @@
     "typecheck": "turbo run typecheck",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "e2e": "npm run e2e:build && playwright test -c e2e",
+    "e2e:build": "NEXT_PUBLIC_API_URL=http://localhost:4100 NEXT_PUBLIC_SOCKET_URL=http://localhost:4100 npm run build -w @pm/web",
+    "smoke": "playwright test -c e2e --project=smoke",
+    "db:backup": "bash scripts/db-backup.sh",
+    "db:restore": "bash scripts/db-restore.sh",
+    "db:restore-test": "node scripts/db-restore-test.mjs",
     "prepare": "husky || true"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@typescript-eslint/eslint-plugin": "^8.35.1",
     "@typescript-eslint/parser": "^8.35.1",
     "eslint": "^9.30.1",

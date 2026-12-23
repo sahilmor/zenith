@@ -1,218 +1,101 @@
-# Zenith Deployment Runbook
+# Running Zenith in production
 
-This document describes the staging and production deployment path for the Zenith monorepo.
+| Part     | Where         | Address                                                          |
+| -------- | ------------- | ---------------------------------------------------------------- |
+| Site     | Vercel        | `https://www.zenithtasks.space` (the bare domain redirects here) |
+| API      | Render        | `https://zenith-hr5v.onrender.com`                               |
+| Database | MongoDB Atlas | in `MONGODB_URI` on Render                                       |
+| Email    | Resend        | sends as `SMTP_FROM`                                             |
+| Errors   | Sentry        | off until `SENTRY_DSN` is set                                    |
 
-## Target Topology
+Merging to `main` deploys both. `railway.json` is left over from an earlier host and is not used.
 
-Browser traffic terminates at Vercel for the Next.js frontend. The frontend calls the Railway-hosted Express API over HTTPS and connects to the same Railway service for Socket.io. The backend connects to MongoDB Atlas and to Resend or SMTP.
+## Environment variables
 
-REST APIs remain the source of truth. Socket.io is used only to synchronize authorized state changes across connected clients.
+`packages/config/src/env.ts` is the full list, and the server refuses to start when one is wrong.
 
-## Node.js
+### Render (API)
 
-Use Node.js 22 LTS and npm 10 everywhere:
+| Variable                                | Notes                                                                    |
+| --------------------------------------- | ------------------------------------------------------------------------ |
+| `MONGODB_URI`                           | Secret                                                                   |
+| `JWT_SECRET`, `JWT_REFRESH_SECRET`      | Secret, 32 characters or more, different. Changing them signs people out |
+| `CLIENT_URL`, `APP_URL`, `CORS_ORIGINS` | The site's address. `CORS_ORIGINS` takes several, with commas            |
+| `RESEND_API_KEY`, `SMTP_FROM`           | The sender's domain has to be verified in Resend                         |
+| `SKIP_EMAIL_VERIFICATION`               | `true` lets anyone sign up with any address. For testing only            |
+| `SENTRY_DSN`                            | Optional. Turns on error reports                                         |
+| `RATE_LIMIT_MAX`, `AUTH_RATE_LIMIT_MAX` | Optional. Requests per address in 15 minutes: everything, and sign-in    |
 
-- Local: `.nvmrc`
-- CI: `.github/workflows/ci.yml`
-- Docker: `node:22-alpine`
-- Vercel/Railway: respect `package.json` `engines`
+Leave `NODE_ENV` out. The start command sets it, and setting it on Render would make the build skip
+packages it needs. Leave `REFRESH_COOKIE_DOMAIN` empty while site and API are on different domains.
 
-Do not deploy with experimental Node.js releases.
+### Vercel (site)
 
-## Environment Variables
+These are built into the site, so redeploy after a change. Never put a secret here.
 
-Never commit real secrets. Server-only variables must be configured only on Railway or local server environments. Only `NEXT_PUBLIC_*` values may be exposed to the browser.
+| Variable                                        | Notes                                                      |
+| ----------------------------------------------- | ---------------------------------------------------------- |
+| `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_SOCKET_URL` | The API's address                                          |
+| `NEXT_PUBLIC_SITE_URL`                          | Optional. The site's address, if it is ever not the usual  |
+| `NEXT_PUBLIC_SENTRY_DSN`                        | Optional. Turns on error reports from the browser          |
+| `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION`          | Optional. The code from Google Search Console's `meta` tag |
 
-### Server Required
+## Knowing when something is wrong
 
-| Variable             | Scope         | Notes                                                        |
-| -------------------- | ------------- | ------------------------------------------------------------ |
-| `NODE_ENV`           | server        | `production` for staging/prod deploys.                       |
-| `PORT`               | server        | Railway provides this automatically. Do not hardcode.        |
-| `MONGODB_URI`        | server secret | MongoDB Atlas connection string.                             |
-| `JWT_SECRET`         | server secret | At least 32 characters.                                      |
-| `JWT_REFRESH_SECRET` | server secret | At least 32 characters and different from `JWT_SECRET`.      |
-| `CLIENT_URL`         | server        | Canonical frontend URL.                                      |
-| `CORS_ORIGINS`       | server        | Comma-separated trusted frontend origins.                    |
-| `APP_URL`            | server        | URL used in emails for verification, reset, and invitations. |
+- **Down.** The [Uptime](../.github/workflows/uptime.yml) workflow opens the site and the API twice
+  an hour. When it fails, GitHub emails whoever last edited its schedule.
+- **A bad release.** The [Smoke test](../.github/workflows/smoke.yml) workflow checks the live site
+  after every deploy.
+- **Errors.** With the Sentry variables set, Sentry emails about each new kind of error. Reports
+  leave out names, emails, addresses and what people typed.
+- **Slow.** Search Render's logs for `Slow HTTP request` (over 2 seconds). Page speed for people who
+  accepted measuring is in Vercel under Speed Insights.
 
-### Server Optional Integrations
+`/health/ready` says whether the API can reach its database.
 
-| Variable                                                        | Scope         | Notes                                                                                                 |
-| --------------------------------------------------------------- | ------------- | ----------------------------------------------------------------------------------------------------- |
-| `REFRESH_COOKIE_DOMAIN`                                         | server        | Leave empty for Vercel/Railway cross-site deployments. Set only for shared parent-domain deployments. |
-| `RESEND_API_KEY`                                                | server secret | Preferred staging/prod transactional email provider.                                                  |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | server secret | SMTP fallback. `SMTP_FROM` is also used as the Resend sender.                                         |
-| `RATE_LIMIT_MAX`, `RATE_LIMIT_WINDOW_MS`                        | server        | In-memory limiter settings.                                                                           |
+## Database
 
-### Frontend Required
+Install the MongoDB Database Tools once (`brew install mongodb-database-tools`).
 
-| Variable                 | Scope        | Notes                                                                     |
-| ------------------------ | ------------ | ------------------------------------------------------------------------- |
-| `NEXT_PUBLIC_API_URL`    | browser-safe | Railway API URL, for example `https://zenith-api-staging.up.railway.app`. |
-| `NEXT_PUBLIC_SOCKET_URL` | browser-safe | Same Railway API URL unless Socket.io is hosted separately.               |
-
-## Vercel Frontend
-
-Use the root `vercel.json` from the monorepo root:
-
-- Install command: `npm ci`
-- Build command: `npm run build -w @pm/web`
-- Output directory: `apps/web/.next`
-- Framework: Next.js
-- Environment variables:
-  - `NEXT_PUBLIC_API_URL=https://<railway-api-domain>`
-  - `NEXT_PUBLIC_SOCKET_URL=https://<railway-api-domain>`
-
-If configuring through the Vercel UI, keep the project root at the repository root so workspace packages resolve consistently.
-The root `package.json` declares the same Next.js version as `apps/web/package.json` so Vercel can detect the framework from the configured project root.
-
-## Railway Backend
-
-Use `railway.json` from the repository root:
-
-- Builder: Nixpacks
-- Build command: `npm ci && npm run build -w @pm/server`
-- Start command: `npm run start -w @pm/server`
-- Health check: `/health/ready`
-
-The server listens on `PORT` from the platform. Node binds to all interfaces when no hostname is provided, which is suitable for Railway.
-
-Set Railway variables:
+Save everything to one encrypted file:
 
 ```bash
-NODE_ENV=production
-MONGODB_URI=mongodb+srv://...
-JWT_SECRET=...
-JWT_REFRESH_SECRET=...
-CLIENT_URL=https://<vercel-staging-domain>
-CORS_ORIGINS=https://<vercel-staging-domain>
-APP_URL=https://<vercel-staging-domain>
-RESEND_API_KEY=...
-SMTP_FROM=no-reply@your-verified-domain.com
+MONGODB_URI='...' BACKUP_PASSPHRASE='...' npm run db:backup
 ```
 
-Leave `REFRESH_COOKIE_DOMAIN` empty unless the frontend and backend share a parent domain and you intentionally want a domain cookie.
-
-## Cross-Origin Authentication
-
-The frontend sends bearer access tokens and uses `credentials: include` for refresh/logout flows. In production, refresh cookies are `httpOnly`, `Secure`, and `SameSite=None`, which supports Vercel/Railway cross-site deployments while still requiring the explicit CORS allowlist.
-
-Do not use wildcard CORS with credentials. Add only trusted frontend origins to `CORS_ORIGINS`.
-
-## Socket.io
-
-Socket.io uses the same CORS allowlist as REST. Configure:
-
-- `NEXT_PUBLIC_SOCKET_URL=https://<railway-api-domain>`
-- `CORS_ORIGINS=https://<vercel-staging-domain>,https://<production-domain>`
-
-Horizontal scaling note: a single Railway instance does not need a Socket.io adapter. Multiple backend instances require a shared adapter, typically Redis, to synchronize rooms and broadcasts.
-
-## MongoDB Atlas
-
-Recommended staging setup:
-
-- Dedicated staging cluster or database.
-- Least-privilege database user.
-- IP/network access restricted to hosting provider egress where practical.
-- Backups enabled before staging smoke tests that mutate data.
-- Use `MONGODB_URI` only; never log credentials.
-
-Indexes are declared in Mongoose models. For large production collections, create high-impact indexes during a controlled maintenance window and monitor build progress.
-
-## Resend Email
-
-Resend is preferred for staging/prod. Configure:
-
-- `RESEND_API_KEY`
-- `SMTP_FROM=no-reply@verified-domain.com`
-- `APP_URL=https://<frontend-domain>`
-
-Domain verification must be completed in Resend before using a production sender. If `RESEND_API_KEY` is absent, the server falls back to SMTP when all SMTP variables are configured. If neither is configured, email-sending flows are skipped gracefully by the auth service where supported.
-
-## Health Checks
-
-- `/health` checks basic process health.
-- `/health/live` checks process liveness and uptime.
-- `/health/ready` checks MongoDB readiness.
-
-Do not expose secrets or connection strings from health responses.
-
-## CI/CD
-
-GitHub Actions runs:
+Prove that it can be restored. This uses a throwaway database on your computer:
 
 ```bash
-npm ci
-npm run format:check
-npm run lint
-npm run typecheck
-npm run test
-npm run build
+BACKUP_PASSPHRASE='...' npm run db:restore-test -- backups/<file>
 ```
 
-Vercel and Railway native deploys should run only after CI passes on the target branch.
+After a disaster, restore into a **new, empty** database, look at it, then change `MONGODB_URI` on
+Render:
 
-## Staging Smoke Checklist
+```bash
+RESTORE_URI='...' BACKUP_PASSPHRASE='...' npm run db:restore -- backups/<file>
+```
 
-- Frontend deployed on Vercel.
-- Backend deployed on Railway.
-- `/health/ready` returns `ready`.
-- MongoDB Atlas connected.
-- CORS preflight succeeds from the Vercel domain.
-- Signup, login, refresh, logout work after browser refresh.
-- Verification, password reset, and workspace invitation emails arrive through Resend.
-- Project, column, task, subtask, comment, assignee, due date, and notification flows work.
-- Task reorder within a column persists after refresh.
-- Task move across columns persists after refresh.
-- Two authenticated sessions receive realtime task/comment/notification updates.
-- Light/dark theme switching persists.
+The restore never replaces anything. Keep the passphrase in a password manager: without it the file
+is useless, and that includes to you.
 
-## Production Checklist
+Backups do not run by themselves. This repository is public, so its workflows are no place for
+copies of people's data. Atlas makes automatic backups on its paid plans.
 
-- Custom production frontend and API domains configured.
-- `CORS_ORIGINS` restricted to production domains.
-- `NODE_ENV=production`.
-- Strong JWT secrets rotated from staging.
-- Resend production domain verified.
-- MongoDB Atlas backups and retention configured.
-- Atlas network restrictions reviewed.
-- Monitoring and alerting enabled.
-- Error tracking provider selected or explicitly deferred.
-- Rate-limit strategy reviewed for multi-instance deployment.
-- Socket.io Redis adapter plan approved before horizontal scaling.
-- Data retention, privacy policy, terms, and support process ready.
-- Rollback owner and procedure confirmed.
+## Undoing a release
 
-## Rollback
+- **Site:** in Vercel, open Deployments, pick the last good one and choose Promote to Production.
+- **API:** in Render, open the service's Deploys and choose Rollback on the last good one.
+- **Database:** changes should keep working with the version before. Take a backup before anything
+  that rewrites or removes data.
 
-Frontend rollback:
+## Before the first real users
 
-1. Use Vercel deployment history to promote the last known good deployment.
-2. Restore frontend environment variables if they changed.
-3. Verify login and dashboard load.
-
-Backend rollback:
-
-1. Use Railway deployment history to redeploy the last known good build.
-2. Restore Railway variables if the failed release changed them.
-3. Verify `/health/ready`, auth refresh, and Socket.io connection.
-
-Database rollback:
-
-1. Prefer forward-compatible schema changes.
-2. For destructive or large data changes, take an Atlas backup first.
-3. Restore from Atlas backup only after confirming data-loss impact and downtime window.
-
-Environment rollback:
-
-1. Keep a sanitized record of variable names changed per release.
-2. Reapply previous values from the secret manager or hosting dashboard.
-3. Never paste secrets into issue trackers or logs.
-
-## Known Deployment Limitations
-
-- The rate limiter is in-memory and per-instance. Use Redis or a managed limiter before multi-instance production scale.
-- Socket.io requires a shared adapter before horizontal scaling.
-- Docker image builds require a running Docker daemon and were not run by CI unless explicitly added later.
+- [ ] Verify the domain in Resend, send yourself an invite and a password reset, then set
+      `SKIP_EMAIL_VERIFICATION=false`
+- [ ] Fill in the blanks in Privacy and Terms, then let search engines in (see the comment in each)
+- [ ] Set the Sentry variables, and turn on Web Analytics and Speed Insights in Vercel
+- [ ] Verify the site in Google Search Console and submit `/sitemap.xml`
+- [ ] Protect `main` on GitHub, and set Render to deploy after CI passes
+- [ ] Take a backup and run the restore test on it
+- [ ] Look at the spending limits in Vercel, Render, Atlas and Resend

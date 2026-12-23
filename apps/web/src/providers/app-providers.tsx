@@ -16,7 +16,9 @@ export function AppProviders({ children }: Readonly<{ children: ReactNode }>) {
         mutationCache: createMutationFeedbackCache(),
         defaultOptions: {
           queries: { staleTime: 60_000, gcTime: 5 * 60_000, retry: 1, refetchOnWindowFocus: false },
-          mutations: { retry: 0 },
+          // 'always': with no connection, fail and say so. By default a save waits in silence until
+          // the connection is back, and is lost if the tab is closed first.
+          mutations: { retry: 0, networkMode: 'always' },
         },
       }),
   );

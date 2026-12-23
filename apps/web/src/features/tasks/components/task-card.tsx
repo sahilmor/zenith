@@ -154,7 +154,7 @@ export function TaskCard({
           aria-label={`Move ${task.title} to`}
           value=""
           onChange={(event) => moveTo.onMove(task, event.target.value)}
-          className="mt-3 w-full cursor-pointer border-t border-soft bg-surface pt-2 text-sm font-semibold md:hidden"
+          className="-mb-2 mt-3 w-full cursor-pointer border-t border-soft bg-surface py-2 text-sm font-semibold md:hidden"
         >
           <option value="" disabled>
             Move to

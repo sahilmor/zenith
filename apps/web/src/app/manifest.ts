@@ -1,11 +1,12 @@
 import type { MetadataRoute } from 'next';
+import { siteDescription } from '@/lib/site';
 
 // Lets people add Zenith to their home screen and open it like an app.
 export default function manifest(): MetadataRoute.Manifest {
   return {
     name: 'Zenith',
     short_name: 'Zenith',
-    description: 'A live task board for small teams.',
+    description: siteDescription,
     start_url: '/dashboard',
     display: 'standalone',
     background_color: '#f4f4f1',

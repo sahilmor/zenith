@@ -3,7 +3,6 @@ export interface ApiEnvelope<TData> {
   message: string;
   data: TData | null;
   errors: unknown[] | null;
-  timestamp: string;
 }
 
 export interface AuthUser {

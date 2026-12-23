@@ -1,28 +1,14 @@
 # Zenith
 
 [![CI](https://github.com/sahilmor/zenith/actions/workflows/ci.yml/badge.svg)](https://github.com/sahilmor/zenith/actions/workflows/ci.yml)
+[![Uptime](https://github.com/sahilmor/zenith/actions/workflows/uptime.yml/badge.svg)](https://github.com/sahilmor/zenith/actions/workflows/uptime.yml)
 
-Zenith is a live, shared task board for small teams. Each project has one board; drag a task and
-everyone sees it move. It is a Turborepo monorepo with a Next.js web app, an Express/Socket.io API,
-MongoDB persistence, and shared TypeScript packages.
+Zenith is a live, shared task board for small teams. Each project has one board: move a card and it
+moves for everyone. Live at [www.zenithtasks.space](https://www.zenithtasks.space).
 
-## Repository structure
+## Start here
 
-```text
-apps/
-  web/       Next.js application
-  server/    Express, Socket.io, MongoDB, and authentication API
-packages/
-  config/    Shared environment schemas
-  types/     Shared TypeScript contracts
-docs/        Architecture and deployment guidance
-```
-
-## Requirements and setup
-
-- Node.js 22 LTS
-- npm 10
-- MongoDB connection string
+You need Node.js 22, npm 10 and a MongoDB database.
 
 ```bash
 cp .env.example .env
@@ -31,31 +17,84 @@ npm install
 npm run dev
 ```
 
-The web app is available at `http://localhost:3000`; the API listens on `http://localhost:4000`.
-Health and readiness checks are available at `/health` and `/health/ready`.
+Set `MONGODB_URI` and two different JWT secrets of 32 characters or more in both `.env` files. The
+web app opens on `http://localhost:3000`, the API on `http://localhost:4000`.
 
-The server needs MongoDB, JWT secrets, client URLs, and an email provider (SMTP or Resend) for
-sign-up, password reset and invitation emails. See `apps/server/.env.example` for the complete
-list. Keep server secrets out of `apps/web/.env` and source control.
+No email provider on your computer? Set `SKIP_EMAIL_VERIFICATION=true`, and new accounts can sign in
+right away. Invites and password resets still need Resend or SMTP.
 
-## What it does
+## Where things are
 
-- One board per project, with drag and drop and live updates
-- Tasks with an assignee, due date, priority, labels, subtasks, comments and @mentions
-- Workspaces with roles and email invitations
-- In-app notifications
-
-## Documentation
-
-- [Architecture](docs/architecture.md)
-- [Deployment](docs/deployment.md)
-
-## Common checks
-
-```bash
-npm run format:check
-npm run lint
-npm run typecheck
-npm test
-npm run build
+```text
+apps/web/         Next.js site and app
+  src/app/          pages
+  src/features/     boards, tasks, projects, workspaces, notifications, realtime
+  src/components/   shared parts, with the basics in ui/
+  src/stores/       session, theme, cookie choice (kept in the browser)
+apps/server/      Express API and Socket.io
+  src/features/     per feature: routes, controllers, services, repositories, models
+  src/middleware/   sign-in check, rate limits, errors, logging
+  src/sockets/      live updates
+packages/config/  environment variables, checked at start
+packages/types/   types both apps share
+e2e/              browser tests
+scripts/          database backup and restore
+docs/             architecture, and how to run it in production
 ```
+
+## How it works
+
+1. The browser asks the API for data and changes. The API is always right.
+2. After a change, the API tells everyone looking at that board through Socket.io.
+3. Their browsers fetch what changed.
+
+So a live update never carries data the API would not have given that person. More in
+[docs/architecture.md](docs/architecture.md).
+
+## Commands
+
+| Command                                                      | What it does                                                    |
+| ------------------------------------------------------------ | --------------------------------------------------------------- |
+| `npm run dev`                                                | Site and API, reloading as you type                             |
+| `npm test`                                                   | Unit and API tests, on a database in memory                     |
+| `npm run e2e`                                                | Builds the site and tests it in Chrome, Firefox, Safari, phones |
+| `npm run smoke`                                              | Quick checks that only look, also for the live site             |
+| `npm run lint`, `npm run typecheck`, `npm run format:check`  | What CI checks besides the tests                                |
+| `npm run db:backup`, `npm run db:restore-test`, `db:restore` | See [docs/deployment.md](docs/deployment.md#database)           |
+
+The first browser test run needs `npx playwright install`. To run part of it:
+`npx playwright test -c e2e --project=iphone`.
+
+## Adding things
+
+**An API route.** Add it to the feature's `*.routes.ts` behind `verifyToken` and check the person's
+role in the service. `endpoint-auth.test.ts` finds every route by itself and fails if a stranger, or
+someone from another workspace, gets in. A route that is open on purpose goes on the list in that
+file.
+
+**An environment variable.** Add it to `packages/config/src/env.ts` and both `.env.example` files.
+
+**A page.** Give it a title and description. Private pages go on the `noindex` list in
+`next.config.ts`, public ones in `sitemap.ts`.
+
+**A look.** Colors are variables in `apps/web/src/styles/globals.css`, one set for light and one for
+dark. Corners are square, there is one blue, and icons come from `@/components/ui/icons`. The logo
+files are in `apps/web/public/brand`.
+
+## Good to know
+
+- The server keeps rate limits, who is online and a one-minute memory of accounts in its own memory.
+  Run one copy of it. A second copy needs Redis for all three and for Socket.io.
+- The free API server sleeps after 15 quiet minutes and takes about a minute to wake. The sign-in
+  pages wake it early and say so if it takes long.
+- Visits and page speed are measured only after someone accepts. Addresses go through
+  `clean-url.ts` first, because reset and invite links hold secrets.
+- Privacy and Terms still have blanks to fill in. Until then search engines are told to skip them.
+- `ponytail:` in a comment marks a shortcut taken on purpose, and says when to replace it.
+
+## Pull requests
+
+CI runs the checks, the tests and the browser tests on every pull request. Merging to `main` puts
+the site live through Vercel and the API through Render.
+
+Found a security problem? See [SECURITY.md](SECURITY.md).

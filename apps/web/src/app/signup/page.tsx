@@ -1,6 +1,14 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { AuthShell, linkClass } from '@/features/auth/components/auth-shell';
 import { SignupForm } from '@/features/auth/components/signup-form';
+
+export const metadata: Metadata = {
+  title: 'Create an account',
+  description:
+    'Create a Zenith account, name your workspace, and get a live task board your whole team can share.',
+  alternates: { canonical: '/signup' },
+};
 
 // Keeps where to go next (such as an invitation) when switching between sign in and sign up.
 export default async function SignupPage({

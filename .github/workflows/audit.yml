@@ -1,0 +1,23 @@
+# Looks for known security holes in the packages we use: every Monday, and whenever they change.
+name: Dependency audit
+
+on:
+  schedule:
+    - cron: '23 5 * * 1'
+  pull_request:
+    paths: [package-lock.json]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm audit --audit-level=high

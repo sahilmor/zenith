@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useState, type ReactNode } from 'react';
+import { Logo } from '@/components/common/logo';
 import { CheckIcon } from '@/components/ui/icons';
 import { cn } from '@/lib/utils';
 import { WakeServer } from './wake-server';
@@ -19,8 +20,8 @@ export function AuthShell({ kicker, title, children, footer }: AuthShellProps) {
     <main className="flex min-h-screen flex-wrap bg-bg text-ink">
       <WakeServer />
       <section className="flex flex-[1_1_480px] flex-col justify-between gap-12 bg-accent px-6 pb-10 pt-8 text-accent-ink md:px-12 md:pb-12">
-        <Link href="/" className="text-[26px] font-extrabold tracking-[-0.04em]">
-          Zenith
+        <Link href="/" className="self-start">
+          <Logo mono className="text-[26px]" />
         </Link>
         <div>
           <p className="mb-4 max-w-[360px] border-t border-current pt-2 text-[15px] font-medium">

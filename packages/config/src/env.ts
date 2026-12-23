@@ -33,12 +33,18 @@ export const serverEnvSchema = z.object({
     .int()
     .positive()
     .default(15 * 60 * 1000),
+  // Sign-in, sign-up and password routes, per address per 15 minutes.
+  AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(30),
+  // Set by Render itself. Tells us its proxies are in front, so visitor addresses are read right.
+  RENDER: optionalString,
   SMTP_HOST: optionalString,
   SMTP_PORT: z.coerce.number().int().positive().optional(),
   SMTP_USER: optionalString,
   SMTP_PASS: optionalString,
   SMTP_FROM: optionalMailFrom,
   RESEND_API_KEY: optionalString,
+  // Error tracking. Empty = off.
+  SENTRY_DSN: optionalString,
   APP_URL: z.string().url().default('http://localhost:3000'),
   // For demo and test accounts: sign up with any address, no verification email is sent.
   SKIP_EMAIL_VERIFICATION: z

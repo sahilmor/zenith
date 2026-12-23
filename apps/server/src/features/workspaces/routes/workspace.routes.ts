@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { verifyToken } from '../../../middleware/auth.middleware.js';
+import { rateLimit } from '../../../middleware/security.middleware.js';
 import { validate } from '../../../middleware/validate.middleware.js';
 import { requireWorkspaceRole } from '../../../middleware/workspace-auth.middleware.js';
 import {
@@ -34,6 +35,8 @@ import {
 } from '../../projects/validation/project.validation.js';
 
 export const workspaceRouter = Router();
+// Every invite sends an email, so one account can't use Zenith to send spam or use up the quota.
+const inviteLimit = rateLimit(30, 24 * 60 * 60 * 1000, (request) => request.user?.id ?? '');
 
 workspaceRouter.use(verifyToken);
 
@@ -66,6 +69,7 @@ workspaceRouter.post(
   '/:workspaceId/invitations',
   validate(inviteMemberSchema),
   requireWorkspaceRole(['owner', 'admin']),
+  inviteLimit,
   inviteMember,
 );
 workspaceRouter.get(

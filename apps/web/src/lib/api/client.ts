@@ -35,7 +35,6 @@ const parseEnvelope = async <TData>(response: Response): Promise<ApiEnvelope<TDa
       message,
       data: null,
       errors: null,
-      timestamp: new Date().toISOString(),
     };
   }
   return (await response.json()) as ApiEnvelope<TData>;

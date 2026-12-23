@@ -4,6 +4,7 @@ import { MongoMemoryServer } from 'mongodb-memory-server';
 import { UserModel, type UserDocument } from '../../users/models/user.model.js';
 import { WorkspaceInvitationModel } from '../models/workspace-invitation.model.js';
 import { WorkspaceMemberModel } from '../models/workspace-member.model.js';
+import { WorkspaceModel } from '../models/workspace.model.js';
 import { WorkspaceService } from './workspace.service.js';
 
 class MockEmailService {
@@ -66,29 +67,22 @@ describe('WorkspaceService', () => {
       userId: user._id,
     });
 
-    expect(workspace.slug).toBe('design-team');
+    expect(workspace.slug).toMatch(/^design-team-[a-f\d]{8}$/);
     expect(workspace.currentUserRole).toBe('owner');
     expect(membership?.role).toBe('owner');
   });
 
-  it('generates numeric slug suffixes when names collide', async () => {
+  it('gives everyone a workspace when they pick the same name at the same moment', async () => {
+    // Tests run without indexes, and this one is about the rule that slugs are unique.
+    await WorkspaceModel.createIndexes();
     const user = await createUser('owner@example.com');
     const service = new WorkspaceService();
-
-    const first = await service.createWorkspace(user._id, {
-      name: 'Design',
-      visibility: 'private',
-    });
-    const second = await service.createWorkspace(user._id, {
-      name: 'Design',
-      visibility: 'private',
-    });
-    const third = await service.createWorkspace(user._id, {
-      name: 'Design',
-      visibility: 'private',
-    });
-
-    expect([first.slug, second.slug, third.slug]).toEqual(['design', 'design-1', 'design-2']);
+    const made = await Promise.all(
+      Array.from({ length: 5 }, () =>
+        service.createWorkspace(user._id, { name: 'Test Studio', visibility: 'private' }),
+      ),
+    );
+    expect(new Set(made.map((workspace) => workspace.slug)).size).toBe(5);
   });
 
   it('prevents the last owner from leaving', async () => {

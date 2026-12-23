@@ -3,6 +3,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { useRef, useState, type FormEvent } from 'react';
+import { Logo } from '@/components/common/logo';
 import { gridClass } from '@/components/layout/public-page';
 import { Input } from '@/components/ui/input';
 import { bigButtonClass, RuledNote, WakingNotice } from '@/features/auth/components/auth-shell';
@@ -63,7 +64,7 @@ export default function OnboardingPage() {
     <div className="min-h-screen bg-bg text-ink">
       <div className="mx-auto max-w-[1280px] px-5 md:px-12">
         <header className="flex flex-wrap items-center justify-between gap-4 border-b-[3px] border-ink py-6">
-          <span className="text-[26px] font-extrabold tracking-[-0.04em]">Zenith</span>
+          <Logo className="text-[26px]" />
           <button
             type="button"
             onClick={() => signOut.mutate()}

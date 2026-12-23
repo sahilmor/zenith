@@ -1,6 +1,9 @@
+import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { CommandMenu } from '@/components/layout/command-menu';
 import { Sidebar } from '@/components/layout/sidebar';
+
+export const metadata: Metadata = { title: 'Boards' };
 
 export default function DashboardLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (

@@ -30,6 +30,12 @@ export const createApp = (): Express => {
   app.use(preventHttpParameterPollution);
   app.use(requestLogger);
   if (env.NODE_ENV !== 'production') app.use(morgan('dev'));
+  // Private answers: only the person's own browser may keep them, and it checks before reusing one.
+  // Express sends an ETag, so an unchanged board comes back as an empty 304.
+  app.use('/api', (_request, response, next) => {
+    response.set('Cache-Control', 'private, no-cache');
+    next();
+  });
   app.use('/api', apiRouter);
   app.use('/health', healthRouter);
   app.use(notFoundHandler);

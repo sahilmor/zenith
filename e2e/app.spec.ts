@@ -1,0 +1,156 @@
+// What must never break, on every browser and screen size in playwright.config.ts.
+import { expect, test, type BrowserContextOptions } from '@playwright/test';
+import {
+  addCard,
+  column,
+  joinWorkspace,
+  moveCard,
+  newBoard,
+  newLogin,
+  showColumn,
+  signIn,
+} from './people';
+
+test('someone new signs up, names a workspace and lands on a board', async ({ page }) => {
+  const login = newLogin();
+  await page.goto('/signup');
+  const notice = page.getByRole('region', { name: 'Cookies and measuring' });
+  await notice.getByRole('button', { name: 'Reject' }).click();
+  await expect(notice).toBeHidden();
+  await page.getByLabel('Your name').fill('Ada Byron');
+  await page.getByLabel('Work email').fill(login.email);
+  await page.getByLabel('Password', { exact: true }).fill(login.password);
+  await page.getByRole('button', { name: 'Create account' }).click();
+  await page.getByLabel('Workspace name').fill('Test Studio');
+  await page.getByLabel('First project').fill('Website');
+  await page.getByRole('button', { name: 'Create workspace' }).click();
+  await expect(page).toHaveURL(/\/dashboard\/projects\/[a-f\d]{24}/);
+  await expect(page.getByRole('textbox', { name: 'Add a card to Todo' })).toBeVisible();
+  // The answer about cookies is kept.
+  await page.reload();
+  await expect(page.getByRole('textbox', { name: 'Add a card to Todo' })).toBeVisible();
+  await expect(notice).toBeHidden();
+});
+
+test('a card is added, moved, put back with Undo, and still there after a reload', async ({
+  page,
+}) => {
+  const board = await newBoard(page, await signIn(page));
+  await page.goto(board.path);
+  await addCard(page, 'Todo', 'Write the brief');
+  await expect(page.getByText('WEB-1', { exact: true })).toBeVisible();
+  await moveCard(page, 'Write the brief', 'In Progress');
+  const undo = page.getByRole('button', { name: 'Undo' });
+  await expect(undo).toBeVisible();
+  await showColumn(page, 'In Progress');
+  await expect(column(page, 'In Progress').getByText('Write the brief')).toBeVisible();
+  await undo.click();
+  await showColumn(page, 'Todo');
+  await expect(column(page, 'Todo').getByText('Write the brief')).toBeVisible();
+  await page.reload();
+  await expect(column(page, 'Todo').getByText('Write the brief')).toBeVisible();
+});
+
+test('a teammate sees new cards, moves and comments without reloading', async ({
+  page,
+  browser,
+}, info) => {
+  const ada = await signIn(page);
+  const board = await newBoard(page, ada);
+  const other = await browser.newContext(info.project.use as BrowserContextOptions);
+  const grace = await other.newPage();
+  await joinWorkspace(board.workspaceId, await signIn(grace, 'Grace Hopper'));
+  await Promise.all([page.goto(board.path), grace.goto(board.path)]);
+  await expect(page.getByText('2 here now')).toBeAttached();
+
+  await addCard(page, 'Todo', 'Ship it');
+  await expect(grace.getByRole('button', { name: 'Ship it', exact: true })).toBeVisible();
+  await moveCard(grace, 'Ship it', 'Review');
+  await showColumn(page, 'Review');
+  await expect(column(page, 'Review').getByText('Ship it')).toBeVisible();
+
+  await column(page, 'Review').getByRole('button', { name: 'Ship it', exact: true }).click();
+  await showColumn(grace, 'Review');
+  await column(grace, 'Review').getByRole('button', { name: 'Ship it', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Comment' }).fill('Looks good');
+  await page.getByRole('button', { name: 'Post' }).click();
+  await expect(
+    grace.getByRole('region', { name: 'Comments' }).getByText('Looks good'),
+  ).toBeVisible();
+  await other.close();
+});
+
+test('filters hide the other cards and give them back', async ({ page }) => {
+  const board = await newBoard(page, await signIn(page));
+  await page.goto(board.path);
+  await addCard(page, 'Todo', 'Nobody has this');
+  const card = page.getByRole('button', { name: 'Nobody has this', exact: true });
+  const mine = page.getByRole('button', { name: 'Mine', exact: true });
+  await mine.click();
+  await expect(card).toBeHidden();
+  await mine.click();
+  await expect(card).toBeVisible();
+});
+
+test('code typed into a card or comment is shown, never run', async ({ page }) => {
+  const board = await newBoard(page, await signIn(page));
+  await page.goto(board.path);
+  const attack = '<img src=x onerror="document.title=`hacked`">';
+  await addCard(page, 'Todo', attack);
+  await page.getByRole('button', { name: attack, exact: true }).click();
+  await page.getByRole('textbox', { name: 'Comment' }).fill(attack);
+  await page.getByRole('button', { name: 'Post' }).click();
+  await expect(
+    page.getByRole('region', { name: 'Comments' }).getByText(attack).first(),
+  ).toBeVisible();
+  expect(await page.locator('img[src=x]').count()).toBe(0);
+  await expect(page).not.toHaveTitle(/hacked/);
+});
+
+test('signing out closes the board, and signing in opens it again', async ({ page }) => {
+  const person = await signIn(page);
+  const board = await newBoard(page, person);
+  await page.goto(board.path);
+  await expect(page.getByRole('textbox', { name: 'Add a card to Todo' })).toBeVisible();
+  await page.goto('/dashboard/account');
+  await page.getByRole('main').getByRole('button', { name: 'Sign out' }).click();
+  await expect(page).toHaveURL(/\/login|\/$/);
+  await page.goto(board.path);
+  await expect(page).toHaveURL(/\/login\?next=/);
+  await page.getByLabel('Email').fill(person.login.email);
+  await page.getByLabel('Password', { exact: true }).fill('wrong-password-1A!');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByText(/invalid|incorrect|wrong/i).first()).toBeVisible();
+  await page.getByLabel('Password', { exact: true }).fill(person.login.password);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByRole('textbox', { name: 'Add a card to Todo' })).toBeVisible();
+});
+
+test('dark mode is remembered', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Switch theme' }).first().click();
+  await expect(page.locator('html')).toHaveClass(/dark/);
+  await page.reload();
+  await expect(page.locator('html')).toHaveClass(/dark/);
+});
+
+test('no page is wider than the screen', async ({ page }) => {
+  const board = await newBoard(page, await signIn(page));
+  const inside = [
+    '/dashboard',
+    board.path,
+    `${board.path}/settings`,
+    '/dashboard/workspace/members',
+    '/dashboard/workspace/settings',
+    '/dashboard/account',
+  ];
+  for (const path of ['/', '/privacy', '/terms', ...inside]) {
+    await page.goto(path);
+    await expect(page.getByRole('main').first()).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    const extra = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(extra, `${path} is ${extra}px too wide`).toBeLessThanOrEqual(0);
+  }
+});

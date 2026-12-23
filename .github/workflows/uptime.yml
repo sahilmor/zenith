@@ -1,0 +1,36 @@
+# Opens the site and the API twice an hour. When this fails, GitHub emails whoever last edited the
+# schedule below. GitHub pauses schedules after 60 days without a commit: run it by hand to resume.
+name: Uptime
+
+on:
+  schedule:
+    - cron: '13,43 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Site
+            url: https://www.zenithtasks.space/
+            expect: Zenith
+          # Answers "ready" only when the database is connected too.
+          - name: API and database
+            url: https://zenith-hr5v.onrender.com/health/ready
+            expect: '"status":"ready"'
+    name: ${{ matrix.name }}
+    steps:
+      # The API sleeps when nobody uses it and takes about a minute to wake, so be patient first.
+      - name: Open ${{ matrix.url }}
+        env:
+          URL: ${{ matrix.url }}
+          EXPECT: ${{ matrix.expect }}
+        run: |
+          curl --silent --show-error --fail --max-time 90 --retry 4 --retry-delay 20 --retry-all-errors \
+            --write-out '%{stderr}%{http_code} in %{time_total}s\n' "$URL" | grep --quiet --fixed-strings "$EXPECT"

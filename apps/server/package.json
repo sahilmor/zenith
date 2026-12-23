@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "build": "tsc -p tsconfig.json --noEmit && tsup src/index.ts --format esm --dts --clean",
-    "start": "node dist/index.js",
+    "start": "NODE_ENV=production node dist/index.js",
     "lint": "eslint .",
     "email:verify": "tsx scripts/verify-smtp.ts",
     "test": "vitest run --hookTimeout 60000 --testTimeout 60000 --fileParallelism=false",
@@ -15,6 +15,7 @@
   "dependencies": {
     "@pm/config": "*",
     "@pm/types": "*",
+    "@sentry/node": "^11.29.0",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",
     "dotenv": "^16.6.1",

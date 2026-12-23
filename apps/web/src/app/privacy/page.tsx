@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import { LegalPage } from '@/components/layout/legal-page';
 
-export const metadata: Metadata = { title: 'Privacy | Zenith' };
+// Kept out of search until the blanks are filled in; then drop robots and add it to the sitemap.
+export const metadata: Metadata = { title: 'Privacy', robots: { index: false } };
 
 const sections = [
   [
@@ -32,7 +33,15 @@ const sections = [
   [
     'In your browser',
     [
-      "Zenith sets one cookie to keep you signed in, and keeps your session and display settings in your browser's storage. Signing out clears them. There are no advertising or tracking cookies.",
+      "Zenith sets one cookie to keep you signed in, and keeps your session and display settings in your browser's storage. Signing out ends the session. There are no advertising or tracking cookies.",
+    ],
+  ],
+  [
+    'What we measure',
+    [
+      'Only if you accept: which pages are visited, from which country and kind of device, and how fast they load. Vercel counts this for us without cookies, and we remove ids and links from the addresses first. Change your answer any time with Cookie settings at the bottom of this page.',
+      'If something breaks, the app may send us an error report: what failed and on which page, without your name, your email or anything from your boards. Sentry handles those for us.',
+      'The server keeps a short log of requests, with the network address they came from, to spot faults and stop abuse.',
     ],
   ],
   [
