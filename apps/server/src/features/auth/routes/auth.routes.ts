@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { env } from '../../../config/env.js';
 import { rateLimit } from '../../../middleware/security.middleware.js';
 import { validate } from '../../../middleware/validate.middleware.js';
 import { verifyToken } from '../../../middleware/auth.middleware.js';
@@ -28,12 +29,14 @@ import {
 
 export const authRouter = Router();
 // Stricter than the global limit, against password guessing and email spam.
-const credentialLimit = rateLimit(30, 15 * 60 * 1000);
+const credentialLimit = rateLimit(env.AUTH_RATE_LIMIT_MAX, 15 * 60 * 1000);
+// Each open tab refreshes about once per 15 minutes, so this only stops guessing.
+const refreshLimit = rateLimit(env.AUTH_RATE_LIMIT_MAX * 10, 15 * 60 * 1000);
 
 authRouter.post('/signup', credentialLimit, validate(signupSchema), signup);
 authRouter.post('/login', credentialLimit, validate(loginSchema), login);
 authRouter.post('/logout', logout);
-authRouter.post('/refresh', validate(refreshTokenSchema), refreshToken);
+authRouter.post('/refresh', refreshLimit, validate(refreshTokenSchema), refreshToken);
 authRouter.post(
   '/forgot-password',
   credentialLimit,

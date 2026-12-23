@@ -1,5 +1,6 @@
 import type { RequestHandler } from 'express';
 import { logger } from '../utils/logger.js';
+import { clientIp } from './security.middleware.js';
 
 export const requestLogger: RequestHandler = (request, response, next) => {
   const startedAt = process.hrtime.bigint();
@@ -11,7 +12,7 @@ export const requestLogger: RequestHandler = (request, response, next) => {
       path: request.originalUrl,
       statusCode: response.statusCode,
       durationMs: Math.round(durationMs * 100) / 100,
-      ip: request.ip,
+      ip: clientIp(request),
       userId: request.user?.id,
     });
   });

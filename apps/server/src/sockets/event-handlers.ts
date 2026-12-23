@@ -1,9 +1,12 @@
+import { createLimiter } from '../middleware/security.middleware.js';
 import { connectionManager } from './connection-manager.js';
 import { boardRoom, roomName, userRoom } from './rooms.js';
 import { SocketAuthorizationService } from './authorization.service.js';
 import type { AuthenticatedSocket, JoinRoomPayload, LeaveRoomPayload } from './socket.types.js';
 
 const authorization = new SocketAuthorizationService();
+// Joining a room reads the database several times. A busy tab joins a few dozen a minute.
+const joinLimit = createLimiter(300, 60_000);
 
 // Who has a card open is also told to its board, so the board can show it on the card.
 // ponytail: in-memory, like connectionManager; move both to Redis if the server ever scales out.
@@ -42,6 +45,10 @@ export const registerSocketHandlers = (socket: AuthenticatedSocket): void => {
     void (async () => {
       if (!isValidRoomPayload(payload)) {
         ack?.({ ok: false, message: 'Invalid room payload' });
+        return;
+      }
+      if (joinLimit(socket.data.user.id)) {
+        ack?.({ ok: false, message: 'Too many requests' });
         return;
       }
 
