@@ -215,7 +215,7 @@ export class EmailService implements EmailSender {
                 </table>
                 <table role="presentation" cellpadding="0" cellspacing="0" style="margin:28px 0 24px;">
                   <tr>
-                    <td style="background:#0a0a0a;">
+                    <td style="background:#1f3bff;">
                       <a href="${escaped.ctaUrl}" style="display:inline-block;padding:14px 22px;color:#ffffff;text-decoration:none;font-size:15px;font-weight:700;">${escaped.ctaLabel}</a>
                     </td>
                   </tr>
