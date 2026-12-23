@@ -43,10 +43,9 @@ export class WorkspaceService {
     userId: Types.ObjectId,
     input: CreateWorkspaceInput,
   ): Promise<WorkspaceSummary> {
-    const slug = await this.generateUniqueSlug(input.name);
     const workspace = await this.workspaces.createWorkspace({
       name: input.name,
-      slug,
+      slug: this.makeSlug(input.name),
       description: input.description ?? null,
       ownerId: userId,
       visibility: input.visibility,
@@ -381,7 +380,8 @@ export class WorkspaceService {
     return email.trim().toLowerCase();
   }
 
-  private async generateUniqueSlug(name: string): Promise<string> {
+  /** The random end keeps it unique, also for two people who pick the same name at once. */
+  private makeSlug(name: string): string {
     const base =
       name
         .toLowerCase()
@@ -389,13 +389,7 @@ export class WorkspaceService {
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/^-+|-+$/g, '')
         .slice(0, 80) || 'workspace';
-    let candidate = base;
-    let suffix = 0;
-    while (await this.workspaces.findWorkspaceBySlug(candidate)) {
-      suffix += 1;
-      candidate = `${base}-${suffix}`;
-    }
-    return candidate;
+    return `${base}-${crypto.randomBytes(4).toString('hex')}`;
   }
 
   private toWorkspaceSummary(

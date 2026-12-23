@@ -19,10 +19,6 @@ export class WorkspaceRepository {
     return WorkspaceModel.create(input) as Promise<WorkspaceDocument>;
   }
 
-  public async findWorkspaceBySlug(slug: string): Promise<WorkspaceDocument | null> {
-    return WorkspaceModel.findOne({ slug }).exec() as Promise<WorkspaceDocument | null>;
-  }
-
   public async findWorkspaceById(id: Types.ObjectId): Promise<WorkspaceDocument | null> {
     return WorkspaceModel.findById(id).exec() as Promise<WorkspaceDocument | null>;
   }
