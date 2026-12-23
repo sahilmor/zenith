@@ -32,16 +32,16 @@
     "@typescript-eslint/eslint-plugin": "^8.35.1",
     "@typescript-eslint/parser": "^8.35.1",
     "eslint": "^9.30.1",
-    "eslint-config-next": "^15.3.4",
-    "eslint-config-prettier": "^10.1.5",
+    "eslint-config-next": "^15.5.31",
+    "eslint-config-prettier": "^10.2.0",
     "husky": "^9.1.7",
     "lint-staged": "^16.1.2",
-    "prettier": "^3.6.2",
-    "turbo": "^2.5.4",
+    "prettier": "^3.10.3",
+    "turbo": "^2.11.17",
     "typescript": "^5.8.3"
   },
   "dependencies": {
-    "next": "^16.4.6"
+    "next": "^16.5.3"
   },
   "overrides": {
     "qs": "6.17.2"
