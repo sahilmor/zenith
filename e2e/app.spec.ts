@@ -51,6 +51,47 @@ test('a card is added, moved, put back with Undo, and still there after a reload
   await expect(column(page, 'Todo').getByText('Write the brief')).toBeVisible();
 });
 
+test('a moved card is never in two columns, even when saving is slow', async ({ page }) => {
+  const board = await newBoard(page, await signIn(page));
+  await page.goto(board.path);
+  await addCard(page, 'Todo', 'First');
+  await addCard(page, 'Todo', 'Second');
+  await page.route('**/api/tasks/reorder', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 700));
+    await route.continue();
+  });
+  // Looks at every frame. The copy under the pointer while dragging is outside the columns.
+  await page.evaluate(() => {
+    const seen = new Set<string>();
+    Object.assign(window, { seen });
+    const look = () => {
+      const titles = [...document.querySelectorAll('section[aria-label] article')].map(
+        (card) => /First|Second/.exec(card.textContent)?.[0] ?? '',
+      );
+      seen.add(titles.sort().join(' '));
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  // Not Done: it can be off the screen, where Firefox never tells the page about a drop.
+  const saved = () => page.waitForResponse('**/api/tasks/reorder');
+  const firstSaved = saved();
+  await moveCard(page, 'First', 'In Progress');
+  // The drop has to land before the next card can be picked up.
+  await page.waitForTimeout(300);
+  await moveCard(page, 'Second', 'Review');
+  await firstSaved;
+  await saved();
+  await showColumn(page, 'In Progress');
+  await expect(column(page, 'In Progress').getByText('First')).toBeVisible();
+  await showColumn(page, 'Review');
+  await expect(column(page, 'Review').getByText('Second')).toBeVisible();
+  await expect(column(page, 'Todo').getByRole('article')).toHaveCount(0);
+  expect(await page.evaluate(() => [...(window as unknown as { seen: Set<string> }).seen])).toEqual(
+    ['First Second'],
+  );
+});
+
 test('a teammate sees new cards, moves and comments without reloading', async ({
   page,
   browser,
