@@ -188,6 +188,11 @@ export function CommandMenu() {
                   >
                     Workspace settings
                   </Command.Item>
+                  {onBoard ? (
+                    <Command.Item onSelect={() => go(`${pathname}/archived`)} className={itemClass}>
+                      Archived cards
+                    </Command.Item>
+                  ) : null}
                   <Command.Item onSelect={() => go('/dashboard/account')} className={itemClass}>
                     Your account
                   </Command.Item>

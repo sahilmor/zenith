@@ -94,6 +94,46 @@ describe('Task and Subtask module', () => {
     expect(activity?.taskId.toString()).toBe(task.id);
   });
 
+  it('lists archived cards, and restores one into a column that is still there', async () => {
+    const user = await createUser('owner@example.com');
+    const { board, columns } = await createBoardWithColumns(user);
+    const service = new TaskService();
+    const boardId = new mongoose.Types.ObjectId(board.id);
+    const [todo, progress] = columns;
+    if (!todo || !progress) throw new Error('Expected default columns');
+    const add = async (title: string) => {
+      const task = await service.createTask(progress._id, user._id, {
+        title,
+        priority: 'medium',
+        status: 'open',
+        assigneeIds: [],
+        labels: [],
+      });
+      return new mongoose.Types.ObjectId(task.id);
+    };
+    const titles = async () =>
+      (await service.listArchivedTasks(boardId, user._id)).map((task) => task.title);
+    const [first, second] = [await add('First'), await add('Second')];
+    await add('Still open');
+    expect(await titles()).toEqual([]);
+    await service.archiveTask(second, user._id);
+    await service.archiveTask(first, user._id);
+    expect(await titles()).toEqual(['First', 'Second']);
+
+    expect(await service.restoreTask(first, user._id)).toMatchObject({ columnId: progress.id });
+    await ColumnModel.updateOne({ _id: progress._id }, { archived: true });
+    expect(await service.restoreTask(second, user._id)).toMatchObject({
+      archived: false,
+      columnId: todo.id,
+    });
+    expect(await titles()).toEqual([]);
+
+    await service.archiveTask(second, user._id);
+    await ColumnModel.updateMany({}, { archived: true });
+    await expect(service.restoreTask(second, user._id)).rejects.toThrow('Add a column');
+    expect(await titles()).toEqual(['Second']);
+  });
+
   it('moves tasks within a column and across columns while preserving order', async () => {
     const user = await createUser('owner@example.com');
     const { board, columns } = await createBoardWithColumns(user);

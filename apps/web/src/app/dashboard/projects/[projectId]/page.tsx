@@ -9,7 +9,7 @@ import { Skeleton } from '@/components/common/skeleton';
 import { isTyping, NEW_TASK_EVENT } from '@/components/layout/command-menu';
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
-import { GearIcon, PlusIcon, WifiSlashIcon } from '@/components/ui/icons';
+import { ArchiveIcon, GearIcon, PlusIcon, WifiSlashIcon } from '@/components/ui/icons';
 import {
   useColumns,
   useDeleteColumn,
@@ -213,6 +213,12 @@ export default function ProjectBoardPage() {
         }
         actions={
           <>
+            <Button asChild variant="outline">
+              <Link href={`/dashboard/projects/${projectId}/archived`} aria-label="Archived cards">
+                <ArchiveIcon className="size-4 sm:hidden" />
+                <span className="hidden sm:inline">Archived</span>
+              </Link>
+            </Button>
             <Button asChild variant="outline">
               <Link href={`/dashboard/projects/${projectId}/settings`} aria-label="Settings">
                 <GearIcon className="size-4 sm:hidden" />

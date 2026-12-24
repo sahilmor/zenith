@@ -40,6 +40,14 @@ export class TaskRepository {
       .exec() as Promise<TaskDocument[]>;
   }
 
+  /** What was archived last comes first. Nothing changes a card once it is archived. */
+  public async listArchived(boardId: Types.ObjectId, limit: number): Promise<TaskDocument[]> {
+    return TaskModel.find({ boardId, archived: true })
+      .sort({ updatedAt: -1 })
+      .limit(limit)
+      .exec() as Promise<TaskDocument[]>;
+  }
+
   public async nextOrder(columnId: Types.ObjectId): Promise<number> {
     const task = await TaskModel.findOne({ columnId, archived: false }).sort({ order: -1 }).exec();
     return task ? task.order + 1 : 0;

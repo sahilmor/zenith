@@ -120,6 +120,7 @@ export const column = (page: Page, name: string) => page.getByRole('region', { n
 
 /** Shows a column. Phones have one at a time, behind tabs; wider screens have them side by side. */
 export const showColumn = async (page: Page, name: string): Promise<void> => {
+  await page.getByRole('region', { name: 'Board', exact: true }).waitFor();
   const tab = page.getByRole('navigation', { name: 'Columns' }).getByRole('button', { name });
   if (await tab.isVisible()) await tab.click();
 };

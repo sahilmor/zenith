@@ -24,6 +24,8 @@ import type {
 } from '../validation/task.validation.js';
 
 const taskWriteRoles = new Set<WorkspaceRole>(['owner', 'admin', 'manager', 'member']);
+// ponytail: the newest ones only; add pages when a team has to look further back.
+const maxArchived = 200;
 
 export class TaskService {
   public constructor(
@@ -210,10 +212,29 @@ export class TaskService {
     return summary;
   }
 
+  public async listArchivedTasks(
+    boardId: Types.ObjectId,
+    userId: Types.ObjectId,
+  ): Promise<TaskSummary[]> {
+    const [tasks] = await Promise.all([
+      this.tasks.listArchived(boardId, maxArchived),
+      this.requireBoardAccess(boardId, userId),
+    ]);
+    return tasks.map(toTaskSummary);
+  }
+
   public async restoreTask(taskId: Types.ObjectId, userId: Types.ObjectId): Promise<TaskSummary> {
     const task = await this.requireTaskWriteAccess(taskId, userId);
     if (!task.archived) return toTaskSummary(task);
-    const updated = await this.tasks.update(taskId, { archived: false, status: 'open' });
+    // Its column may have been archived since. Then it goes to the first one, and not out of sight.
+    const columns = (await this.columns.listByBoard(task.boardId)).filter((item) => !item.archived);
+    const column = columns.find((item) => item._id.equals(task.columnId)) ?? columns[0];
+    if (!column) throw new BadRequestError('Add a column to the board first');
+    const updated = await this.tasks.update(taskId, {
+      archived: false,
+      status: 'open',
+      columnId: column._id,
+    });
     if (!updated) throw new NotFoundError('Task not found');
     await Promise.all([
       this.recordTaskActivity(updated, userId, 'task.restored', {}),

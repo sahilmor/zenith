@@ -72,6 +72,14 @@ export const archiveTask: RequestHandler = asyncHandler(async (request, response
   sendSuccess(response, 200, 'Task archived', task);
 });
 
+export const listArchivedTasks: RequestHandler = asyncHandler(async (request, response) => {
+  const tasks = await taskService.listArchivedTasks(
+    paramObjectId(request.params.boardId),
+    requireUserId(request),
+  );
+  sendSuccess(response, 200, 'Archived tasks retrieved', tasks);
+});
+
 export const restoreTask: RequestHandler = asyncHandler(async (request, response) => {
   const task = await taskService.restoreTask(
     paramObjectId(request.params.taskId),
