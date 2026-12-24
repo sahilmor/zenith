@@ -122,6 +122,29 @@ describe('RealtimeProvider', () => {
     );
   });
 
+  it("looks at a team's cards again, also after a change of one's own in another tab", async () => {
+    const queryClient = new QueryClient();
+    queryClient.setQueryData(workspaceKeys.teamCards('team-1'), []);
+    queryClient.setQueryData(taskKeys.byBoard('board-1'), []);
+    render(wrapper(queryClient, <RealtimeProvider>Ready</RealtimeProvider>));
+    await waitFor(() => expect(socketState.socket).not.toBeNull());
+    socketState.socket?.emitServer('realtime:event', {
+      id: 'event-1',
+      resource: 'task',
+      action: 'moved',
+      workspaceId: 'workspace-1',
+      projectId: 'project-1',
+      boardId: 'board-1',
+      taskId: 'task-1',
+      actorId: 'user-1',
+      timestamp: new Date().toISOString(),
+    });
+    const stale = (key: readonly unknown[]) => queryClient.getQueryState(key)?.isInvalidated;
+    expect(stale(workspaceKeys.teamCards('team-1'))).toBe(true);
+    // The board was already changed on the screen when the card was dropped.
+    expect(stale(taskKeys.byBoard('board-1'))).toBe(false);
+  });
+
   it('forgets the boards it kept when what this person may see has changed', async () => {
     const queryClient = new QueryClient();
     queryClient.setQueryData(taskKeys.byBoard('board-1'), [{ id: 'task-1' }]);
