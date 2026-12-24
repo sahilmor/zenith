@@ -11,7 +11,11 @@ const wait = (milliseconds: number): Promise<void> =>
 export const connectDatabase = async (attempt = 1): Promise<void> => {
   try {
     mongoose.set('strictQuery', true);
-    await mongoose.connect(env.MONGODB_URI, { serverSelectionTimeoutMS: 10000 });
+    await mongoose.connect(env.MONGODB_URI, {
+      serverSelectionTimeoutMS: 10000,
+      // Opening a connection takes several trips to the database, so a few are kept ready.
+      minPoolSize: 10,
+    });
     logger.info('MongoDB connected');
   } catch (error) {
     if (attempt >= maxRetries) {

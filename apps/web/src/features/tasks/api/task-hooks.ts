@@ -44,10 +44,7 @@ const changeBoard = (
 ) => {
   const queryKey = taskKeys.byBoard(boardId);
   const loading = queryClient.isFetching({ queryKey }) > 0;
-  queryClient.setQueriesData<Task[]>(
-    { queryKey },
-    (tasks) => tasks && withUnsavedMoves(change(tasks)),
-  );
+  queryClient.setQueryData<Task[]>(queryKey, (tasks) => tasks && withUnsavedMoves(change(tasks)));
   if (loading) void queryClient.invalidateQueries({ queryKey });
 };
 
@@ -65,25 +62,11 @@ const putOnBoard = (queryClient: QueryClient, task: Task) => {
  */
 export function useBoardTasks(columnIds: string[], boardId: string | null | undefined) {
   const query = useQuery({
-    queryKey: [...taskKeys.byBoard(boardId), columnIds],
-    queryFn: async () => {
-      // ponytail: one request per column; add a board endpoint if boards load slowly.
-      const columns = await Promise.all(
-        columnIds.map((columnId) => apiRequest<Task[]>(`/api/columns/${columnId}/tasks`)),
-      );
-      // A card moved between two of those answers is in both. The newest one counts.
-      const newest = new Map(
-        columns
-          .flat()
-          .sort((first, second) => first.updatedAt.localeCompare(second.updatedAt))
-          .map((task) => [task.id, task]),
-      );
-      return withUnsavedMoves([...newest.values()]);
-    },
-    enabled: Boolean(boardId) && columnIds.length > 0,
-    // A column added later loads in place instead of blanking the whole board.
-    placeholderData: (previous, previousQuery) =>
-      previousQuery?.queryKey[1] === boardId ? previous : undefined,
+    queryKey: taskKeys.byBoard(boardId),
+    queryFn: async () => withUnsavedMoves(await apiRequest<Task[]>(`/api/boards/${boardId}/tasks`)),
+    enabled: Boolean(boardId),
+    // Cards of an archived column are still on the server, but not on the board.
+    select: (tasks) => tasks.filter((task) => columnIds.includes(task.columnId)),
   });
   return { data: query.data ?? noTasks, isLoading: query.isLoading, isError: query.isError };
 }
@@ -168,10 +151,7 @@ const undoMoves = new WeakSet<ReorderTasksInput>();
 export function useReorderTasks() {
   const queryClient = useQueryClient();
   const shownTasks = (boardId: string) =>
-    queryClient.getQueriesData<Task[]>({
-      queryKey: taskKeys.byBoard(boardId),
-      type: 'active',
-    })[0]?.[1] ?? noTasks;
+    queryClient.getQueryData<Task[]>(taskKeys.byBoard(boardId)) ?? noTasks;
   const idsIn = (tasks: Task[], columnId: string) =>
     tasks
       .filter((task) => task.columnId === columnId && !task.archived)
@@ -188,7 +168,7 @@ export function useReorderTasks() {
     onMutate: async (input) => {
       const queryKey = taskKeys.byBoard(input.boardId);
       await queryClient.cancelQueries({ queryKey });
-      const previous = queryClient.getQueriesData<Task[]>({ queryKey });
+      const previous = queryClient.getQueryData<Task[]>(queryKey);
       const shown = shownTasks(input.boardId);
       const before = input.columns.map(({ columnId }) => ({
         columnId,
@@ -208,10 +188,9 @@ export function useReorderTasks() {
     },
     onError: (_error, input, context) => {
       unsavedMoves.delete(input);
-      context?.previous.forEach(([queryKey, tasks]) => {
-        if (tasks) queryClient.setQueryData(queryKey, withUnsavedMoves(tasks));
-      });
-      void queryClient.invalidateQueries({ queryKey: taskKeys.byBoard(input.boardId) });
+      const queryKey = taskKeys.byBoard(input.boardId);
+      if (context?.previous) queryClient.setQueryData(queryKey, withUnsavedMoves(context.previous));
+      void queryClient.invalidateQueries({ queryKey });
       void queryClient.invalidateQueries({ queryKey: ['tasks'] });
     },
     onSuccess: (_tasks, input, context) => {

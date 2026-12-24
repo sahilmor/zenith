@@ -193,13 +193,15 @@ export class AuthService {
 
   public async refresh(refreshToken: string): Promise<AuthResult> {
     const payload = this.tokens.verifyRefreshToken(refreshToken);
-    const user = await this.users.findById(payload.userId);
+    const [user, stored] = await Promise.all([
+      this.users.findById(payload.userId),
+      RefreshTokenModel.findOne({ tokenHash: this.hashToken(refreshToken) }),
+    ]);
     if (!user) throw new UnauthorizedError('User no longer exists');
-    const stored = await RefreshTokenModel.findOne({ tokenHash: this.hashToken(refreshToken) });
     if (!stored || stored.revokedAt) throw new UnauthorizedError('Refresh token has been revoked');
     stored.revokedAt = new Date();
-    await stored.save();
-    return this.createAuthResult(user);
+    const [result] = await Promise.all([this.createAuthResult(user), stored.save()]);
+    return result;
   }
 
   public async logout(refreshToken: string | undefined): Promise<void> {

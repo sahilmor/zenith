@@ -76,7 +76,7 @@ describe('task hooks', () => {
         saved = [...saved, card];
         return Promise.resolve(card);
       }
-      if (columnId) return Promise.resolve(saved.filter((task) => task.columnId === columnId));
+      if (path === '/api/boards/board/tasks') return Promise.resolve(saved);
       const { columns } = options?.body as ReorderTasksInput;
       const place = (tasks: Task[]) =>
         tasks.map((task) => {
@@ -171,6 +171,17 @@ describe('task hooks', () => {
     await waitFor(() => expect(board.queryClient.isMutating()).toBe(0));
     await waitFor(() => expect(board.queryClient.isFetching()).toBe(0));
     expect(board.cards()).toEqual(all);
+  });
+
+  it('leaves out cards of a column that is no longer on the board', async () => {
+    const board = await openBoard(two);
+    act(() =>
+      board.queryClient.setQueryData(taskKeys.byBoard('board'), [
+        ...two,
+        makeTask('hidden', 'archived', 0),
+      ]),
+    );
+    expect(board.cards()).toEqual(['one@todo', 'two@todo']);
   });
 
   it('offers Undo once, and Undo puts back that card and no other', async () => {
