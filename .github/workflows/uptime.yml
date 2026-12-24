@@ -31,6 +31,7 @@ jobs:
         env:
           URL: ${{ matrix.url }}
           EXPECT: ${{ matrix.expect }}
+        # Not grep --quiet: that stops reading at the first match, and curl then tries again.
         run: |
           curl --silent --show-error --fail --max-time 90 --retry 4 --retry-delay 20 --retry-all-errors \
-            --write-out '%{stderr}%{http_code} in %{time_total}s\n' "$URL" | grep --quiet --fixed-strings "$EXPECT"
+            --write-out '%{stderr}%{http_code} in %{time_total}s\n' "$URL" | grep --fixed-strings "$EXPECT" > /dev/null
