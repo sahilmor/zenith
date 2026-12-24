@@ -22,7 +22,7 @@ jobs:
             expect: Zenith
           # Answers "ready" only when the database is connected too.
           - name: API and database
-            url: https://zenith-hr5v.onrender.com/health/ready
+            url: https://zenith-singapore.onrender.com/health/ready
             expect: '"status":"ready"'
     name: ${{ matrix.name }}
     steps:
