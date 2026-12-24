@@ -2,7 +2,7 @@ import type { NotificationType } from '@pm/types';
 import type { Types } from 'mongoose';
 import { NotificationModel, type NotificationDocument } from '../models/notification.model.js';
 
-interface Reader {
+export interface Reader {
   readonly userId: Types.ObjectId;
   readonly projectIds: Types.ObjectId[];
 }
@@ -48,26 +48,29 @@ export class NotificationRepository {
   }
 
   public async markRead(
+    reader: Reader,
     notificationId: Types.ObjectId,
-    userId: Types.ObjectId,
   ): Promise<NotificationDocument | null> {
     return NotificationModel.findOneAndUpdate(
-      { _id: notificationId, userId },
+      { ...readableBy(reader), _id: notificationId },
       { isRead: true, readAt: new Date() },
       { new: true },
     ).exec() as Promise<NotificationDocument | null>;
   }
 
-  public async markAllRead(userId: Types.ObjectId): Promise<number> {
+  public async markAllRead(reader: Reader): Promise<number> {
     const result = await NotificationModel.updateMany(
-      { userId, isRead: false },
+      { ...readableBy(reader), isRead: false },
       { isRead: true, readAt: new Date() },
     ).exec();
     return result.modifiedCount;
   }
 
-  public async deleteOne(notificationId: Types.ObjectId, userId: Types.ObjectId): Promise<boolean> {
-    const result = await NotificationModel.deleteOne({ _id: notificationId, userId }).exec();
+  public async deleteOne(reader: Reader, notificationId: Types.ObjectId): Promise<boolean> {
+    const result = await NotificationModel.deleteOne({
+      ...readableBy(reader),
+      _id: notificationId,
+    }).exec();
     return result.deletedCount === 1;
   }
 }

@@ -274,6 +274,12 @@ describe('ProjectService', () => {
     await projects.updateProject(projectId, owner._id, { teamIds: [core.id] });
     expect([await sees(cy), await told(cy)]).toEqual([[], []]);
     expect(await notificationService.unreadCount(cy._id)).toEqual({ count: 0 });
+    // Not with an id they kept, either.
+    const kept = await NotificationModel.findOne({ userId: cy._id });
+    if (!kept) throw new Error('Expected a notification');
+    await expect(notificationService.markRead(cy._id, kept._id)).rejects.toThrow('not found');
+    await expect(notificationService.deleteOne(cy._id, kept._id)).rejects.toThrow('not found');
+    expect(await notificationService.markAllRead(cy._id)).toEqual({ updated: 0 });
     // A card they still hold can be edited by the team, without telling them.
     await tasks.archiveTask(taskId, bo._id);
     expect(await NotificationModel.countDocuments({ userId: cy._id })).toBe(1);
