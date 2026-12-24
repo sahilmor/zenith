@@ -1,10 +1,12 @@
 'use client';
 
+import type { EmailKind } from '@pm/types';
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { PageHeader } from '@/components/common/page-header';
 import { SettingsSection } from '@/components/common/settings-section';
 import { Button } from '@/components/ui/button';
+import { CheckList } from '@/components/ui/check-list';
 import { Input } from '@/components/ui/input';
 import { Segmented } from '@/components/ui/segmented';
 import { isStrongPassword, PasswordRules } from '@/features/auth/components/auth-shell';
@@ -14,6 +16,12 @@ import { switchTheme } from '@/lib/theme-transition';
 import type { AuthPayload, AuthUser } from '@/lib/api/types';
 import { useAuthStore } from '@/stores/auth-store';
 import { useThemeStore, type ThemePreference } from '@/stores/theme-store';
+
+const emailOptions = [
+  { value: 'assigned', label: 'Cards I am given' },
+  { value: 'mentioned', label: 'Mentions and replies' },
+  { value: 'daily', label: 'My due cards, each morning' },
+] satisfies { value: EmailKind; label: string }[];
 
 export default function AccountPage() {
   const user = useAuthStore((state) => state.user);
@@ -33,6 +41,26 @@ export default function AccountPage() {
     mutationFn: () =>
       apiRequest<AuthUser>('/api/auth/me', { method: 'PATCH', body: { name: name.trim() } }),
     onSuccess: setUser,
+  });
+
+  // Null until changed, like the name. The tick shows at once, and goes back if saving fails.
+  const [emails, setEmails] = useState<string[] | null>(null);
+  const saveEmails = useMutation({
+    mutationKey: ['account-emails'],
+    // One after the other, so the last choice is the one that stays.
+    scope: { id: 'account-emails' },
+    meta: {
+      loadingTitle: 'Saving your emails',
+      successTitle: 'Emails saved',
+      errorTitle: "Couldn't save your emails",
+    },
+    mutationFn: (next: string[]) =>
+      apiRequest<AuthUser>('/api/auth/me', {
+        method: 'PATCH',
+        body: { emails: next, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone },
+      }),
+    onSuccess: setUser,
+    onError: () => setEmails(null),
   });
 
   const changePassword = useMutation({
@@ -79,6 +107,27 @@ export default function AccountPage() {
           >
             Save name
           </Button>
+        </SettingsSection>
+
+        <SettingsSection
+          id="emails"
+          title="Emails"
+          description="Cards and mentions also show under the bell. What you read there within 5 minutes is not emailed."
+        >
+          <CheckList
+            label="Email me about"
+            options={emailOptions}
+            value={emails ?? user?.emails ?? []}
+            onChange={(next) => {
+              setEmails(next);
+              saveEmails.mutate(next);
+            }}
+            hint={
+              user?.isVerified === false
+                ? 'These start once you have confirmed your email address.'
+                : "The morning list comes after 8 o'clock, your time, on days when something is due or late."
+            }
+          />
         </SettingsSection>
 
         <SettingsSection

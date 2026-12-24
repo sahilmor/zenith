@@ -1,3 +1,5 @@
+import type { EmailKind } from '@pm/types';
+
 export interface ApiEnvelope<TData> {
   success: boolean;
   message: string;
@@ -13,6 +15,8 @@ export interface AuthUser {
   role: string;
   isVerified: boolean;
   provider: string;
+  /** Missing in sessions from before these emails existed. */
+  emails?: EmailKind[];
   createdAt: string;
   updatedAt: string;
 }

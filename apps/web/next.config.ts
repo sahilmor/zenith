@@ -28,7 +28,7 @@ const createNextConfig = (phase: string): NextConfig => ({
     {
       // Private or one-time pages. Search engines may open them but must not list them.
       source:
-        '/:page(dashboard|onboarding|invitations|forgot-password|reset-password|verify-email|unauthorized)/:rest*',
+        '/:page(dashboard|onboarding|invitations|forgot-password|reset-password|verify-email|stop-emails|unauthorized)/:rest*',
       headers: [{ key: 'X-Robots-Tag', value: 'noindex' }],
     },
   ],

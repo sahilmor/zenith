@@ -6,14 +6,19 @@ export function SettingsSection({
   description,
   children,
   danger,
+  id,
 }: Readonly<{
   title: string;
   description?: string | undefined;
   children: ReactNode;
   danger?: boolean;
+  id?: string;
 }>) {
   return (
-    <section className="grid gap-x-10 gap-y-3 md:grid-cols-[260px_minmax(0,1fr)]">
+    <section
+      id={id}
+      className="grid scroll-mt-6 gap-x-10 gap-y-3 md:grid-cols-[260px_minmax(0,1fr)]"
+    >
       <div>
         <h2 className={`${sectionTitleClass} ${danger ? 'border-danger' : ''}`}>{title}</h2>
         {description ? <p className="text-sm leading-normal text-muted">{description}</p> : null}
