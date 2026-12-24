@@ -2,6 +2,17 @@ import type { NotificationType } from '@pm/types';
 import type { Types } from 'mongoose';
 import { NotificationModel, type NotificationDocument } from '../models/notification.model.js';
 
+interface Reader {
+  readonly userId: Types.ObjectId;
+  readonly projectIds: Types.ObjectId[];
+}
+
+/** Null is for what isn't about a project, such as an invitation. */
+const readableBy = ({ userId, projectIds }: Reader) => ({
+  userId,
+  projectId: { $in: [null, ...projectIds] },
+});
+
 export class NotificationRepository {
   public async create(input: {
     userId: Types.ObjectId;
@@ -18,22 +29,22 @@ export class NotificationRepository {
   }
 
   public async list(
-    userId: Types.ObjectId,
+    reader: Reader,
     { page, limit }: { page: number; limit: number },
   ): Promise<{ items: NotificationDocument[]; total: number }> {
     const [items, total] = await Promise.all([
-      NotificationModel.find({ userId })
+      NotificationModel.find(readableBy(reader))
         .sort({ createdAt: -1 })
         .skip((page - 1) * limit)
         .limit(limit)
         .exec() as Promise<NotificationDocument[]>,
-      NotificationModel.countDocuments({ userId }).exec(),
+      NotificationModel.countDocuments(readableBy(reader)).exec(),
     ]);
     return { items, total };
   }
 
-  public async unreadCount(userId: Types.ObjectId): Promise<number> {
-    return NotificationModel.countDocuments({ userId, isRead: false }).exec();
+  public async unreadCount(reader: Reader): Promise<number> {
+    return NotificationModel.countDocuments({ ...readableBy(reader), isRead: false }).exec();
   }
 
   public async markRead(

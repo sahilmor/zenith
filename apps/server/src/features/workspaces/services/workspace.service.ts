@@ -244,6 +244,7 @@ export class WorkspaceService {
       workspaceName: workspace.name,
       metadata: { role: input.role },
     });
+    await realtimeService.syncAccess(workspaceId.toString(), userId.toString());
     realtimeService.emitMutation({
       resource: 'member',
       action: 'updated',
@@ -276,7 +277,7 @@ export class WorkspaceService {
       actorId: userId.toString(),
       data: { memberId: member.id, userId: member.userId.toString() },
     });
-    await realtimeService.removeFromWorkspace(member.userId.toString(), workspaceId.toString());
+    await realtimeService.syncAccess(workspaceId.toString(), userId.toString());
   }
 
   public async leaveWorkspace(workspaceId: Types.ObjectId, userId: Types.ObjectId): Promise<void> {
@@ -290,7 +291,7 @@ export class WorkspaceService {
       actorId: userId.toString(),
       data: { userId: userId.toString() },
     });
-    await realtimeService.removeFromWorkspace(userId.toString(), workspaceId.toString());
+    await realtimeService.syncAccess(workspaceId.toString(), userId.toString());
   }
 
   public async acceptInvitation(user: UserDocument, token: string): Promise<WorkspaceSummary> {
@@ -317,6 +318,7 @@ export class WorkspaceService {
       await user.save();
     }
     const workspace = await this.getWorkspace(invitation.workspaceId, user._id);
+    await realtimeService.syncAccess(workspace.id, user.id);
     realtimeService.emitMutation({
       resource: 'member',
       action: 'joined',

@@ -8,10 +8,7 @@ import { TaskRepository } from '../../tasks/repositories/task.repository.js';
 import { toTaskSummary } from '../../tasks/task-summary.js';
 import { WorkspaceRepository } from '../../workspaces/repositories/workspace.repository.js';
 import { ConflictError, NotFoundError } from '../../../utils/app-error.js';
-import {
-  requireWorkspaceMembership,
-  requireWorkspaceRole,
-} from '../../../utils/workspace-access.js';
+import { requireProjectAccess } from '../../../utils/workspace-access.js';
 import { realtimeService } from '../../../sockets/realtime.service.js';
 import type { BoardDocument } from '../models/board.model.js';
 import type { ColumnDocument } from '../models/column.model.js';
@@ -49,7 +46,7 @@ export class BoardService {
     ]);
     if (!project) throw new NotFoundError('Project not found');
     const checkAccess = () =>
-      requireWorkspaceMembership(this.workspaces, project.workspaceId, userId);
+      requireProjectAccess(this.workspaces, project.workspaceId, userId, project);
     if (!existing) await checkAccess();
     const board = existing ?? (await this.createBoard(project));
     const [columns, tasks] = await Promise.all([
@@ -159,27 +156,24 @@ export class BoardService {
   private async requireBoardAccess(
     boardId: Types.ObjectId,
     userId: Types.ObjectId,
+    roles?: ReadonlySet<WorkspaceRole>,
   ): Promise<BoardDocument> {
     const board = await this.boards.findById(boardId);
     if (!board) throw new NotFoundError('Board not found');
-    await requireWorkspaceMembership(this.workspaces, board.workspaceId, userId);
+    const project = this.projects.findById(board.projectId);
+    await requireProjectAccess(this.workspaces, board.workspaceId, userId, project, {
+      ...(roles ? { roles } : {}),
+      message: 'Board manager access required',
+      missing: 'Board not found',
+    });
     return board;
   }
 
-  private async requireBoardWriteAccess(
+  private requireBoardWriteAccess(
     boardId: Types.ObjectId,
     userId: Types.ObjectId,
   ): Promise<BoardDocument> {
-    const board = await this.boards.findById(boardId);
-    if (!board) throw new NotFoundError('Board not found');
-    await requireWorkspaceRole(
-      this.workspaces,
-      board.workspaceId,
-      userId,
-      boardWriteRoles,
-      'Board manager access required',
-    );
-    return board;
+    return this.requireBoardAccess(boardId, userId, boardWriteRoles);
   }
 
   private async requireColumnWriteAccess(

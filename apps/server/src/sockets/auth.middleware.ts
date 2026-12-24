@@ -36,8 +36,7 @@ export const authenticateSocket = async (
       email: user.email,
       avatar: user.avatar ?? null,
     };
-    socket.data.joinedRooms = new Set();
-    socket.data.roomWorkspaceIds = new Map();
+    socket.data.rooms = new Map();
     next();
   } catch {
     next(new Error('Invalid or expired access token'));

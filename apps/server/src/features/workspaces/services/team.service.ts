@@ -121,6 +121,7 @@ export class TeamService {
       workspaceId,
       actorId: userId.toString(),
     });
+    await realtimeService.syncAccess(workspaceId, userId.toString());
     return this.toSummary(team);
   }
 

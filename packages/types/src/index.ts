@@ -97,6 +97,8 @@ export interface ProjectSummary {
   readonly color: string | null;
   readonly coverImage: string | null;
   readonly visibility: ProjectVisibility;
+  /** The teams it is for. Null: everyone in the workspace. Empty: only owners and admins. */
+  readonly teamIds: EntityId[] | null;
   readonly status: ProjectStatus;
   readonly ownerId: EntityId;
   readonly createdBy: EntityId;
