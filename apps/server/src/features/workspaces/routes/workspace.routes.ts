@@ -39,6 +39,7 @@ import {
   workspaceParamsSchema,
 } from '../validation/workspace.validation.js';
 import { createProject, listProjects } from '../../projects/controllers/project.controller.js';
+import { listMyCards } from '../../tasks/controllers/task.controller.js';
 import {
   createProjectSchema,
   workspaceProjectParamsSchema,
@@ -101,6 +102,7 @@ workspaceRouter.delete(
   requireWorkspaceRole(['owner', 'admin']),
   removeMember,
 );
+workspaceRouter.get('/:workspaceId/my-cards', validate(workspaceParamsSchema), listMyCards);
 workspaceRouter.get('/:workspaceId/teams', validate(workspaceParamsSchema), listTeams);
 workspaceRouter.post('/:workspaceId/teams', validate(createTeamSchema), createTeam);
 workspaceRouter.patch('/:workspaceId/teams/:teamId', validate(updateTeamSchema), updateTeam);

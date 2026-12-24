@@ -16,6 +16,12 @@ export const localToday = (): string => {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 };
 
+export const addDays = (day: string, days: number): string => {
+  const date = new Date(`${day}T12:00:00.000Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+};
+
 export const isOverdue = (task: Pick<Task, 'dueDate' | 'status'>, today = localToday()): boolean =>
   Boolean(task.dueDate) && task.status !== 'done' && toDateInput(task.dueDate) < today;
 

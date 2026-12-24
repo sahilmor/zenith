@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest';
-import { byUrgency, cardsOf, NOBODY } from './team-cards';
-import type { TeamCard } from './types';
+import { byUrgency, cardsOf, groupByDue, NOBODY } from './open-cards';
+import type { OpenCard } from './types';
 
-const card = (title: string, more: Partial<TeamCard> = {}): TeamCard => ({
+const card = (title: string, more: Partial<OpenCard> = {}): OpenCard => ({
   id: title,
   projectId: 'project',
   number: 1,
@@ -39,4 +39,19 @@ it('finds the cards of one person, of nobody, and of everyone', () => {
   expect(titles(NOBODY)).toEqual(['free']);
   expect(titles(null)).toEqual(['hers', 'free']);
   expect(titles('cy')).toEqual([]);
+});
+
+it('puts cards under when they are due, late ones first', () => {
+  const due = (day: string) => card(day, { dueDate: `${day}T12:00:00.000Z` });
+  const groups = groupByDue(
+    [card('some day'), ...['2027-01-02', '2027-01-01', '2026-12-26', '2026-12-25'].map(due)],
+    '2026-12-26',
+  );
+  expect(groups.map((group) => [group.title, ...group.cards.map((item) => item.title)])).toEqual([
+    ['Late', '2026-12-25'],
+    ['Today', '2026-12-26'],
+    ['Next 7 days', '2027-01-01'],
+    ['Later', '2027-01-02'],
+    ['No date', 'some day'],
+  ]);
 });

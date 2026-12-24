@@ -34,6 +34,14 @@ export const listBoardTasks: RequestHandler = asyncHandler(async (request, respo
   sendSuccess(response, 200, 'Tasks retrieved', tasks);
 });
 
+export const listMyCards: RequestHandler = asyncHandler(async (request, response) => {
+  const cards = await taskService.listMyCards(
+    paramObjectId(request.params.workspaceId),
+    requireUserId(request),
+  );
+  sendSuccess(response, 200, 'Your cards retrieved', cards);
+});
+
 export const listTasks: RequestHandler = asyncHandler(async (request, response) => {
   const tasks = await taskService.listTasks(
     paramObjectId(request.params.columnId),

@@ -1,4 +1,5 @@
 import type {
+  OpenCard,
   SubtaskSummary,
   TaskActivitySummary,
   TaskCommentSummary,
@@ -11,7 +12,7 @@ export type Task = TaskSummary;
 export type Subtask = SubtaskSummary;
 export type TaskComment = TaskCommentSummary;
 export type TaskActivity = TaskActivitySummary;
-export type { TaskPriority, TaskStatus };
+export type { OpenCard, TaskPriority, TaskStatus };
 
 export interface CreateTaskInput {
   title: string;

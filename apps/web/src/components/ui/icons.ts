@@ -12,6 +12,7 @@ export {
   DotsSixVerticalIcon,
   GearIcon,
   LinkSimpleIcon,
+  ListChecksIcon,
   ListIcon,
   MagnifyingGlassIcon,
   MoonIcon,

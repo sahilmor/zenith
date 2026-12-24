@@ -168,6 +168,9 @@ export function CommandMenu() {
                       New task <Kbd>N</Kbd>
                     </Command.Item>
                   ) : null}
+                  <Command.Item onSelect={() => go('/dashboard/my-work')} className={itemClass}>
+                    My work
+                  </Command.Item>
                   <Command.Item onSelect={() => go('/dashboard/projects')} className={itemClass}>
                     All projects
                   </Command.Item>

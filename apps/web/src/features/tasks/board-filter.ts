@@ -1,4 +1,4 @@
-import { isOverdue, toDateInput } from './due-date';
+import { addDays, isOverdue, toDateInput } from './due-date';
 import type { Task, TaskPriority } from './types';
 
 export interface BoardFilter {
@@ -19,12 +19,6 @@ export const noFilter: BoardFilter = {
 
 export const isFiltering = (filter: BoardFilter): boolean =>
   Object.values(filter).some((value) => value !== false && value !== '');
-
-const addDays = (day: string, days: number): string => {
-  const date = new Date(`${day}T12:00:00.000Z`);
-  date.setUTCDate(date.getUTCDate() + days);
-  return date.toISOString().slice(0, 10);
-};
 
 /** Cards matching every chosen filter. `today` is the viewer's own calendar day, YYYY-MM-DD. */
 export const filterTasks = (

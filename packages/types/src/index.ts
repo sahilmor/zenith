@@ -157,8 +157,8 @@ export interface TaskSummary {
   readonly updatedAt: ISODateString;
 }
 
-/** An open card on a team's page, with the column it is in. */
-export interface TeamCard extends Pick<
+/** A card that still needs doing, with the column it is in: on a team's page, or in My work. */
+export interface OpenCard extends Pick<
   TaskSummary,
   'id' | 'projectId' | 'number' | 'title' | 'priority' | 'status' | 'assigneeIds' | 'dueDate'
 > {
