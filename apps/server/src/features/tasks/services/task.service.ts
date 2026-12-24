@@ -1,4 +1,4 @@
-import type { SubtaskSummary, TaskSummary, WorkspaceRole } from '@pm/types';
+import type { NotificationType, SubtaskSummary, TaskSummary, WorkspaceRole } from '@pm/types';
 import { Types } from 'mongoose';
 import type { BoardDocument } from '../../boards/models/board.model.js';
 import type { ColumnDocument } from '../../boards/models/column.model.js';
@@ -43,13 +43,24 @@ export class TaskService {
     userId: Types.ObjectId,
     input: CreateTaskInput,
   ): Promise<TaskSummary> {
-    const { board, column } = await this.requireColumnWriteAccess(columnId, userId);
-    this.ensureColumnActive(column);
-    const [order] = await Promise.all([
+    const [column, order] = await Promise.all([
+      this.columns.findById(columnId),
       this.tasks.nextOrder(columnId),
-      this.requireProject(board.projectId),
-      this.requireAssignableMembers(board.workspaceId, input.assigneeIds),
     ]);
+    if (!column) throw new NotFoundError('Column not found');
+    const board = await this.boards.findById(column.boardId);
+    if (!board) throw new NotFoundError('Board not found');
+    // Asked together, but access decides first: the rest only counts for someone who may write.
+    const [, project, assignable] = await Promise.all([
+      this.requireWriteRole(board.workspaceId, userId),
+      this.projects.findById(board.projectId),
+      this.areActiveMembers(board.workspaceId, input.assigneeIds),
+    ]);
+    this.ensureColumnActive(column);
+    if (!project) throw new NotFoundError('Project not found');
+    if (project.status === 'archived')
+      throw new ForbiddenError('Archived projects cannot be modified');
+    this.ensureAssignable(assignable);
     const number = await this.projects.reserveTaskNumbers(board.projectId);
     const task = await this.tasks.create({
       workspaceId: board.workspaceId,
@@ -68,20 +79,10 @@ export class TaskService {
       dueDate: input.dueDate ? new Date(input.dueDate) : null,
       createdBy: userId,
     });
-    await this.recordTaskActivity(task, userId, 'task.created', { title: task.title });
-    await Promise.all(
-      task.assigneeIds.map((assigneeId) =>
-        notificationService.create({
-          userId: assigneeId,
-          workspaceId: task.workspaceId,
-          projectId: task.projectId,
-          taskId: task._id,
-          actorId: userId,
-          type: 'task_assigned',
-          taskTitle: task.title,
-        }),
-      ),
-    );
+    await Promise.all([
+      this.recordTaskActivity(task, userId, 'task.created', { title: task.title }),
+      this.notify(task, userId, 'task_assigned'),
+    ]);
     const summary = toTaskSummary(task);
     realtimeService.emitMutation({
       resource: 'task',
@@ -125,64 +126,57 @@ export class TaskService {
     userId: Types.ObjectId,
     input: UpdateTaskInput,
   ): Promise<TaskSummary> {
-    const task = await this.requireTaskWriteAccess(taskId, userId);
-    this.ensureTaskActive(task);
-    if (input.assigneeIds) {
+    const task = await this.tasks.findById(taskId);
+    if (!task) throw new NotFoundError('Task not found');
+    const previous = new Set(task.assigneeIds.map((id) => id.toString()));
+    const newColumnId =
+      input.columnId && input.columnId !== task.columnId.toString()
+        ? new Types.ObjectId(input.columnId)
+        : null;
+    // Asked together, but access decides first: the rest only counts for someone who may write.
+    const [, assignable, column, order] = await Promise.all([
+      this.requireWriteRole(task.workspaceId, userId),
       // Only new assignees are checked, so tasks still held by someone who left stay editable.
-      const current = new Set(task.assigneeIds.map((id) => id.toString()));
-      await this.requireAssignableMembers(
+      this.areActiveMembers(
         task.workspaceId,
-        input.assigneeIds.filter((id) => !current.has(id)),
-      );
-    }
+        (input.assigneeIds ?? []).filter((id) => !previous.has(id)),
+      ),
+      newColumnId && this.columns.findById(newColumnId),
+      newColumnId && this.tasks.nextOrder(newColumnId),
+    ]);
+    this.ensureTaskActive(task);
+    this.ensureAssignable(assignable);
     const update = this.toTaskUpdate(input);
 
-    if (input.columnId && input.columnId !== task.columnId.toString()) {
-      const column = await this.columns.findById(new Types.ObjectId(input.columnId));
+    if (newColumnId) {
       if (!column) throw new NotFoundError('Column not found');
       if (column.boardId.toString() !== task.boardId.toString()) {
         throw new BadRequestError('Task can only move within its board');
       }
       this.ensureColumnActive(column);
-      update.columnId = column._id;
-      update.order = await this.tasks.nextOrder(column._id);
+      update.columnId = newColumnId;
+      update.order = order;
     }
 
     const updated = await this.tasks.update(taskId, update);
     if (!updated) throw new NotFoundError('Task not found');
-    await this.recordTaskActivity(updated, userId, 'task.updated', { fields: Object.keys(input) });
-    if (input.assigneeIds !== undefined) {
-      const previous = new Set(task.assigneeIds.map((id) => id.toString()));
-      const next = new Set(updated.assigneeIds.map((id) => id.toString()));
-      await Promise.all([
-        ...updated.assigneeIds
-          .filter((id) => !previous.has(id.toString()))
-          .map((assigneeId) =>
-            notificationService.create({
-              userId: assigneeId,
-              workspaceId: updated.workspaceId,
-              projectId: updated.projectId,
-              taskId: updated._id,
-              actorId: userId,
-              type: 'task_assigned',
-              taskTitle: updated.title,
-            }),
-          ),
-        ...task.assigneeIds
-          .filter((id) => !next.has(id.toString()))
-          .map((assigneeId) =>
-            notificationService.create({
-              userId: assigneeId,
-              workspaceId: updated.workspaceId,
-              projectId: updated.projectId,
-              taskId: updated._id,
-              actorId: userId,
-              type: 'task_unassigned',
-              taskTitle: updated.title,
-            }),
-          ),
-      ]);
-    }
+    // Without new assignees in this edit nobody is told: a difference is then a teammate's doing.
+    const next = new Set((input.assigneeIds ? updated : task).assigneeIds.map(String));
+    await Promise.all([
+      this.recordTaskActivity(updated, userId, 'task.updated', { fields: Object.keys(input) }),
+      this.notify(
+        updated,
+        userId,
+        'task_assigned',
+        updated.assigneeIds.filter((id) => next.has(id.toString()) && !previous.has(id.toString())),
+      ),
+      this.notify(
+        updated,
+        userId,
+        'task_unassigned',
+        task.assigneeIds.filter((id) => !next.has(id.toString())),
+      ),
+    ]);
     const summary = toTaskSummary(updated);
     realtimeService.emitMutation({
       resource: 'task',
@@ -202,20 +196,10 @@ export class TaskService {
     if (task.archived) return toTaskSummary(task);
     const updated = await this.tasks.update(taskId, { archived: true, status: 'archived' });
     if (!updated) throw new NotFoundError('Task not found');
-    await this.recordTaskActivity(updated, userId, 'task.archived', {});
-    await Promise.all(
-      updated.assigneeIds.map((assigneeId) =>
-        notificationService.create({
-          userId: assigneeId,
-          workspaceId: updated.workspaceId,
-          projectId: updated.projectId,
-          taskId: updated._id,
-          actorId: userId,
-          type: 'task_archived',
-          taskTitle: updated.title,
-        }),
-      ),
-    );
+    await Promise.all([
+      this.recordTaskActivity(updated, userId, 'task.archived', {}),
+      this.notify(updated, userId, 'task_archived'),
+    ]);
     const summary = toTaskSummary(updated);
     realtimeService.emitMutation({
       resource: 'task',
@@ -235,20 +219,10 @@ export class TaskService {
     if (!task.archived) return toTaskSummary(task);
     const updated = await this.tasks.update(taskId, { archived: false, status: 'open' });
     if (!updated) throw new NotFoundError('Task not found');
-    await this.recordTaskActivity(updated, userId, 'task.restored', {});
-    await Promise.all(
-      updated.assigneeIds.map((assigneeId) =>
-        notificationService.create({
-          userId: assigneeId,
-          workspaceId: updated.workspaceId,
-          projectId: updated.projectId,
-          taskId: updated._id,
-          actorId: userId,
-          type: 'task_restored',
-          taskTitle: updated.title,
-        }),
-      ),
-    );
+    await Promise.all([
+      this.recordTaskActivity(updated, userId, 'task.restored', {}),
+      this.notify(updated, userId, 'task_restored'),
+    ]);
     const summary = toTaskSummary(updated);
     realtimeService.emitMutation({
       resource: 'task',
@@ -287,48 +261,32 @@ export class TaskService {
       throw new BadRequestError('Task reorder cannot contain duplicate task ids');
     }
 
-    const boardTaskIds = new Set(boardTasks.map((task) => task.id));
-    if (allTaskIds.some((taskId) => !boardTaskIds.has(taskId))) {
-      throw new NotFoundError('Task not found in board');
-    }
+    const tasksById = new Map(boardTasks.map((task) => [task.id as string, task]));
+    const places = input.columns.flatMap((column) =>
+      column.taskIds.map((taskId, order) => {
+        const task = tasksById.get(taskId);
+        if (!task) throw new NotFoundError('Task not found in board');
+        const moved = task.columnId.toString() !== column.columnId;
+        return { task, columnId: new Types.ObjectId(column.columnId), order, moved };
+      }),
+    );
 
-    await Promise.all(
-      input.columns.flatMap((column) =>
-        column.taskIds.map(async (taskId, order) => {
-          const task = boardTasks.find((item) => item.id === taskId);
-          if (!task) throw new NotFoundError('Task not found in board');
-          const targetColumnId = new Types.ObjectId(column.columnId);
-          await this.tasks.update(new Types.ObjectId(taskId), {
-            columnId: targetColumnId,
+    // Cards already in place are left alone, so a teammate's change to them meanwhile survives.
+    await this.tasks.place(
+      places.filter(({ task, order, moved }) => moved || task.order !== order),
+    );
+    const [reordered] = await Promise.all([
+      this.tasks.listByBoard(board._id),
+      ...places
+        .filter(({ moved }) => moved)
+        .flatMap(({ task, columnId, order }) => [
+          this.recordTaskActivity(task, userId, 'task.moved', {
+            columnId: columnId.toString(),
             order,
-          });
-        }),
-      ),
-    );
-    const reordered = await this.tasks.listByBoard(board._id);
-    const previousColumns = new Map(boardTasks.map((task) => [task.id, task.columnId.toString()]));
-    const moved = reordered.filter(
-      (task) => previousColumns.get(task.id) !== task.columnId.toString(),
-    );
-    await Promise.all(
-      moved.flatMap((task) => [
-        this.recordTaskActivity(task, userId, 'task.moved', {
-          columnId: task.columnId.toString(),
-          order: task.order,
-        }),
-        ...task.assigneeIds.map((assigneeId) =>
-          notificationService.create({
-            userId: assigneeId,
-            workspaceId: task.workspaceId,
-            projectId: task.projectId,
-            taskId: task._id,
-            actorId: userId,
-            type: 'task_moved',
-            taskTitle: task.title,
           }),
-        ),
-      ]),
-    );
+          this.notify(task, userId, 'task_moved'),
+        ]),
+    ]);
     const summaries = reordered.map(toTaskSummary);
     realtimeService.emitMutation({
       resource: 'task',
@@ -351,9 +309,11 @@ export class TaskService {
     userId: Types.ObjectId,
     input: CreateSubtaskInput,
   ): Promise<SubtaskSummary> {
-    const task = await this.requireTaskWriteAccess(taskId, userId);
+    const [task, order] = await Promise.all([
+      this.requireTaskWriteAccess(taskId, userId),
+      this.subtasks.nextOrder(taskId),
+    ]);
     this.ensureTaskActive(task);
-    const order = await this.subtasks.nextOrder(taskId);
     const subtask = await this.subtasks.create({
       taskId,
       title: input.title,
@@ -406,22 +366,46 @@ export class TaskService {
     });
   }
 
-  private async requireAssignableMembers(
-    workspaceId: Types.ObjectId,
-    assigneeIds: string[],
-  ): Promise<void> {
-    const unique = [...new Set(assigneeIds)].map((id) => new Types.ObjectId(id));
+  private async areActiveMembers(workspaceId: Types.ObjectId, userIds: string[]): Promise<boolean> {
+    const unique = [...new Set(userIds)].map((id) => new Types.ObjectId(id));
     const members = await this.workspaces.filterActiveMemberIds(workspaceId, unique);
-    if (members.length !== unique.length)
+    return members.length === unique.length;
+  }
+
+  private ensureAssignable(assignable: boolean): void {
+    if (!assignable)
       throw new BadRequestError('Assignees must be active members of this workspace');
   }
 
-  private async requireProject(projectId: Types.ObjectId) {
-    const project = await this.projects.findById(projectId);
-    if (!project) throw new NotFoundError('Project not found');
-    if (project.status === 'archived')
-      throw new ForbiddenError('Archived projects cannot be modified');
-    return project;
+  private async notify(
+    task: TaskDocument,
+    actorId: Types.ObjectId,
+    type: NotificationType,
+    recipients: Types.ObjectId[] = task.assigneeIds,
+  ): Promise<void> {
+    await Promise.all(
+      recipients.map((userId) =>
+        notificationService.create({
+          userId,
+          workspaceId: task.workspaceId,
+          projectId: task.projectId,
+          taskId: task._id,
+          actorId,
+          type,
+          taskTitle: task.title,
+        }),
+      ),
+    );
+  }
+
+  private requireWriteRole(workspaceId: Types.ObjectId, userId: Types.ObjectId): Promise<void> {
+    return requireWorkspaceRole(
+      this.workspaces,
+      workspaceId,
+      userId,
+      taskWriteRoles,
+      'Task write access required',
+    );
   }
 
   private async requireBoardAccess(
@@ -440,24 +424,8 @@ export class TaskService {
   ): Promise<BoardDocument> {
     const board = await this.boards.findById(boardId);
     if (!board) throw new NotFoundError('Board not found');
-    await requireWorkspaceRole(
-      this.workspaces,
-      board.workspaceId,
-      userId,
-      taskWriteRoles,
-      'Task write access required',
-    );
+    await this.requireWriteRole(board.workspaceId, userId);
     return board;
-  }
-
-  private async requireColumnWriteAccess(
-    columnId: Types.ObjectId,
-    userId: Types.ObjectId,
-  ): Promise<{ board: BoardDocument; column: ColumnDocument }> {
-    const column = await this.columns.findById(columnId);
-    if (!column) throw new NotFoundError('Column not found');
-    const board = await this.requireBoardWriteAccess(column.boardId, userId);
-    return { board, column };
   }
 
   private async requireTaskAccess(
@@ -476,13 +444,7 @@ export class TaskService {
   ): Promise<TaskDocument> {
     const task = await this.tasks.findById(taskId);
     if (!task) throw new NotFoundError('Task not found');
-    await requireWorkspaceRole(
-      this.workspaces,
-      task.workspaceId,
-      userId,
-      taskWriteRoles,
-      'Task write access required',
-    );
+    await this.requireWriteRole(task.workspaceId, userId);
     return task;
   }
 
