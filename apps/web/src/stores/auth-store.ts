@@ -9,6 +9,8 @@ interface AuthState {
   accessToken: string | null;
   refreshToken: string | null;
   hydrated: boolean;
+  /** Someone chose to sign out here, so the session didn't just run out. */
+  signedOut: boolean;
   setSession: (payload: AuthPayload) => void;
   setUser: (user: AuthUser) => void;
   clearSession: () => void;
@@ -22,6 +24,7 @@ export const useAuthStore = create<AuthState>()(
       accessToken: null,
       refreshToken: null,
       hydrated: false,
+      signedOut: false,
       setSession: (payload) =>
         set({
           user: payload.user,

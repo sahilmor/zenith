@@ -155,7 +155,7 @@ test('signing out closes the board, and signing in opens it again', async ({ pag
   await expect(page.getByRole('textbox', { name: 'Add a card to Todo' })).toBeVisible();
   await page.goto('/dashboard/account');
   await page.getByRole('main').getByRole('button', { name: 'Sign out' }).click();
-  // The full load at the end, not the redirect before it: leaving in between breaks off this one.
+  // Without a "next" page, which would take whoever signs in after this to where Ada left.
   await page.waitForURL(/\/login$/);
   await page.goto(board.path);
   await expect(page).toHaveURL(/\/login\?next=/);
