@@ -48,7 +48,7 @@ const sections = [
     'Keeping and deleting',
     [
       'Your data stays while your account is active. You can delete cards and projects, and leave workspaces, at any time.',
-      'To delete your account, email [CONTACT EMAIL]. We remove it within [NUMBER] days.',
+      'To delete your account, email mor.sahil05.28@gmail.com, We remove it within 3 days.',
     ],
   ],
   [
@@ -57,14 +57,17 @@ const sections = [
       'If this page changes in a way that matters to you, we say so inside Zenith before the change takes effect.',
     ],
   ],
-  ['Contact', ['[COMPANY NAME], [POSTAL ADDRESS]. Questions about your data: [CONTACT EMAIL].']],
+  [
+    'Contact',
+    ['Zenith, Gohana, Haryana, 131301. Questions about your data: mor.sahil05.28@gmail.com'],
+  ],
 ] as const;
 
 export default function PrivacyPage() {
   return (
     <LegalPage
       title="Privacy."
-      intro="Last updated [DATE]. What Zenith keeps about you, why, and who can see it, in plain words."
+      intro="Last updated 2026-12-22. What Zenith keeps about you, why, and who can see it, in plain words."
       sections={sections}
     />
   );
