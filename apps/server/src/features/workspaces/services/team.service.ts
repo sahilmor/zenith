@@ -1,12 +1,15 @@
-import type { TeamSummary, WorkspaceRole } from '@pm/types';
+import type { TeamCard, TeamSummary, WorkspaceRole } from '@pm/types';
 import { Types } from 'mongoose';
 import { realtimeService } from '../../../sockets/realtime.service.js';
 import { BadRequestError, ConflictError, NotFoundError } from '../../../utils/app-error.js';
 import {
+  canSeeProject,
   requireWorkspaceMembership,
   requireWorkspaceRole,
 } from '../../../utils/workspace-access.js';
+import { ColumnModel, type Column } from '../../boards/models/column.model.js';
 import { ProjectModel } from '../../projects/models/project.model.js';
+import { TaskModel, type Task } from '../../tasks/models/task.model.js';
 import { TeamModel, teamNameCollation, type TeamDocument } from '../models/team.model.js';
 import { WorkspaceInvitationModel } from '../models/workspace-invitation.model.js';
 import { WorkspaceMemberModel } from '../models/workspace-member.model.js';
@@ -14,6 +17,9 @@ import { WorkspaceRepository } from '../repositories/workspace.repository.js';
 import type { CreateTeamInput, UpdateTeamInput } from '../validation/workspace.validation.js';
 
 const teamManagerRoles = new Set<WorkspaceRole>(['owner', 'admin']);
+
+// ponytail: goes by the column's name, as the board does (kanban-board.tsx).
+const doneColumn = /^(done|completed?)$/i;
 
 /** The teams with these ids, which all have to be in this workspace. */
 export const requireTeams = async (
@@ -40,6 +46,48 @@ export class TeamService {
       requireWorkspaceMembership(this.workspaces, workspaceId, userId),
     ]);
     return teams.map((team) => this.toSummary(team));
+  }
+
+  /** What is still to do in the team's projects, as far as this person may see those. */
+  public async listCards(
+    workspaceId: Types.ObjectId,
+    teamId: Types.ObjectId,
+    userId: Types.ObjectId,
+  ): Promise<TeamCard[]> {
+    const [membership, team, projects] = await Promise.all([
+      requireWorkspaceMembership(this.workspaces, workspaceId, userId),
+      TeamModel.exists({ _id: teamId, workspaceId }),
+      ProjectModel.find({ workspaceId, teamIds: teamId, status: 'active' }).exec(),
+    ]);
+    if (!team) throw new NotFoundError('Team not found');
+    const visible = projects.filter((project) => canSeeProject(membership, project));
+    if (visible.length === 0) return [];
+    // The column comes along with the card, so this is one trip to the database.
+    const cards = await TaskModel.aggregate<Task & { _id: Types.ObjectId; column: Column }>([
+      { $match: { projectId: { $in: visible.map((project) => project._id) }, archived: false } },
+      {
+        $lookup: {
+          from: ColumnModel.collection.name,
+          localField: 'columnId',
+          foreignField: '_id',
+          as: 'column',
+        },
+      },
+      { $unwind: '$column' },
+      { $match: { 'column.archived': false, 'column.name': { $not: doneColumn } } },
+      { $project: { description: 0 } },
+    ]);
+    return cards.map((card) => ({
+      id: card._id.toString(),
+      projectId: card.projectId.toString(),
+      number: card.number ?? null,
+      title: card.title,
+      priority: card.priority,
+      status: card.status,
+      assigneeIds: card.assigneeIds.map(String),
+      dueDate: card.dueDate?.toISOString() ?? null,
+      columnName: card.column.name,
+    }));
   }
 
   public async createTeam(

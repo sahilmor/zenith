@@ -155,6 +155,14 @@ export interface TaskSummary {
   readonly updatedAt: ISODateString;
 }
 
+/** An open card on a team's page, with the column it is in. */
+export interface TeamCard extends Pick<
+  TaskSummary,
+  'id' | 'projectId' | 'number' | 'title' | 'priority' | 'status' | 'assigneeIds' | 'dueDate'
+> {
+  readonly columnName: string;
+}
+
 export interface SubtaskSummary {
   readonly id: EntityId;
   readonly taskId: EntityId;
