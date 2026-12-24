@@ -1,4 +1,5 @@
 import type {
+  TeamCard,
   TeamSummary,
   WorkspaceInvitationSummary,
   WorkspaceInvitationPreview,
@@ -12,6 +13,7 @@ export type Workspace = WorkspaceSummary;
 export type WorkspaceMember = WorkspaceMemberSummary;
 export type WorkspaceInvitation = WorkspaceInvitationSummary;
 export type Team = TeamSummary;
+export type { TeamCard };
 export type InvitationPreview = WorkspaceInvitationPreview;
 
 export interface CreateWorkspaceInput {

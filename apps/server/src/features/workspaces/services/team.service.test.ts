@@ -3,7 +3,10 @@ import { MongoMemoryServer } from 'mongodb-memory-server';
 import mongoose from 'mongoose';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { EmailSender } from '../../../services/email.service.js';
+import { ColumnModel } from '../../boards/models/column.model.js';
 import { ProjectModel } from '../../projects/models/project.model.js';
+import { ProjectService } from '../../projects/services/project.service.js';
+import { TaskModel } from '../../tasks/models/task.model.js';
 import { UserModel, type UserDocument } from '../../users/models/user.model.js';
 import { WorkspaceMemberModel } from '../models/workspace-member.model.js';
 import { TeamService } from './team.service.js';
@@ -129,6 +132,66 @@ describe('TeamService', () => {
     expect(projects.map((project) => project.teamIds?.length ?? null)).toEqual([0, null]);
     expect(await teamsOf(bo)).toEqual([]);
     expect(await teams.listTeams(workspaceId, owner._id)).toEqual([]);
+  });
+
+  it("shows a team's open cards, and only from projects someone may see", async () => {
+    const { owner, bo, cy, workspaceId } = await setUp();
+    const team = await teams.createTeam(workspaceId, owner._id, {
+      name: 'Frontend',
+      memberIds: [bo.id],
+    });
+    const teamId = new mongoose.Types.ObjectId(team.id);
+    const makeBoard = async (key: string, teamIds: string[] | null) => {
+      const project = await new ProjectService().createProject(workspaceId, owner._id, {
+        name: `Project ${key}`,
+        key,
+        visibility: 'private',
+        teamIds,
+      });
+      const columns = await ColumnModel.find().sort({ _id: -1 }).limit(4);
+      const add = (title: string, columnName: string, more: object = {}) => {
+        const column = columns.find((item) => item.name === columnName);
+        if (!column) throw new Error(`No column ${columnName}`);
+        return TaskModel.create({
+          workspaceId,
+          projectId: project.id,
+          boardId: column.boardId,
+          columnId: column._id,
+          title,
+          order: 0,
+          reporterId: owner._id,
+          createdBy: owner._id,
+          ...more,
+        });
+      };
+      return { project, columns, add };
+    };
+    const website = await makeBoard('WEB', [team.id]);
+    await website.add('Fix the menu', 'Todo', { assigneeIds: [bo._id], number: 3 });
+    await website.add('Shipped', 'Done');
+    await website.add('Thrown away', 'Todo', { archived: true });
+    await website.add('In a column that is gone', 'Review');
+    await ColumnModel.updateOne(
+      { _id: website.columns.find((item) => item.name === 'Review')?._id },
+      { archived: true },
+    );
+    await (await makeBoard('ALL', null)).add('For everyone', 'Todo');
+    const old = await makeBoard('OLD', [team.id]);
+    await old.add('Long ago', 'Todo');
+    await ProjectModel.updateOne({ _id: old.project.id }, { status: 'archived' });
+
+    const seen = await teams.listCards(workspaceId, teamId, bo._id);
+    expect(seen).toMatchObject([
+      { title: 'Fix the menu', number: 3, columnName: 'Todo', assigneeIds: [bo.id], dueDate: null },
+    ]);
+    expect(await teams.listCards(workspaceId, teamId, owner._id)).toEqual(seen);
+    // Cy is in the workspace, but not in the team.
+    expect(await teams.listCards(workspaceId, teamId, cy._id)).toEqual([]);
+    const other = await setUpOther();
+    await expect(teams.listCards(workspaceId, teamId, other.owner._id)).rejects.toThrow('denied');
+    await expect(teams.listCards(other.workspaceId, teamId, other.owner._id)).rejects.toThrow(
+      'Team not found',
+    );
   });
 
   it('puts someone in the teams they were invited to', async () => {

@@ -11,9 +11,7 @@ import { Button } from '@/components/ui/button';
 import { controlClass } from '@/components/ui/input';
 import { sectionTitleClass, tableClass, tdClass, thClass } from '@/components/ui/table';
 import { Tag } from '@/components/ui/tag';
-import { useProjects } from '@/features/projects/api/project-hooks';
 import {
-  useDeleteTeam,
   useInvitations,
   useInviteMember,
   useMembers,
@@ -24,9 +22,7 @@ import {
   useWorkspaces,
 } from '@/features/workspaces/api/workspace-hooks';
 import { InviteMemberDialog } from '@/features/workspaces/components/invite-member-dialog';
-import { TeamDialog } from '@/features/workspaces/components/team-dialog';
 import { TeamTags } from '@/features/workspaces/components/team-tags';
-import type { Team } from '@/features/workspaces/types';
 import { roleSummary } from '@/features/workspaces/roles';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth-store';
@@ -44,9 +40,6 @@ export default function WorkspaceMembersPage() {
   const updateRole = useUpdateMemberRole(workspaceId);
   const removeMember = useRemoveMember(workspaceId);
   const teams = useTeams(workspaceId);
-  const projects = useProjects(workspaceId).data ?? [];
-  const deleteTeam = useDeleteTeam(workspaceId);
-  const [editing, setEditing] = useState<Team | 'new' | null>(null);
   const resend = useInviteMember(workspaceId);
 
   const myUserId = useAuthStore((state) => state.user?.id);
@@ -65,16 +58,6 @@ export default function WorkspaceMembersPage() {
   const remove = (memberId: string, name: string) => {
     if (window.confirm(`Remove ${name} from this workspace? They lose access to every board.`))
       removeMember.mutate(memberId);
-  };
-
-  const projectsOf = (team: Team) =>
-    projects.filter((project) => project.teamIds?.includes(team.id));
-  const removeTeam = (team: Team) => {
-    const only = projectsOf(team).filter((project) => project.teamIds?.length === 1);
-    const warning = only.length
-      ? ` Only owners and admins will still see ${only.map((project) => project.name).join(', ')}.`
-      : '';
-    if (window.confirm(`Delete the team ${team.name}?${warning}`)) deleteTeam.mutate(team.id);
   };
 
   return (
@@ -201,101 +184,6 @@ export default function WorkspaceMembersPage() {
               </div>
             )}
           </section>
-          {canManage || teams.data?.length ? (
-            <section>
-              <h2 className={sectionTitleClass}>
-                Teams{teams.data ? ` ${teams.data.length}` : ''}
-              </h2>
-              {teams.isError ? (
-                <ErrorState
-                  title="Unable to load teams"
-                  description="Please refresh and try again."
-                />
-              ) : teams.data?.length ? (
-                <div className="app-scrollbar overflow-x-auto">
-                  <table className={tableClass}>
-                    <thead>
-                      <tr>
-                        <th scope="col" className={cn(thClass, 'w-[40%]')}>
-                          Team
-                        </th>
-                        <th scope="col" className={thClass}>
-                          People
-                        </th>
-                        <th scope="col" className={thClass}>
-                          Projects
-                        </th>
-                        <th scope="col" className={thClass}>
-                          <span className="sr-only">Actions</span>
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {teams.data.map((team) => {
-                        const people = (members.data ?? []).filter((member) =>
-                          member.teamIds.includes(team.id),
-                        );
-                        return (
-                          <tr key={team.id}>
-                            <td className={cn(tdClass, 'font-semibold')}>{team.name}</td>
-                            <td className={tdClass}>
-                              <span className="flex items-center gap-2">
-                                <span className="flex gap-0.5">
-                                  {people.slice(0, 4).map((member) => (
-                                    <Avatar
-                                      key={member.id}
-                                      name={member.user?.name}
-                                      src={member.user?.avatar}
-                                      className="size-7 text-[10px]"
-                                    />
-                                  ))}
-                                </span>
-                                {people.length}
-                              </span>
-                            </td>
-                            <td className={tdClass}>{projectsOf(team).length}</td>
-                            <td className={cn(tdClass, 'whitespace-nowrap pr-0 text-right')}>
-                              {canManage ? (
-                                <>
-                                  <Button
-                                    variant="quiet"
-                                    size="sm"
-                                    aria-label={`Edit ${team.name}`}
-                                    onClick={() => setEditing(team)}
-                                  >
-                                    Edit
-                                  </Button>
-                                  <Button
-                                    variant="quiet"
-                                    size="sm"
-                                    aria-label={`Delete ${team.name}`}
-                                    className="ml-4 text-danger"
-                                    onClick={() => removeTeam(team)}
-                                  >
-                                    Delete
-                                  </Button>
-                                </>
-                              ) : null}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              ) : teams.isSuccess ? (
-                <p className="text-[15px] text-muted">
-                  No teams yet. Make one, such as Frontend or Marketing, to share a project with
-                  only those people.
-                </p>
-              ) : null}
-              {canManage && teams.isSuccess ? (
-                <Button variant="outline" className="mt-4" onClick={() => setEditing('new')}>
-                  New team
-                </Button>
-              ) : null}
-            </section>
-          ) : null}
           {canManage ? (
             <section>
               <h2 className={sectionTitleClass}>Invites {openInvites.length}</h2>
@@ -385,14 +273,6 @@ export default function WorkspaceMembersPage() {
           </dl>
         </aside>
       </div>
-      {editing ? (
-        <TeamDialog
-          team={editing === 'new' ? null : editing}
-          workspaceId={workspaceId}
-          members={members.data ?? []}
-          onClose={() => setEditing(null)}
-        />
-      ) : null}
       <InviteMemberDialog
         open={inviteOpen && verified}
         workspaceId={workspaceId}

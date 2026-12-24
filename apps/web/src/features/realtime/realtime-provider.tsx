@@ -67,8 +67,11 @@ export function RealtimeProvider({ children }: Readonly<{ children: ReactNode }>
       void queryClient.invalidateQueries({ queryKey: ['notifications'] });
     });
     nextSocket.on('realtime:event', (payload: RealtimeMutationPayload) => {
-      if (payload.actorId === userId) return;
       const { resource, workspaceId: eventWorkspaceId, projectId, boardId, taskId } = payload;
+      // Also for what this person did: nothing else tells a team's page in another tab of theirs.
+      if (resource === 'task' || resource === 'column' || resource === 'project')
+        void queryClient.invalidateQueries({ queryKey: workspaceKeys.teamCards() });
+      if (payload.actorId === userId) return;
       // Teams changed, or (with no project named) what this person may see has. So forget what isn't
       // on the screen, which may be of a project they lost, and look at the rest again.
       if (resource === 'team' || (resource === 'project' && !projectId)) {

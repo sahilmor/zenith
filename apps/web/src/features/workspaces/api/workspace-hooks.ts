@@ -7,6 +7,7 @@ import type {
   InvitationPreview,
   InviteMemberInput,
   Team,
+  TeamCard,
   TeamInput,
   UpdateMemberRoleInput,
   UpdateWorkspaceInput,
@@ -23,6 +24,8 @@ export const workspaceKeys = {
   invitations: (workspaceId: string | null | undefined) =>
     ['workspaces', workspaceId, 'invitations'] as const,
   teams: (workspaceId: string | null | undefined) => ['workspaces', workspaceId, 'teams'] as const,
+  /** Without a team: the cards of every team, to look at them again. */
+  teamCards: (teamId?: string) => ['team-cards', ...(teamId ? [teamId] : [])] as const,
   invitationPreview: (token: string | null | undefined) =>
     ['workspaces', 'invitations', token] as const,
 };
@@ -201,6 +204,16 @@ export function useTeams(workspaceId: string | null | undefined) {
     queryKey: workspaceKeys.teams(workspaceId),
     queryFn: () => apiRequest<Team[]>(`/api/workspaces/${workspaceId}/teams`),
     enabled: Boolean(workspaceId),
+  });
+}
+
+export function useTeamCards(workspaceId: string | null | undefined, teamId: string) {
+  return useQuery({
+    queryKey: workspaceKeys.teamCards(teamId),
+    queryFn: () => apiRequest<TeamCard[]>(`/api/workspaces/${workspaceId}/teams/${teamId}/cards`),
+    enabled: Boolean(workspaceId),
+    // Cards change on the boards, so look again on every visit.
+    staleTime: 0,
   });
 }
 

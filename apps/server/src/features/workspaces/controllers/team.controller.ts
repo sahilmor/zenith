@@ -14,6 +14,15 @@ export const listTeams: RequestHandler = asyncHandler(async (request, response) 
   sendSuccess(response, 200, 'Teams retrieved', teams);
 });
 
+export const listTeamCards: RequestHandler = asyncHandler(async (request, response) => {
+  const cards = await teamService.listCards(
+    paramObjectId(request.params.workspaceId),
+    paramObjectId(request.params.teamId),
+    requireUserId(request),
+  );
+  sendSuccess(response, 200, 'Team cards retrieved', cards);
+});
+
 export const createTeam: RequestHandler = asyncHandler(async (request, response) => {
   const team = await teamService.createTeam(
     paramObjectId(request.params.workspaceId),

@@ -18,7 +18,13 @@ import {
   updateMemberRole,
   updateWorkspace,
 } from '../controllers/workspace.controller.js';
-import { createTeam, deleteTeam, listTeams, updateTeam } from '../controllers/team.controller.js';
+import {
+  createTeam,
+  deleteTeam,
+  listTeamCards,
+  listTeams,
+  updateTeam,
+} from '../controllers/team.controller.js';
 import {
   acceptInvitationSchema,
   createTeamSchema,
@@ -98,5 +104,6 @@ workspaceRouter.delete(
 workspaceRouter.get('/:workspaceId/teams', validate(workspaceParamsSchema), listTeams);
 workspaceRouter.post('/:workspaceId/teams', validate(createTeamSchema), createTeam);
 workspaceRouter.patch('/:workspaceId/teams/:teamId', validate(updateTeamSchema), updateTeam);
+workspaceRouter.get('/:workspaceId/teams/:teamId/cards', validate(teamParamsSchema), listTeamCards);
 workspaceRouter.delete('/:workspaceId/teams/:teamId', validate(teamParamsSchema), deleteTeam);
 workspaceRouter.post('/:workspaceId/leave', validate(workspaceParamsSchema), leaveWorkspace);
