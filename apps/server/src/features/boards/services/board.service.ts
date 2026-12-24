@@ -124,10 +124,12 @@ export class BoardService {
     input: UpdateColumnInput,
   ): Promise<ColumnSummary> {
     const { board, column } = await this.requireColumnWriteAccess(columnId, userId);
-    // A new name can make a column a done one, but renaming "Done" to "Shipped" keeps it one.
+    // A new name can make a column a done one, but renaming "Done" to "Shipped" keeps it one. A
+    // column that was called "Done" already and was set to not done stays that way.
+    const soundsDone = (name: string) => isDoneColumn({ done: null, name });
     const done =
       input.done ??
-      (isDoneColumn(column) || isDoneColumn({ done: null, name: input.name ?? column.name }));
+      (isDoneColumn(column) || (!soundsDone(column.name) && soundsDone(input.name ?? column.name)));
     const updated = await this.columns.update(columnId, { ...input, done });
     if (!updated) throw new NotFoundError('Column not found');
     const summary = this.toColumnSummary(updated);
