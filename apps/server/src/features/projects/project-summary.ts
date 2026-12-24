@@ -12,6 +12,7 @@ export const toProjectSummary = (project: ProjectDocument): ProjectSummary => {
     color: project.color ?? null,
     coverImage: project.coverImage ?? null,
     visibility: project.visibility as ProjectVisibility,
+    teamIds: project.teamIds?.map(String) ?? null,
     status: project.status as ProjectStatus,
     ownerId: project.ownerId.toString(),
     createdBy: project.createdBy.toString(),

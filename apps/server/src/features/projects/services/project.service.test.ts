@@ -8,7 +8,11 @@ import { BoardModel } from '../../boards/models/board.model.js';
 import { ColumnModel } from '../../boards/models/column.model.js';
 import { SubtaskModel } from '../../tasks/models/subtask.model.js';
 import { TaskModel } from '../../tasks/models/task.model.js';
+import { NotificationModel } from '../../notifications/models/notification.model.js';
+import { notificationService } from '../../notifications/services/notification.service.js';
+import { TaskCollaborationService } from '../../tasks/services/task-collaboration.service.js';
 import { TaskService } from '../../tasks/services/task.service.js';
+import { TeamService } from '../../workspaces/services/team.service.js';
 import { ProjectModel } from '../models/project.model.js';
 import { ProjectService } from './project.service.js';
 
@@ -194,5 +198,90 @@ describe('ProjectService', () => {
     expect(await ColumnModel.countDocuments()).toBe(4);
     expect(await TaskModel.countDocuments()).toBe(1);
     expect(await SubtaskModel.countDocuments()).toBe(1);
+  });
+
+  it('keeps a project inside its teams: lists, assignees, mentions and notifications', async () => {
+    const owner = await createUser('owner@example.com', 'Ada');
+    const [bo, cy] = [
+      await createUser('bo@example.com', 'Bo'),
+      await createUser('cy@example.com', 'Cy'),
+    ];
+    const workspace = await new WorkspaceService().createWorkspace(owner._id, {
+      name: 'Acme',
+      visibility: 'private',
+    });
+    const workspaceId = new mongoose.Types.ObjectId(workspace.id);
+    await WorkspaceMemberModel.create(
+      [bo, cy].map((user) => ({
+        workspaceId,
+        userId: user._id,
+        role: 'manager' as const,
+        status: 'active' as const,
+      })),
+    );
+    const createTeam = (name: string, memberIds: string[]) =>
+      new TeamService().createTeam(workspaceId, owner._id, { name, memberIds });
+    const [core, other] = [await createTeam('Core', [bo.id]), await createTeam('Other', [cy.id])];
+    const projects = new ProjectService();
+    const input = { name: 'Secret', key: 'SEC', visibility: 'private' as const };
+
+    // A manager can't hide a project from themselves, nor share it with a team from elsewhere.
+    await expect(
+      projects.createProject(workspaceId, bo._id, { ...input, teamIds: [other.id] }),
+    ).rejects.toThrow('at least one team you are in');
+    await expect(
+      projects.createProject(workspaceId, bo._id, { ...input, teamIds: [workspace.id] }),
+    ).rejects.toThrow('Team not found');
+    const project = await projects.createProject(workspaceId, bo._id, {
+      ...input,
+      teamIds: [core.id],
+    });
+    const projectId = new mongoose.Types.ObjectId(project.id);
+    const sees = async (user: UserDocument) =>
+      (await projects.listProjects(workspaceId, user._id)).map((item) => item.name);
+    expect([await sees(owner), await sees(bo), await sees(cy)]).toEqual([
+      ['Secret'],
+      ['Secret'],
+      [],
+    ]);
+    const told = async (user: UserDocument) =>
+      (await notificationService.list(user._id, { page: 1, limit: 20 })).items.map(
+        (item) => item.type,
+      );
+    expect([await told(owner), await told(cy)]).toEqual([['project_created'], []]);
+
+    const column = await ColumnModel.findOne().sort({ order: 1 });
+    if (!column) throw new Error('Expected default column');
+    const card = { title: 'Plan', priority: 'medium', status: 'open', labels: [] } as const;
+    const tasks = new TaskService();
+    const create = (assigneeIds: string[]) =>
+      tasks.createTask(column._id, bo._id, { ...card, labels: [], assigneeIds });
+    await expect(create([cy.id])).rejects.toThrow('members who can see this project');
+    const task = await create([owner.id]);
+    const taskId = new mongoose.Types.ObjectId(task.id);
+    await expect(tasks.updateTask(taskId, bo._id, { assigneeIds: [cy.id] })).rejects.toThrow(
+      'members who can see this project',
+    );
+    const comment = await new TaskCollaborationService().createComment(taskId, bo._id, {
+      content: '@Cy and @Ada have a look',
+    });
+    expect(comment.mentionedUserIds).toEqual([owner.id]);
+
+    // Opened up, Cy hears of it. Closed again, it is as if it was never there.
+    await projects.updateProject(projectId, owner._id, { teamIds: null });
+    await tasks.updateTask(taskId, bo._id, { assigneeIds: [cy.id] });
+    expect([await sees(cy), await told(cy)]).toEqual([['Secret'], ['task_assigned']]);
+    await projects.updateProject(projectId, owner._id, { teamIds: [core.id] });
+    expect([await sees(cy), await told(cy)]).toEqual([[], []]);
+    expect(await notificationService.unreadCount(cy._id)).toEqual({ count: 0 });
+    // Not with an id they kept, either.
+    const kept = await NotificationModel.findOne({ userId: cy._id });
+    if (!kept) throw new Error('Expected a notification');
+    await expect(notificationService.markRead(cy._id, kept._id)).rejects.toThrow('not found');
+    await expect(notificationService.deleteOne(cy._id, kept._id)).rejects.toThrow('not found');
+    expect(await notificationService.markAllRead(cy._id)).toEqual({ updated: 0 });
+    // A card they still hold can be edited by the team, without telling them.
+    await tasks.archiveTask(taskId, bo._id);
+    expect(await NotificationModel.countDocuments({ userId: cy._id })).toBe(1);
   });
 });

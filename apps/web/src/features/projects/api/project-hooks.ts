@@ -1,7 +1,9 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMembers } from '@/features/workspaces/api/workspace-hooks';
 import { apiRequest } from '@/lib/api/client';
+import { canSeeProject } from '../access';
 import type { CreateProjectInput, Project, UpdateProjectInput } from '../types';
 
 export const projectKeys = {
@@ -24,6 +26,17 @@ export function useProject(projectId: string | null | undefined, enabled = true)
     queryFn: () => apiRequest<Project>(`/api/projects/${projectId}`),
     enabled: enabled && Boolean(projectId),
   });
+}
+
+/** The people who can open a project: who you can assign, mention and filter by. */
+export function useProjectPeople(projectId: string | null | undefined) {
+  const project = useProject(projectId).data;
+  const members = useMembers(project?.workspaceId);
+  return project
+    ? (members.data ?? []).filter(
+        (member) => member.status === 'active' && canSeeProject(member, project),
+      )
+    : [];
 }
 
 export function useCreateProject(workspaceId: string | null | undefined) {

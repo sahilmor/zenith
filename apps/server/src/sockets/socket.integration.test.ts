@@ -13,6 +13,7 @@ import { BoardService } from '../features/boards/services/board.service.js';
 import { ProjectService } from '../features/projects/services/project.service.js';
 import { TaskService } from '../features/tasks/services/task.service.js';
 import { UserModel, type UserDocument } from '../features/users/models/user.model.js';
+import { TeamService } from '../features/workspaces/services/team.service.js';
 import { WorkspaceService } from '../features/workspaces/services/workspace.service.js';
 import { initializeSocketServer } from './index.js';
 import { realtimeService } from './realtime.service.js';
@@ -274,6 +275,99 @@ describe('realtime socket server', () => {
     await notified;
 
     expect(received).toEqual(['removed']);
+    client.close();
+  });
+
+  it('sends what happens in a project only to the people who may see it, from the moment they may', async () => {
+    await startSocketServer();
+    const owner = await createUser('owner@example.com');
+    const bo = await createUser('bo@example.com', 'Bo');
+    const { workspace, task } = await createTaskFixture(owner);
+    const workspaceId = new mongoose.Types.ObjectId(workspace.id);
+    const projectId = new mongoose.Types.ObjectId(task.projectId);
+    const taskId = new mongoose.Types.ObjectId(task.id);
+    await WorkspaceMemberModel.create({
+      workspaceId,
+      userId: bo._id,
+      role: 'member',
+      status: 'active',
+    });
+    const teams = new TeamService();
+    const team = await teams.createTeam(workspaceId, owner._id, { name: 'Core', memberIds: [] });
+    const teamId = new mongoose.Types.ObjectId(team.id);
+    const edit = () => new TaskService().updateTask(taskId, owner._id, { priority: 'high' });
+
+    const client = await connectClient(accessToken(bo));
+    const ownerClient = await connectClient(accessToken(owner));
+    const join = (scope: string, id: string) => emitWithAck(client, 'room:join', { scope, id });
+    await join('workspace', workspace.id);
+    await join('board', task.boardId);
+    await join('task', task.id);
+    await emitWithAck(ownerClient, 'room:join', { scope: 'board', id: task.boardId });
+
+    let heard: { resource: string; taskId?: string; projectId?: string }[] = [];
+    let cardOpenBy = -1;
+    client.on('realtime:event', (event) => heard.push(event));
+    ownerClient.on('presence:snapshot', (event: { roomId: string; users: unknown[] }) => {
+      if (event.roomId === task.id) cardOpenBy = event.users.length;
+    });
+    // Their own notifications arrive after anything sent before them.
+    const heardSoFar = async () => {
+      const notified = waitForEvent(client, 'notification:event');
+      realtimeService.emitNotification({ userId: bo.id } as NotificationSummary);
+      await notified;
+      const events = heard;
+      heard = [];
+      return events;
+    };
+
+    await edit();
+    expect(await heardSoFar()).toMatchObject([{ resource: 'task', taskId: task.id }]);
+
+    await new ProjectService().updateProject(projectId, owner._id, { teamIds: [team.id] });
+    await edit();
+    // Only told to look again. Nothing says which project it was.
+    const lost = await heardSoFar();
+    expect(lost).toMatchObject([{ resource: 'project' }]);
+    expect(lost[0]).not.toHaveProperty('projectId');
+    await expect.poll(() => cardOpenBy).toBe(0);
+    for (const [scope, id] of [
+      ['project', task.projectId],
+      ['board', task.boardId],
+      ['task', task.id],
+    ] as const)
+      expect(await join(scope, id)).toMatchObject({ ok: false });
+    heard = [];
+
+    await teams.updateTeam(workspaceId, teamId, owner._id, { memberIds: [bo.id] });
+    await edit();
+    expect((await heardSoFar()).map((event) => event.resource)).toEqual([
+      'team',
+      'project',
+      'task',
+    ]);
+
+    await teams.deleteTeam(workspaceId, teamId, owner._id);
+    await edit();
+    expect((await heardSoFar()).map((event) => event.resource)).toEqual(['team', 'project']);
+    client.close();
+    ownerClient.close();
+  });
+
+  it('stops sending a workspace to someone who switched to another one', async () => {
+    await startSocketServer();
+    const owner = await createUser('owner@example.com');
+    const { workspace, task } = await createTaskFixture(owner);
+    const client = await connectClient(accessToken(owner));
+    await emitWithAck(client, 'room:join', { scope: 'workspace', id: workspace.id });
+    await emitWithAck(client, 'room:leave', { scope: 'workspace', id: workspace.id });
+    const received: string[] = [];
+    client.on('realtime:event', (event: { action: string }) => received.push(event.action));
+    await new TaskService().archiveTask(new mongoose.Types.ObjectId(task.id), owner._id);
+    const notified = waitForEvent(client, 'notification:event');
+    realtimeService.emitNotification({ userId: owner.id } as NotificationSummary);
+    await notified;
+    expect(received).toEqual([]);
     client.close();
   });
 });

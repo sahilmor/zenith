@@ -26,17 +26,23 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
   const pathname = usePathname();
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { accessToken, hydrated } = useAuthStore();
+  const { accessToken, hydrated, signedOut } = useAuthStore();
 
   useEffect(() => {
     if (!hydrated) return;
+    if (signedOut) {
+      // A full load, so nothing of this account stays in memory and no "next" page is kept. Only
+      // here: with a second redirect next to it, Safari sometimes cancelled this one.
+      window.location.replace('/login');
+      return;
+    }
     if (!accessToken && !publicRoutes.has(pathname)) {
       const here = `${window.location.pathname}${window.location.search}`;
       router.replace(`/login?next=${encodeURIComponent(here)}`);
     }
     if (accessToken && (pathname === '/login' || pathname === '/signup'))
       router.replace(safeNextPath(new URLSearchParams(window.location.search).get('next')));
-  }, [accessToken, hydrated, pathname, router]);
+  }, [accessToken, hydrated, pathname, router, signedOut]);
 
   // Nothing from one account may show up for the next person to sign in on this browser.
   useEffect(() => {

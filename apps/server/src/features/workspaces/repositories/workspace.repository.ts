@@ -48,6 +48,7 @@ export class WorkspaceRepository {
     workspaceId: Types.ObjectId;
     userId: Types.ObjectId;
     role: WorkspaceRole;
+    teamIds?: Types.ObjectId[];
     invitedBy?: Types.ObjectId | null;
   }): Promise<WorkspaceMemberDocument> {
     return WorkspaceMemberModel.findOneAndUpdate(
@@ -59,6 +60,7 @@ export class WorkspaceRepository {
           invitedBy: input.invitedBy ?? null,
           joinedAt: new Date(),
         },
+        $addToSet: { teamIds: { $each: input.teamIds ?? [] } },
       },
       { new: true, upsert: true, setDefaultsOnInsert: true },
     ).exec() as Promise<WorkspaceMemberDocument>;
@@ -74,17 +76,17 @@ export class WorkspaceRepository {
     }).exec() as Promise<WorkspaceMemberDocument | null>;
   }
 
-  /** Returns the subset of `userIds` that are active members of the workspace. */
-  public async filterActiveMemberIds(
+  /** The active members among `userIds`, or all of them without it. */
+  public async findActiveMembers(
     workspaceId: Types.ObjectId,
-    userIds: Types.ObjectId[],
-  ): Promise<Types.ObjectId[]> {
-    if (userIds.length === 0) return [];
-    return WorkspaceMemberModel.distinct('userId', {
+    userIds?: readonly Types.ObjectId[],
+  ): Promise<WorkspaceMemberDocument[]> {
+    if (userIds?.length === 0) return [];
+    return WorkspaceMemberModel.find({
       workspaceId,
-      userId: { $in: userIds },
       status: 'active',
-    }).exec() as Promise<Types.ObjectId[]>;
+      ...(userIds ? { userId: { $in: userIds } } : {}),
+    }).exec() as Promise<WorkspaceMemberDocument[]>;
   }
 
   public async findMemberById(memberId: Types.ObjectId): Promise<WorkspaceMemberDocument | null> {
@@ -142,6 +144,7 @@ export class WorkspaceRepository {
     email: string;
     token: string;
     role: WorkspaceRole;
+    teamIds: Types.ObjectId[];
     invitedBy: Types.ObjectId;
     expiresAt: Date;
   }) {

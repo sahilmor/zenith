@@ -1,32 +1,13 @@
 import { createLimiter } from '../middleware/security.middleware.js';
 import { connectionManager } from './connection-manager.js';
-import { boardRoom, roomName, userRoom } from './rooms.js';
+import { audienceRoom, roomName, userRoom } from './rooms.js';
 import { SocketAuthorizationService } from './authorization.service.js';
+import { realtimeService } from './realtime.service.js';
 import type { AuthenticatedSocket, JoinRoomPayload, LeaveRoomPayload } from './socket.types.js';
 
 const authorization = new SocketAuthorizationService();
 // Joining a room reads the database several times. A busy tab joins a few dozen a minute.
 const joinLimit = createLimiter(300, 60_000);
-
-// Who has a card open is also told to its board, so the board can show it on the card.
-// ponytail: in-memory, like connectionManager; move both to Redis if the server ever scales out.
-const boardOfTaskRoom = new Map<string, string>();
-
-const emitPresenceSnapshot = (socket: AuthenticatedSocket, room: string): void => {
-  const snapshot = connectionManager.snapshot(room);
-  if (!snapshot) return;
-  const board = boardOfTaskRoom.get(room);
-  socket.nsp.to(board ? [room, board] : room).emit('presence:snapshot', snapshot);
-  if (board && snapshot.users.length === 0) boardOfTaskRoom.delete(room);
-};
-
-// Someone opening a board late still sees the cards that are already open.
-const sendOpenCards = (socket: AuthenticatedSocket, board: string): void => {
-  boardOfTaskRoom.forEach((taskBoard, taskRoom) => {
-    const snapshot = taskBoard === board ? connectionManager.snapshot(taskRoom) : null;
-    if (snapshot) socket.emit('presence:snapshot', snapshot);
-  });
-};
 
 const isValidRoomPayload = (
   payload: JoinRoomPayload | LeaveRoomPayload,
@@ -52,25 +33,24 @@ export const registerSocketHandlers = (socket: AuthenticatedSocket): void => {
         return;
       }
 
-      const [allowed, workspaceId, taskBoardId] = await Promise.all([
-        authorization.canAccessRoom(payload.scope, payload.id, socket.data.user._id),
-        authorization.getWorkspaceIdForRoom(payload.scope, payload.id),
-        payload.scope === 'task' ? authorization.getTaskBoardId(payload.id) : null,
-      ]);
-      if (!allowed) {
+      const { scope, id } = payload;
+      const place = await authorization.authorize(scope, id, socket.data.user._id);
+      if (!place) {
         ack?.({ ok: false, message: 'Room access denied' });
         socket.emit('error', { message: 'Room access denied' });
         return;
       }
 
-      const room = roomName(payload.scope, payload.id);
-      const joined = connectionManager.join(socket, room);
-      if (joined) await socket.join(room);
-      socket.data.joinedRooms.add(room);
-      if (workspaceId) socket.data.roomWorkspaceIds.set(room, workspaceId.toString());
-      if (taskBoardId) boardOfTaskRoom.set(room, boardRoom(taskBoardId.toString()));
-      emitPresenceSnapshot(socket, room);
-      if (payload.scope === 'board') sendOpenCards(socket, room);
+      const room = roomName(scope, id);
+      const workspaceId = place.workspaceId.toString();
+      connectionManager.join(socket, room);
+      void socket.join(room);
+      socket.data.rooms.set(room, { workspaceId, projectId: place.projectId?.toString() ?? null });
+      if (place.boardId) realtimeService.linkCardToBoard(id, place.boardId.toString());
+      realtimeService.announcePresence(room);
+      if (scope === 'board') realtimeService.sendOpenCards(socket, id);
+      if (scope === 'workspace')
+        await realtimeService.syncAccess(workspaceId, socket.data.user.id, socket.id);
       ack?.({ ok: true });
     })().catch(() => ack?.({ ok: false, message: 'Unable to join room' }));
   });
@@ -81,17 +61,17 @@ export const registerSocketHandlers = (socket: AuthenticatedSocket): void => {
       return;
     }
 
-    const room = roomName(payload.scope, payload.id);
-    const left = connectionManager.leave(socket, room);
-    if (left) void socket.leave(room);
-    socket.data.joinedRooms.delete(room);
-    socket.data.roomWorkspaceIds.delete(room);
-    emitPresenceSnapshot(socket, room);
+    const { scope, id } = payload;
+    realtimeService.leave(socket, roomName(scope, id));
+    // The rooms the server put them in when they opened this workspace.
+    if (scope === 'workspace')
+      for (const [room, place] of [...socket.data.rooms])
+        if (place.workspaceId === id && place.projectId && room === audienceRoom(place.projectId))
+          realtimeService.leave(socket, room);
     ack?.({ ok: true });
   });
 
   socket.on('disconnect', () => {
-    const rooms = connectionManager.disconnect(socket);
-    rooms.forEach((room) => emitPresenceSnapshot(socket, room));
+    connectionManager.disconnect(socket).forEach((room) => realtimeService.announcePresence(room));
   });
 };

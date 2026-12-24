@@ -154,7 +154,7 @@ describe('Task and Subtask module', () => {
         labels: [],
         assigneeIds: [outsider.id],
       }),
-    ).rejects.toThrow('active members');
+    ).rejects.toThrow('members who can see this project');
 
     const task = await service.createTask(firstColumn._id, owner._id, {
       ...base,
@@ -171,7 +171,7 @@ describe('Task and Subtask module', () => {
     const taskId = new mongoose.Types.ObjectId(task.id);
     await expect(
       service.updateTask(taskId, owner._id, { assigneeIds: [teammate.id, outsider.id] }),
-    ).rejects.toThrow('active members');
+    ).rejects.toThrow('members who can see this project');
 
     // A task still assigned to someone who left the workspace must stay editable.
     await membership.deleteOne();

@@ -18,13 +18,17 @@ import {
   updateMemberRole,
   updateWorkspace,
 } from '../controllers/workspace.controller.js';
+import { createTeam, deleteTeam, listTeams, updateTeam } from '../controllers/team.controller.js';
 import {
   acceptInvitationSchema,
+  createTeamSchema,
   createWorkspaceSchema,
   inviteMemberSchema,
   invitationTokenParamsSchema,
   memberParamsSchema,
+  teamParamsSchema,
   updateMemberRoleSchema,
+  updateTeamSchema,
   updateWorkspaceSchema,
   workspaceParamsSchema,
 } from '../validation/workspace.validation.js';
@@ -91,4 +95,8 @@ workspaceRouter.delete(
   requireWorkspaceRole(['owner', 'admin']),
   removeMember,
 );
+workspaceRouter.get('/:workspaceId/teams', validate(workspaceParamsSchema), listTeams);
+workspaceRouter.post('/:workspaceId/teams', validate(createTeamSchema), createTeam);
+workspaceRouter.patch('/:workspaceId/teams/:teamId', validate(updateTeamSchema), updateTeam);
+workspaceRouter.delete('/:workspaceId/teams/:teamId', validate(teamParamsSchema), deleteTeam);
 workspaceRouter.post('/:workspaceId/leave', validate(workspaceParamsSchema), leaveWorkspace);

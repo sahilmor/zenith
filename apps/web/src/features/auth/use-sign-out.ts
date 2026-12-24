@@ -5,7 +5,6 @@ import { apiRequest } from '@/lib/api/client';
 import { useAuthStore } from '@/stores/auth-store';
 
 export function useSignOut() {
-  const clearSession = useAuthStore((state) => state.clearSession);
   return useMutation({
     mutationKey: ['sign-out'],
     meta: {
@@ -19,10 +18,13 @@ export function useSignOut() {
         body: { refreshToken: useAuthStore.getState().refreshToken },
         skipAuthRefresh: true,
       }),
-    onSettled: () => {
-      clearSession();
-      // A full load, so nothing of this account stays in memory and no "next" page is kept.
-      window.location.replace('/login');
-    },
+    // AuthProvider then goes to the sign in page.
+    onSettled: () =>
+      useAuthStore.setState({
+        user: null,
+        accessToken: null,
+        refreshToken: null,
+        signedOut: true,
+      }),
   });
 }

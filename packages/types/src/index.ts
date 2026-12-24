@@ -47,6 +47,7 @@ export interface WorkspaceMemberSummary {
   readonly userId: EntityId;
   readonly role: WorkspaceRole;
   readonly status: WorkspaceMemberStatus;
+  readonly teamIds: EntityId[];
   readonly invitedBy?: EntityId | null;
   readonly joinedAt?: ISODateString | null;
   readonly createdAt: ISODateString;
@@ -54,11 +55,22 @@ export interface WorkspaceMemberSummary {
   readonly user?: WorkspaceMemberUser;
 }
 
+/** Who is in it is on each member, as `teamIds`. */
+export interface TeamSummary {
+  readonly id: EntityId;
+  readonly workspaceId: EntityId;
+  readonly name: string;
+  readonly createdAt: ISODateString;
+  readonly updatedAt: ISODateString;
+}
+
 export interface WorkspaceInvitationSummary {
   readonly id: EntityId;
   readonly workspaceId: EntityId;
   readonly email: string;
   readonly role: WorkspaceRole;
+  /** The teams they are in as soon as they join. */
+  readonly teamIds: EntityId[];
   readonly invitedBy: EntityId;
   readonly expiresAt: ISODateString;
   readonly acceptedAt?: ISODateString | null;
@@ -85,6 +97,8 @@ export interface ProjectSummary {
   readonly color: string | null;
   readonly coverImage: string | null;
   readonly visibility: ProjectVisibility;
+  /** The teams it is for. Null: everyone in the workspace. Empty: only owners and admins. */
+  readonly teamIds: EntityId[] | null;
   readonly status: ProjectStatus;
   readonly ownerId: EntityId;
   readonly createdBy: EntityId;
@@ -176,7 +190,7 @@ export interface TaskActivitySummary {
 }
 
 export type RealtimeResource =
-  'workspace' | 'project' | 'board' | 'column' | 'task' | 'comment' | 'member';
+  'workspace' | 'project' | 'board' | 'column' | 'task' | 'comment' | 'member' | 'team';
 
 export type RealtimeAction =
   | 'created'

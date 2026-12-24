@@ -6,10 +6,8 @@ import { BoardRepository, ColumnRepository } from '../../boards/repositories/boa
 import { ProjectRepository } from '../../projects/repositories/project.repository.js';
 import { WorkspaceRepository } from '../../workspaces/repositories/workspace.repository.js';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../../../utils/app-error.js';
-import {
-  requireWorkspaceMembership,
-  requireWorkspaceRole,
-} from '../../../utils/workspace-access.js';
+import { canSeeProject, requireProjectAccess } from '../../../utils/workspace-access.js';
+import type { ProjectDocument } from '../../projects/models/project.model.js';
 import { realtimeService } from '../../../sockets/realtime.service.js';
 import { notificationService } from '../../notifications/services/notification.service.js';
 import type { SubtaskDocument } from '../models/subtask.model.js';
@@ -51,16 +49,14 @@ export class TaskService {
     const board = await this.boards.findById(column.boardId);
     if (!board) throw new NotFoundError('Board not found');
     // Asked together, but access decides first: the rest only counts for someone who may write.
-    const [, project, assignable] = await Promise.all([
-      this.requireWriteRole(board.workspaceId, userId),
-      this.projects.findById(board.projectId),
-      this.areActiveMembers(board.workspaceId, input.assigneeIds),
+    const [project, canAssign] = await Promise.all([
+      this.requireProject(board, userId, 'Column not found', taskWriteRoles),
+      this.loadAssignees(board.workspaceId, input.assigneeIds),
     ]);
     this.ensureColumnActive(column);
-    if (!project) throw new NotFoundError('Project not found');
     if (project.status === 'archived')
       throw new ForbiddenError('Archived projects cannot be modified');
-    this.ensureAssignable(assignable);
+    canAssign(project);
     const number = await this.projects.reserveTaskNumbers(board.projectId);
     const task = await this.tasks.create({
       workspaceId: board.workspaceId,
@@ -134,10 +130,10 @@ export class TaskService {
         ? new Types.ObjectId(input.columnId)
         : null;
     // Asked together, but access decides first: the rest only counts for someone who may write.
-    const [, assignable, column, order] = await Promise.all([
-      this.requireWriteRole(task.workspaceId, userId),
+    const [project, canAssign, column, order] = await Promise.all([
+      this.requireProject(task, userId, 'Task not found', taskWriteRoles),
       // Only new assignees are checked, so tasks still held by someone who left stay editable.
-      this.areActiveMembers(
+      this.loadAssignees(
         task.workspaceId,
         (input.assigneeIds ?? []).filter((id) => !previous.has(id)),
       ),
@@ -145,7 +141,7 @@ export class TaskService {
       newColumnId && this.tasks.nextOrder(newColumnId),
     ]);
     this.ensureTaskActive(task);
-    this.ensureAssignable(assignable);
+    canAssign(project);
     const update = this.toTaskUpdate(input);
 
     if (newColumnId) {
@@ -245,7 +241,7 @@ export class TaskService {
     const [boardColumns, boardTasks, board] = await Promise.all([
       this.columns.listByBoard(boardId),
       this.tasks.listByBoard(boardId),
-      this.requireBoardWriteAccess(boardId, userId),
+      this.requireBoardAccess(boardId, userId, taskWriteRoles),
     ]);
     const activeColumnIds = new Set(
       boardColumns.filter((column) => !column.archived).map((column) => column.id),
@@ -366,15 +362,18 @@ export class TaskService {
     });
   }
 
-  private async areActiveMembers(workspaceId: Types.ObjectId, userIds: string[]): Promise<boolean> {
+  /** Looks people up now, and returns the check to run once it is clear who is asking. */
+  private async loadAssignees(
+    workspaceId: Types.ObjectId,
+    userIds: string[],
+  ): Promise<(project: ProjectDocument) => void> {
     const unique = [...new Set(userIds)].map((id) => new Types.ObjectId(id));
-    const members = await this.workspaces.filterActiveMemberIds(workspaceId, unique);
-    return members.length === unique.length;
-  }
-
-  private ensureAssignable(assignable: boolean): void {
-    if (!assignable)
-      throw new BadRequestError('Assignees must be active members of this workspace');
+    const members = await this.workspaces.findActiveMembers(workspaceId, unique);
+    return (project) => {
+      const able = members.filter((member) => canSeeProject(member, project));
+      if (able.length !== unique.length)
+        throw new BadRequestError('Assignees must be members who can see this project');
+    };
   }
 
   private async notify(
@@ -398,54 +397,48 @@ export class TaskService {
     );
   }
 
-  private requireWriteRole(workspaceId: Types.ObjectId, userId: Types.ObjectId): Promise<void> {
-    return requireWorkspaceRole(
-      this.workspaces,
-      workspaceId,
-      userId,
-      taskWriteRoles,
-      'Task write access required',
-    );
+  /** The project of a board or card, for someone who may see it, and has one of `roles` if given. */
+  private requireProject(
+    { workspaceId, projectId }: Pick<TaskDocument, 'workspaceId' | 'projectId'>,
+    userId: Types.ObjectId,
+    missing: string,
+    roles?: ReadonlySet<WorkspaceRole>,
+  ): Promise<ProjectDocument> {
+    const project = this.projects.findById(projectId);
+    return requireProjectAccess(this.workspaces, workspaceId, userId, project, {
+      ...(roles ? { roles } : {}),
+      message: 'Task write access required',
+      missing,
+    });
   }
 
   private async requireBoardAccess(
     boardId: Types.ObjectId,
     userId: Types.ObjectId,
+    roles?: ReadonlySet<WorkspaceRole>,
   ): Promise<BoardDocument> {
     const board = await this.boards.findById(boardId);
     if (!board) throw new NotFoundError('Board not found');
-    await requireWorkspaceMembership(this.workspaces, board.workspaceId, userId);
-    return board;
-  }
-
-  private async requireBoardWriteAccess(
-    boardId: Types.ObjectId,
-    userId: Types.ObjectId,
-  ): Promise<BoardDocument> {
-    const board = await this.boards.findById(boardId);
-    if (!board) throw new NotFoundError('Board not found');
-    await this.requireWriteRole(board.workspaceId, userId);
+    await this.requireProject(board, userId, 'Board not found', roles);
     return board;
   }
 
   private async requireTaskAccess(
     taskId: Types.ObjectId,
     userId: Types.ObjectId,
+    roles?: ReadonlySet<WorkspaceRole>,
   ): Promise<TaskDocument> {
     const task = await this.tasks.findById(taskId);
     if (!task) throw new NotFoundError('Task not found');
-    await requireWorkspaceMembership(this.workspaces, task.workspaceId, userId);
+    await this.requireProject(task, userId, 'Task not found', roles);
     return task;
   }
 
-  private async requireTaskWriteAccess(
+  private requireTaskWriteAccess(
     taskId: Types.ObjectId,
     userId: Types.ObjectId,
   ): Promise<TaskDocument> {
-    const task = await this.tasks.findById(taskId);
-    if (!task) throw new NotFoundError('Task not found');
-    await this.requireWriteRole(task.workspaceId, userId);
-    return task;
+    return this.requireTaskAccess(taskId, userId, taskWriteRoles);
   }
 
   private async requireSubtaskWriteAccess(

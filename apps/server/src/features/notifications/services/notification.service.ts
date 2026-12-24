@@ -2,10 +2,12 @@ import type { NotificationListSummary, NotificationSummary, NotificationType } f
 import type { Types } from 'mongoose';
 import { realtimeService } from '../../../sockets/realtime.service.js';
 import { NotFoundError } from '../../../utils/app-error.js';
+import { canSeeProject } from '../../../utils/workspace-access.js';
+import { ProjectRepository } from '../../projects/repositories/project.repository.js';
 import { UserModel } from '../../users/models/user.model.js';
 import { WorkspaceRepository } from '../../workspaces/repositories/workspace.repository.js';
 import type { NotificationDocument } from '../models/notification.model.js';
-import { NotificationRepository } from '../repositories/notification.repository.js';
+import { NotificationRepository, type Reader } from '../repositories/notification.repository.js';
 import type { ListNotificationsQuery } from '../validation/notification.validation.js';
 import {
   createNotificationContent,
@@ -25,16 +27,20 @@ export class NotificationService {
   public constructor(
     private readonly notifications = new NotificationRepository(),
     private readonly workspaces = new WorkspaceRepository(),
+    private readonly projects = new ProjectRepository(),
   ) {}
 
   public async create(input: CreateNotificationInput): Promise<NotificationSummary | null> {
     if (input.actorId.equals(input.userId)) return null;
-    const [members, actor] = await Promise.all([
-      this.workspaces.filterActiveMemberIds(input.workspaceId, [input.userId]),
+    const [[member], actor, project] = await Promise.all([
+      this.workspaces.findActiveMembers(input.workspaceId, [input.userId]),
       UserModel.findById(input.actorId).select('name').exec(),
+      input.projectId ? this.projects.findById(input.projectId) : null,
     ]);
-    // Someone who left the workspace must not keep hearing about its work.
-    if (members.length === 0 && input.type !== 'workspace_invitation') return null;
+    // Someone who left the workspace, or can't see the project, must not hear about its work.
+    const mayHear =
+      member && (!input.projectId || (project !== null && canSeeProject(member, project)));
+    if (!mayHear && input.type !== 'workspace_invitation') return null;
     const content = createNotificationContent({
       ...input,
       ...(actor ? { actorName: actor.name } : {}),
@@ -59,7 +65,7 @@ export class NotificationService {
     userId: Types.ObjectId,
     query: ListNotificationsQuery,
   ): Promise<NotificationListSummary> {
-    const { items, total } = await this.notifications.list(userId, query);
+    const { items, total } = await this.notifications.list(await this.reader(userId), query);
     return {
       items: items.map((notification) => this.toSummary(notification)),
       page: query.page,
@@ -70,25 +76,34 @@ export class NotificationService {
   }
 
   public async unreadCount(userId: Types.ObjectId): Promise<{ count: number }> {
-    return { count: await this.notifications.unreadCount(userId) };
+    return { count: await this.notifications.unreadCount(await this.reader(userId)) };
   }
 
   public async markRead(
     userId: Types.ObjectId,
     notificationId: Types.ObjectId,
   ): Promise<NotificationSummary> {
-    const notification = await this.notifications.markRead(notificationId, userId);
+    const notification = await this.notifications.markRead(
+      await this.reader(userId),
+      notificationId,
+    );
     if (!notification) throw new NotFoundError('Notification not found');
     return this.toSummary(notification);
   }
 
   public async markAllRead(userId: Types.ObjectId): Promise<{ updated: number }> {
-    return { updated: await this.notifications.markAllRead(userId) };
+    return { updated: await this.notifications.markAllRead(await this.reader(userId)) };
   }
 
   public async deleteOne(userId: Types.ObjectId, notificationId: Types.ObjectId): Promise<void> {
-    const deleted = await this.notifications.deleteOne(notificationId, userId);
+    const deleted = await this.notifications.deleteOne(await this.reader(userId), notificationId);
     if (!deleted) throw new NotFoundError('Notification not found');
+  }
+
+  /** What someone was told about a project disappears with the project, and comes back with it. */
+  private async reader(userId: Types.ObjectId): Promise<Reader> {
+    const memberships = await this.workspaces.listActiveMemberships(userId);
+    return { userId, projectIds: await this.projects.listVisibleIds(memberships) };
   }
 
   private toSummary(notification: NotificationDocument): NotificationSummary {

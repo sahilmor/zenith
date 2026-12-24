@@ -11,7 +11,12 @@ import { Segmented } from '@/components/ui/segmented';
 import { tableClass, tdClass, thClass } from '@/components/ui/table';
 import { useProjects } from '@/features/projects/api/project-hooks';
 import { CreateProjectDialog } from '@/features/projects/components/create-project-dialog';
-import { useWorkspaceRole, useWorkspaces } from '@/features/workspaces/api/workspace-hooks';
+import {
+  useTeams,
+  useWorkspaceRole,
+  useWorkspaces,
+} from '@/features/workspaces/api/workspace-hooks';
+import { TeamTags } from '@/features/workspaces/components/team-tags';
 import { cn } from '@/lib/utils';
 import { useWorkspaceStore } from '@/stores/workspace-store';
 
@@ -21,6 +26,7 @@ export default function ProjectsPage() {
   const workspaceId = useWorkspaceStore((state) => state.currentWorkspaceId);
   const workspace = useWorkspaces().data?.find((item) => item.id === workspaceId);
   const projects = useProjects(workspaceId);
+  const teams = useTeams(workspaceId).data ?? [];
   const role = useWorkspaceRole(workspaceId);
   const canManage = ['owner', 'admin', 'manager'].includes(role ?? '');
   const all = projects.data ?? [];
@@ -74,12 +80,17 @@ export default function ProjectsPage() {
             <table className={tableClass}>
               <thead>
                 <tr>
-                  <th scope="col" className={cn(thClass, 'w-[60%]')}>
+                  <th scope="col" className={cn(thClass, 'w-1/2')}>
                     Project
                   </th>
                   <th scope="col" className={thClass}>
                     Key
                   </th>
+                  {teams.length > 0 ? (
+                    <th scope="col" className={thClass}>
+                      Who can see it
+                    </th>
+                  ) : null}
                   <th scope="col" className={thClass}>
                     Updated
                   </th>
@@ -103,6 +114,17 @@ export default function ProjectsPage() {
                       ) : null}
                     </td>
                     <td className={cn(tdClass, 'font-semibold')}>{project.key}</td>
+                    {teams.length > 0 ? (
+                      <td className={cn(tdClass, 'text-sm')}>
+                        {project.teamIds?.length ? (
+                          <TeamTags teams={teams} ids={project.teamIds} />
+                        ) : (
+                          <span className="whitespace-nowrap text-muted">
+                            {project.teamIds ? 'Owners and admins' : 'Everyone'}
+                          </span>
+                        )}
+                      </td>
+                    ) : null}
                     <td className={cn(tdClass, 'whitespace-nowrap text-muted')}>
                       {new Date(project.updatedAt).toLocaleDateString(undefined, {
                         month: 'short',

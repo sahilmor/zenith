@@ -9,12 +9,12 @@ import { asyncHandler } from '../../../utils/async-handler.js';
 const workspaceService = new WorkspaceService();
 const users = new UserRepository();
 
-const requireUserId = (request: Parameters<RequestHandler>[0]): Types.ObjectId => {
+export const requireUserId = (request: Parameters<RequestHandler>[0]): Types.ObjectId => {
   if (!request.user) throw new UnauthorizedError('Authentication required');
   return request.user._id;
 };
 
-const paramObjectId = (value: string | undefined): Types.ObjectId => {
+export const paramObjectId = (value: string | undefined): Types.ObjectId => {
   if (!value) throw new BadRequestError('Missing route parameter');
   return new Types.ObjectId(value);
 };
