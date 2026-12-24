@@ -1,7 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { ListIcon, MagnifyingGlassIcon } from '@/components/ui/icons';
+import { ListIcon, MagnifyingGlassIcon, SidebarSimpleIcon } from '@/components/ui/icons';
 import { NotificationBell } from '@/features/notifications/components/notification-bell';
 import { ThemeButton } from './theme-button';
 import { useSidebarStore } from '@/stores/sidebar-store';
@@ -20,18 +20,31 @@ export const toolClass =
   'inline-flex h-10 cursor-pointer items-center gap-2 border-2 border-ink bg-surface px-2.5 text-xs font-semibold hover:bg-ink hover:text-bg';
 
 export function PageHeader({ crumb, title, description, lead, actions }: PageHeaderProps) {
-  const toggleMobile = useSidebarStore((state) => state.toggleMobile);
+  const toggleSidebar = useSidebarStore((state) => state.toggleSidebar);
+  const collapsed = useSidebarStore((state) => state.collapsed);
   const setCommandOpen = useSidebarStore((state) => state.setCommandOpen);
   return (
     <header className="flex flex-wrap items-end justify-between gap-4 border-b-[3px] border-ink px-4 pb-4 pt-5 md:px-7">
       <div className="flex min-w-0 items-end gap-3">
         <button
           type="button"
-          onClick={toggleMobile}
+          onClick={toggleSidebar}
           aria-label="Open menu"
           className={`${toolClass} lg:hidden`}
         >
           <ListIcon className="size-5" />
+        </button>
+        <button
+          type="button"
+          onClick={toggleSidebar}
+          aria-label="Sidebar"
+          aria-expanded={!collapsed}
+          aria-controls="sidebar"
+          aria-keyshortcuts="Control+B"
+          title={`${collapsed ? 'Show' : 'Hide'} the sidebar (Ctrl B)`}
+          className={`${toolClass} max-lg:hidden`}
+        >
+          <SidebarSimpleIcon className="size-5" />
         </button>
         <div className="min-w-0">
           {crumb ? <p className="mb-1.5 truncate text-xs font-medium text-muted">{crumb}</p> : null}

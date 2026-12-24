@@ -76,7 +76,8 @@ so that only people who see the project get them.
 
 **An environment variable.** Add it to `packages/config/src/env.ts` and both `.env.example` files.
 
-**A page.** Give it a title and description. Private pages go on the `noindex` list in
+**A page.** Give it a title and description. A main thing, such as projects or teams, gets its own
+place in the sidebar (`components/layout/sidebar.tsx`) and in the search menu. Private pages go on the `noindex` list in
 `next.config.ts`, public ones in `sitemap.ts`.
 
 **A look.** Colors are variables in `apps/web/src/styles/globals.css`, one set for light and one for

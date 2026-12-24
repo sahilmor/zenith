@@ -39,6 +39,7 @@ export function CommandMenu() {
   const setOpen = useSidebarStore((state) => state.setCommandOpen);
   const shortcutsOpen = useSidebarStore((state) => state.shortcutsOpen);
   const setShortcutsOpen = useSidebarStore((state) => state.setShortcutsOpen);
+  const toggleSidebar = useSidebarStore((state) => state.toggleSidebar);
   const router = useRouter();
   const pathname = usePathname();
   const queryClient = useQueryClient();
@@ -59,13 +60,16 @@ export function CommandMenu() {
       if (event.key.toLowerCase() === 'k' && (event.metaKey || event.ctrlKey)) {
         event.preventDefault();
         setOpen(!useSidebarStore.getState().commandOpen);
+      } else if (event.key.toLowerCase() === 'b' && (event.metaKey || event.ctrlKey)) {
+        event.preventDefault();
+        toggleSidebar();
       } else if (event.key === '?' && !isTyping(event.target)) {
         setShortcutsOpen(true);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [setOpen, setShortcutsOpen]);
+  }, [setOpen, setShortcutsOpen, toggleSidebar]);
 
   // The cards of every board opened this visit, read when the menu opens.
   useEffect(() => {
@@ -197,6 +201,9 @@ export function CommandMenu() {
                   >
                     Switch theme
                   </Command.Item>
+                  <Command.Item onSelect={() => run(toggleSidebar)} className={itemClass}>
+                    Hide or show the sidebar <Kbd>Ctrl B</Kbd>
+                  </Command.Item>
                   <Command.Item
                     onSelect={() => run(() => setShortcutsOpen(true))}
                     className={itemClass}
@@ -223,6 +230,7 @@ export function CommandMenu() {
             heading: 'Anywhere',
             keys: [
               ['Search cards, projects, teams and actions', 'Ctrl K'],
+              ['Hide or show the sidebar', 'Ctrl B'],
               ['Show this list', '?'],
               ['Close a panel or dialog', 'Esc'],
             ],

@@ -23,14 +23,14 @@ export const metadata: Metadata = {
   appleWebApp: { capable: true, title: 'Zenith' },
 };
 
-// Sets dark mode before the first paint, so a dark choice never flashes light.
-const themeScript = `try{var p=JSON.parse(localStorage.getItem('zenith-theme')||'{}').state;p=p&&p.preference;if(p==='dark'||(p==='system'&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark')}catch(e){}`;
+// Before the first paint, so a dark choice never flashes light and a hidden sidebar never shows.
+const startScript = `try{var p=JSON.parse(localStorage.getItem('zenith-theme')||'{}').state;p=p&&p.preference;if(p==='dark'||(p==='system'&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark');if(JSON.parse(localStorage.getItem('zenith-sidebar')||'{}').state?.collapsed)document.documentElement.dataset.sidebar='hidden'}catch(e){}`;
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en" className={archivo.variable} suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        <script dangerouslySetInnerHTML={{ __html: startScript }} />
       </head>
       <body className="antialiased">
         <AppProviders>{children}</AppProviders>
