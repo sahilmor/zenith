@@ -12,6 +12,7 @@ import {
   resendVerification,
   resetPassword,
   signup,
+  stopEmails,
   updateAccount,
   verifyEmail,
 } from '../controllers/auth.controller.js';
@@ -22,6 +23,7 @@ import {
   refreshTokenSchema,
   resetPasswordSchema,
   signupSchema,
+  stopEmailsSchema,
   updateAccountSchema,
   verifyEmailSchema,
 } from '../validation/auth.validation.js';
@@ -47,6 +49,7 @@ authRouter.post(
 );
 authRouter.post('/reset-password', credentialLimit, validate(resetPasswordSchema), resetPassword);
 authRouter.post('/verify-email', credentialLimit, validate(verifyEmailSchema), verifyEmail);
+authRouter.post('/stop-emails', credentialLimit, validate(stopEmailsSchema), stopEmails);
 authRouter.post('/resend-verification', verifyToken, credentialLimit, resendVerification);
 authRouter.patch('/me', verifyToken, validate(updateAccountSchema), updateAccount);
 authRouter.post(

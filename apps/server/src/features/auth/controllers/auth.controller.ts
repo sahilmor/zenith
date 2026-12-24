@@ -81,6 +81,11 @@ export const updateAccount: RequestHandler = asyncHandler(async (request, respon
   sendSuccess(response, 200, 'Account updated', user);
 });
 
+export const stopEmails: RequestHandler = asyncHandler(async (request, response) => {
+  await authService.stopEmails(request.body.token);
+  sendSuccess(response, 200, 'Emails turned off');
+});
+
 export const changePassword: RequestHandler = asyncHandler(async (request, response) => {
   const result = await authService.changePassword(userId(request), request.body);
   response.cookie('refreshToken', result.refreshToken, refreshCookieOptions);

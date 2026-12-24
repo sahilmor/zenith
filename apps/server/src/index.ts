@@ -3,6 +3,7 @@ import { createApp } from './app.js';
 import { env } from './config/env.js';
 import { captureError, flushErrors, startErrorTracking } from './error-tracking.js';
 import { connectDatabase, disconnectDatabase } from './db/connection.js';
+import { startEmailRounds } from './features/emails/email-rounds.js';
 import { numberOldTasks } from './features/tasks/number-old-tasks.js';
 import { hashOldInvitationTokens } from './features/workspaces/invitation-token.js';
 import { initializeSocketServer } from './sockets/index.js';
@@ -45,6 +46,7 @@ const startServer = async (): Promise<void> => {
   try {
     await listen(httpServer, env.PORT);
     logger.info(`Server listening on port ${env.PORT}`);
+    startEmailRounds();
   } catch (error) {
     const listenError = error as ListenError;
     if (listenError.code === 'EADDRINUSE') {

@@ -15,8 +15,26 @@ interface AuthEmailInput {
   url: string;
 }
 
+export interface UpdateEmailInput {
+  to: string;
+  name: string;
+  title: string;
+  summary: string;
+  items: DetailLink[];
+  ctaLabel: string;
+  ctaUrl: string;
+  /** Turns these emails off without signing in. */
+  stopUrl: string;
+}
+
+interface DetailLink {
+  text: string;
+  url: string;
+}
+
 interface EmailMessage {
   to: string;
+  headers?: Record<string, string>;
   link: string;
   subject: string;
   text: string;
@@ -27,11 +45,12 @@ interface TemplateInput {
   title: string;
   preheader: string;
   greeting: string;
-  intro: string;
-  details: string[];
+  intro?: string;
+  details: (string | DetailLink)[];
   ctaLabel: string;
   ctaUrl: string;
   footerNote: string;
+  stopUrl?: string;
 }
 
 export interface EmailSender {
@@ -109,6 +128,28 @@ export class EmailService implements EmailSender {
     });
   }
 
+  /** News about someone's cards, for who switched these emails on. */
+  public async sendUpdate(input: UpdateEmailInput): Promise<void> {
+    const email = this.renderTemplate({
+      title: input.title,
+      preheader: input.summary,
+      greeting: `Hi ${input.name}`,
+      details: input.items,
+      ctaLabel: input.ctaLabel,
+      ctaUrl: input.ctaUrl,
+      footerNote: 'You get this email because you switched it on in your Zenith account.',
+      stopUrl: input.stopUrl,
+    });
+    await this.send({
+      to: input.to,
+      // Card titles end up in here, and a subject is one line.
+      subject: input.title.replace(/\s+/g, ' ').slice(0, 150),
+      link: input.ctaUrl,
+      headers: { 'List-Unsubscribe': `<${input.stopUrl}>` },
+      ...email,
+    });
+  }
+
   public isConfigured(): boolean {
     return Boolean(env.RESEND_API_KEY && env.EMAIL_FROM);
   }
@@ -153,12 +194,19 @@ export class EmailService implements EmailSender {
       title: this.escapeHtml(input.title),
       preheader: this.escapeHtml(input.preheader),
       greeting: this.escapeHtml(input.greeting),
-      intro: this.escapeHtml(input.intro),
+      intro: this.escapeHtml(input.intro ?? ''),
       ctaLabel: this.escapeHtml(input.ctaLabel),
       ctaUrl: this.escapeHtml(input.ctaUrl),
       footerNote: this.escapeHtml(input.footerNote),
     };
-    const details = input.details.map((detail) => this.escapeHtml(detail));
+    const stopHtml = input.stopUrl
+      ? ` <a href="${this.escapeHtml(input.stopUrl)}" style="color:#1f3bff;text-decoration:underline;">Turn these emails off</a>`
+      : '';
+    const details = input.details.map((detail) =>
+      typeof detail === 'string'
+        ? this.escapeHtml(detail)
+        : `<a href="${this.escapeHtml(detail.url)}" style="color:#0a0a0a;font-weight:700;text-decoration:underline;">${this.escapeHtml(detail.text)}</a>`,
+    );
     const detailHtml = details
       .map((detail, index) => {
         const margin = index === details.length - 1 ? '0' : '0 0 12px';
@@ -171,12 +219,14 @@ export class EmailService implements EmailSender {
         '',
         input.greeting,
         '',
-        input.intro,
-        '',
-        ...input.details.flatMap((detail) => [detail, '']),
+        ...(input.intro ? [input.intro, ''] : []),
+        ...input.details.flatMap((detail) =>
+          typeof detail === 'string' ? [detail, ''] : [detail.text, detail.url, ''],
+        ),
         `${input.ctaLabel}: ${input.ctaUrl}`,
         '',
         input.footerNote,
+        ...(input.stopUrl ? [`Turn these emails off: ${input.stopUrl}`] : []),
         '',
         'Zenith',
       ].join('\n'),
@@ -205,7 +255,7 @@ export class EmailService implements EmailSender {
             <tr>
               <td style="padding:32px;">
                 <p style="margin:0;color:#0a0a0a;font-size:16px;line-height:1.7;font-weight:700;">${escaped.greeting},</p>
-                <p style="margin:14px 0 0;color:#0a0a0a;font-size:15px;line-height:1.75;">${escaped.intro}</p>
+                ${escaped.intro ? `<p style="margin:14px 0 0;color:#0a0a0a;font-size:15px;line-height:1.75;">${escaped.intro}</p>` : ''}
                 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:24px 0;border-top:2px solid #0a0a0a;">
                   <tr>
                     <td style="padding:18px 0 0;">
@@ -226,7 +276,7 @@ export class EmailService implements EmailSender {
             </tr>
             <tr>
               <td style="padding:22px 32px;border-top:2px solid #0a0a0a;">
-                <p style="margin:0;color:#5c5c57;font-size:12px;line-height:1.7;">${escaped.footerNote}</p>
+                <p style="margin:0;color:#5c5c57;font-size:12px;line-height:1.7;">${escaped.footerNote}${stopHtml}</p>
                 <p style="margin:12px 0 0;color:#5c5c57;font-size:12px;line-height:1.7;">Sent by Zenith. This is an automated message, so replies are not monitored.</p>
               </td>
             </tr>

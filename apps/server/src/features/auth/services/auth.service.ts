@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import type { EmailKind } from '@pm/types';
 import { env } from '../../../config/env.js';
 import { captureError } from '../../../error-tracking.js';
 import { EmailService, type EmailSender } from '../../../services/email.service.js';
@@ -10,7 +11,8 @@ import {
   UnauthorizedError,
 } from '../../../utils/app-error.js';
 import { logger } from '../../../utils/logger.js';
-import type { UserDocument } from '../../users/models/user.model.js';
+import { readStopToken } from '../../emails/stop-token.js';
+import { UserModel, type UserDocument } from '../../users/models/user.model.js';
 import { RefreshTokenModel } from '../models/refresh-token.model.js';
 import { UserRepository } from '../repositories/user.repository.js';
 import type {
@@ -38,6 +40,7 @@ interface SafeUser {
   role: string;
   isVerified: boolean;
   provider: string;
+  emails: EmailKind[];
   createdAt: Date;
   updatedAt: Date;
 }
@@ -173,9 +176,16 @@ export class AuthService {
   public async updateAccount(userId: string, input: UpdateAccountInput): Promise<SafeUser> {
     const user = await this.users.findById(userId);
     if (!user) throw new UnauthorizedError('User no longer exists');
-    user.name = input.name;
+    user.set(input);
     await this.users.save(user);
     return this.toSafeUser(user);
+  }
+
+  /** From the link in an email, so without signing in. */
+  public async stopEmails(token: string): Promise<void> {
+    const userId = readStopToken(token);
+    if (!userId) throw new BadRequestError('This link is not complete');
+    await UserModel.updateOne({ _id: userId }, { emails: [] });
   }
 
   /** Signs every other device out, and returns fresh tokens so this one stays signed in. */
@@ -240,6 +250,7 @@ export class AuthService {
       role: user.role,
       isVerified: user.isVerified,
       provider: user.provider,
+      emails: user.emails,
       createdAt: user.createdAt,
       updatedAt: user.updatedAt,
     };

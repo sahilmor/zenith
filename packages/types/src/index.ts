@@ -13,6 +13,8 @@ export type WorkspaceInvitationStatus = 'pending' | 'accepted' | 'expired' | 're
 export type WorkspaceVisibility = 'private' | 'public';
 export type ProjectVisibility = 'private' | 'public';
 export type ProjectStatus = 'active' | 'archived';
+/** Emails someone can switch on: cards they are given, mentions and replies, and what is due. */
+export type EmailKind = 'assigned' | 'mentioned' | 'daily';
 export type TaskPriority = 'low' | 'medium' | 'high' | 'urgent';
 export type TaskStatus = 'open' | 'in_progress' | 'done' | 'archived';
 export interface WorkspaceSettings {
