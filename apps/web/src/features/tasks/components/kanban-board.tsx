@@ -188,12 +188,10 @@ function KanbanColumn({
                 onClick={() => onSetColumnDone(column.id, !column.done)}
                 className={cn(
                   'grid size-4 shrink-0 place-items-center border-[1.5px] not-disabled:cursor-pointer',
-                  column.done
-                    ? 'border-ink bg-ink text-bg'
-                    : 'border-muted text-muted hover:border-ink hover:text-ink',
+                  column.done ? 'border-ink bg-ink text-bg' : 'border-muted hover:border-ink',
                 )}
               >
-                <CheckIcon weight="bold" className="size-2.5" />
+                {column.done ? <CheckIcon weight="bold" className="size-2.5" /> : null}
               </button>
             ) : null}
             {canManage ? (
