@@ -69,6 +69,14 @@ test('My work lists the cards with your name on them, late first, until they are
   await expect(column(page, 'Review').getByText('Pay the printer')).toBeVisible();
   await expect(column(page, 'Review').getByText('Late,')).toHaveCount(0);
 
+  // The project's settings say the same.
+  await page.goto(`${board.path}/settings`);
+  await expect(page.getByRole('checkbox', { name: 'Cards in Shipped are done' })).toBeChecked();
+  const progress = page.getByRole('checkbox', { name: 'Cards in In Progress are done' });
+  await progress.check();
+  await page.reload();
+  await expect(progress).toBeChecked();
+
   // Members see that a column is a done one, and leave it as it is.
   await showColumn(grace, 'Review');
   await expect(grace.getByRole('button', { name: 'Cards in Review are done' })).toBeDisabled();
