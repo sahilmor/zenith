@@ -6,6 +6,8 @@ import type {
   CreateWorkspaceInput,
   InvitationPreview,
   InviteMemberInput,
+  Team,
+  TeamInput,
   UpdateMemberRoleInput,
   UpdateWorkspaceInput,
   Workspace,
@@ -20,6 +22,7 @@ export const workspaceKeys = {
     ['workspaces', workspaceId, 'members'] as const,
   invitations: (workspaceId: string | null | undefined) =>
     ['workspaces', workspaceId, 'invitations'] as const,
+  teams: (workspaceId: string | null | undefined) => ['workspaces', workspaceId, 'teams'] as const,
   invitationPreview: (token: string | null | undefined) =>
     ['workspaces', 'invitations', token] as const,
 };
@@ -190,6 +193,49 @@ export function useInvitations(workspaceId: string | null | undefined, enabled =
     queryKey: workspaceKeys.invitations(workspaceId),
     queryFn: () => apiRequest<WorkspaceInvitation[]>(`/api/workspaces/${workspaceId}/invitations`),
     enabled: enabled && Boolean(workspaceId),
+  });
+}
+
+export function useTeams(workspaceId: string | null | undefined) {
+  return useQuery({
+    queryKey: workspaceKeys.teams(workspaceId),
+    queryFn: () => apiRequest<Team[]>(`/api/workspaces/${workspaceId}/teams`),
+    enabled: Boolean(workspaceId),
+  });
+}
+
+/** Makes a team, or changes the one with `teamId`. */
+export function useSaveTeam(workspaceId: string | null | undefined, teamId?: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: ['team-save'],
+    meta: {
+      loadingTitle: 'Saving team',
+      successTitle: teamId ? 'Team updated' : 'Team created',
+      errorTitle: "Couldn't save the team",
+    },
+    mutationFn: (input: TeamInput) =>
+      apiRequest<Team>(`/api/workspaces/${workspaceId}/teams${teamId ? `/${teamId}` : ''}`, {
+        method: teamId ? 'PATCH' : 'POST',
+        body: input,
+      }),
+    // Everything under the workspace: its teams, but also who is in them and who sees what.
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: workspaceKeys.detail(workspaceId) }),
+  });
+}
+
+export function useDeleteTeam(workspaceId: string | null | undefined) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: ['team-delete'],
+    meta: {
+      loadingTitle: 'Deleting team',
+      successTitle: 'Team deleted',
+      errorTitle: "Couldn't delete the team",
+    },
+    mutationFn: (teamId: string) =>
+      apiRequest<unknown>(`/api/workspaces/${workspaceId}/teams/${teamId}`, { method: 'DELETE' }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: workspaceKeys.detail(workspaceId) }),
   });
 }
 

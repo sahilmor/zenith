@@ -5,7 +5,8 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { Select, Textarea } from '@/components/ui/input';
-import { useInviteMember } from '../api/workspace-hooks';
+import { CheckList } from '@/components/ui/check-list';
+import { useInviteMember, useTeams } from '../api/workspace-hooks';
 
 const inviteRoles = {
   member: 'Member: works on cards',
@@ -32,6 +33,8 @@ export const parseEmails = (text: string): string[] => [
 export function InviteMemberDialog({ open, workspaceId, onClose }: InviteMemberDialogProps) {
   const [text, setText] = useState('');
   const [role, setRole] = useState<keyof typeof inviteRoles>('member');
+  const [teamIds, setTeamIds] = useState<string[]>([]);
+  const teams = useTeams(workspaceId).data ?? [];
   const [sending, setSending] = useState(false);
   const invite = useInviteMember(workspaceId);
   const emails = parseEmails(text);
@@ -41,7 +44,7 @@ export function InviteMemberDialog({ open, workspaceId, onClose }: InviteMemberD
     // One at a time; any that fail stay in the box to try again.
     const failed: string[] = [];
     for (const email of emails) {
-      await invite.mutateAsync({ email, role }).catch(() => failed.push(email));
+      await invite.mutateAsync({ email, role, teamIds }).catch(() => failed.push(email));
     }
     setSending(false);
     setText(failed.join('\n'));
@@ -83,6 +86,15 @@ export function InviteMemberDialog({ open, workspaceId, onClose }: InviteMemberD
           </option>
         ))}
       </Select>
+      {teams.length > 0 ? (
+        <CheckList
+          label="Teams"
+          hint="Optional. They see what is open to everyone, and what is for their teams."
+          value={teamIds}
+          onChange={setTeamIds}
+          options={teams.map((team) => ({ value: team.id, label: team.name }))}
+        />
+      ) : null}
       <p className="border-t border-ink pt-3 text-sm leading-normal">
         Each person gets an email with a link. Invites work for seven days. You can change roles
         later.
