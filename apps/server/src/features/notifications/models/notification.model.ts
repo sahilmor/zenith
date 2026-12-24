@@ -30,6 +30,7 @@ const notificationSchema = new Schema(
     metadata: { type: Schema.Types.Mixed, default: {} },
     isRead: { type: Boolean, default: false, index: true },
     readAt: { type: Date, default: null },
+    emailedAt: { type: Date, default: null },
   },
   { timestamps: true },
 );

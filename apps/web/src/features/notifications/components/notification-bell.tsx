@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
 import { toolClass } from '@/components/common/page-header';
 import { Dropdown } from '@/components/ui/dropdown';
@@ -67,6 +68,12 @@ export function NotificationBell() {
           {tab === 'unread' ? "You're all caught up." : 'No notifications yet.'}
         </p>
       )}
+      <Link
+        href="/dashboard/account#emails"
+        className="block border-t border-soft px-4 py-3 text-sm font-semibold underline-offset-4 hover:underline"
+      >
+        Choose what to get by email
+      </Link>
     </Dropdown>
   );
 }

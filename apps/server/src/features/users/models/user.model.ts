@@ -1,5 +1,6 @@
 import { hashPassword, verifyPassword } from '../../../utils/password.js';
 import { Schema, model, type HydratedDocument, type InferSchemaType } from 'mongoose';
+import type { EmailKind } from '@pm/types';
 import type { AuthProvider, UserRole } from '../../../types/auth.js';
 
 const userSchema = new Schema(
@@ -24,6 +25,16 @@ const userSchema = new Schema(
       enum: ['local', 'google', 'github'] satisfies AuthProvider[],
       default: 'local',
     },
+    /** Which emails they switched on. Off until then: not every address here has been confirmed. */
+    emails: {
+      type: [String],
+      enum: ['assigned', 'mentioned', 'daily'] satisfies EmailKind[],
+      default: [],
+      index: true,
+    },
+    timeZone: { type: String, default: 'UTC' },
+    /** The day, in their time zone, that the morning email was last taken care of. */
+    dailyEmailOn: { type: String, default: null, select: false },
   },
   { timestamps: true },
 );

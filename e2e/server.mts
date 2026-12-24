@@ -43,3 +43,12 @@ globalThis.fetch = async (input, init) => {
 // In a variable, so the type check of the tests does not take in the whole server.
 const server = '../apps/server/src/index.js';
 await import(server);
+
+// The server looks for emails to send every 5 minutes. The tests can't wait for that.
+const rounds = '../apps/server/src/features/emails/email-rounds.js';
+const { sendEmails } = (await import(rounds)) as { sendEmails: () => Promise<void> };
+const round = async (): Promise<void> => {
+  await sendEmails();
+  setTimeout(() => void round(), 500);
+};
+void round();

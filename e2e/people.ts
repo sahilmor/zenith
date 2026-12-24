@@ -75,7 +75,7 @@ export const newBoard = async (page: Page, person: Person) => {
   return { workspaceId: workspace.id, path: `/dashboard/projects/${project.id}` };
 };
 
-const withDatabase = async <T>(work: (db: Db) => Promise<T>): Promise<T> => {
+export const withDatabase = async <T>(work: (db: Db) => Promise<T>): Promise<T> => {
   const client = await MongoClient.connect('mongodb://127.0.0.1:27199');
   try {
     return await work(client.db('zenith-e2e'));
@@ -110,7 +110,7 @@ export const emailedLink = async (to: string, part: string): Promise<string> => 
         .limit(1)
         .toArray(),
     );
-    link = /http:\S+/.exec(email?.text ?? '')?.[0];
+    link = email?.text.match(/http:\S+/g)?.find((url) => url.includes(part));
     expect(link, `an email to ${to} with ${part}`).toBeTruthy();
   }).toPass({ timeout: 10_000 });
   return link ?? '';

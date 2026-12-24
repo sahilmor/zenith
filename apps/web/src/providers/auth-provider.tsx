@@ -12,6 +12,7 @@ const publicRoutes = new Set([
   '/forgot-password',
   '/reset-password',
   '/verify-email',
+  '/stop-emails',
   '/unauthorized',
   '/invitations/accept',
   '/privacy',

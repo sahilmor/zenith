@@ -40,6 +40,8 @@ const publicRoutes = new Set([
   'post /api/auth/forgot-password',
   'post /api/auth/reset-password',
   'post /api/auth/verify-email',
+  // The code in the address came by email, and can only turn emails off.
+  'post /api/auth/stop-emails',
   ...['', '/live', '/ready'].flatMap((path) => [`get /api/health${path}`, `get /health${path}`]),
 ]);
 
