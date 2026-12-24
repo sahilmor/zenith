@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { controlClass } from '@/components/ui/input';
+import { useProjectPeople } from '@/features/projects/api/project-hooks';
 import { useMembers } from '@/features/workspaces/api/workspace-hooks';
 import type { WorkspaceMember } from '@/features/workspaces/types';
 import { useAuthStore } from '@/stores/auth-store';
@@ -20,6 +21,7 @@ import type { Task, TaskComment } from '../types';
 export function TaskComments({ task, canEdit }: Readonly<{ task: Task; canEdit: boolean }>) {
   const userId = useAuthStore((state) => state.user?.id);
   const members = useMembers(task.workspaceId).data ?? [];
+  const people = useProjectPeople(task.projectId);
   const comments = useComments(task.id);
   const createComment = useCreateComment(task.id);
   const createReply = useCreateReply(task.id);
@@ -50,7 +52,7 @@ export function TaskComments({ task, canEdit }: Readonly<{ task: Task; canEdit: 
               label="Edit comment"
               submitLabel="Save"
               initialValue={item.content}
-              members={members}
+              members={people}
               pending={updateComment.isPending}
               onCancel={close}
               onSubmit={(content) =>
@@ -97,7 +99,7 @@ export function TaskComments({ task, canEdit }: Readonly<{ task: Task; canEdit: 
         <CommentForm
           label="Comment"
           submitLabel="Post"
-          members={members}
+          members={people}
           pending={createComment.isPending}
           onSubmit={(content, reset) => createComment.mutate({ content }, { onSuccess: reset })}
         />
@@ -118,7 +120,7 @@ export function TaskComments({ task, canEdit }: Readonly<{ task: Task; canEdit: 
                   <CommentForm
                     label="Reply"
                     submitLabel="Reply"
-                    members={members}
+                    members={people}
                     pending={createReply.isPending}
                     onCancel={close}
                     onSubmit={(content) =>
@@ -170,9 +172,7 @@ function CommentForm({
   onSubmit,
 }: CommentFormProps) {
   const [content, setContent] = useState(initialValue);
-  const names = members.flatMap((member) =>
-    member.status === 'active' && member.user ? [member.user.name] : [],
-  );
+  const names = members.flatMap((member) => (member.user ? [member.user.name] : []));
   const suggestions = suggestMentions(content, names);
 
   return (

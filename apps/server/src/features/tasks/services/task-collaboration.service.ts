@@ -2,10 +2,8 @@ import type { TaskActivitySummary, TaskCommentSummary, WorkspaceRole } from '@pm
 import { Types } from 'mongoose';
 import { realtimeService } from '../../../sockets/realtime.service.js';
 import { ForbiddenError, NotFoundError } from '../../../utils/app-error.js';
-import {
-  requireWorkspaceMembership,
-  requireWorkspaceRole,
-} from '../../../utils/workspace-access.js';
+import { canSeeProject, requireProjectAccess } from '../../../utils/workspace-access.js';
+import { ProjectRepository } from '../../projects/repositories/project.repository.js';
 import { notificationService } from '../../notifications/services/notification.service.js';
 import type { UserDocument } from '../../users/models/user.model.js';
 import { WorkspaceRepository } from '../../workspaces/repositories/workspace.repository.js';
@@ -28,6 +26,7 @@ export class TaskCollaborationService {
     private readonly comments = new CommentRepository(),
     private readonly activities = new TaskActivityRepository(),
     private readonly workspaces = new WorkspaceRepository(),
+    private readonly projects = new ProjectRepository(),
   ) {}
 
   public async createComment(
@@ -143,9 +142,14 @@ export class TaskCollaborationService {
 
   private async findMentions(task: TaskDocument, content: string): Promise<Types.ObjectId[]> {
     if (!content.includes('@')) return [];
-    const members = await this.workspaces.listMembers(task.workspaceId);
+    const [members, project] = await Promise.all([
+      this.workspaces.listMembers(task.workspaceId),
+      this.projects.findById(task.projectId),
+    ]);
+    if (!project) return [];
     const people = members
       .filter((member) => member.status === 'active' && member.userId)
+      .filter((member) => canSeeProject(member, project))
       .map((member) => member.userId as unknown as UserDocument)
       .map((user) => ({ id: user.id as string, name: user.name }));
     return findMentionedUserIds(content, people).map((id) => new Types.ObjectId(id));
@@ -192,10 +196,16 @@ export class TaskCollaborationService {
   private async requireTaskAccess(
     taskId: Types.ObjectId,
     userId: Types.ObjectId,
+    roles?: ReadonlySet<WorkspaceRole>,
   ): Promise<TaskDocument> {
     const task = await this.tasks.findById(taskId);
     if (!task) throw new NotFoundError('Task not found');
-    await requireWorkspaceMembership(this.workspaces, task.workspaceId, userId);
+    const project = this.projects.findById(task.projectId);
+    await requireProjectAccess(this.workspaces, task.workspaceId, userId, project, {
+      ...(roles ? { roles } : {}),
+      message: 'Task collaboration access required',
+      missing: 'Task not found',
+    });
     return task;
   }
 
@@ -203,15 +213,7 @@ export class TaskCollaborationService {
     taskId: Types.ObjectId,
     userId: Types.ObjectId,
   ): Promise<TaskDocument> {
-    const task = await this.tasks.findById(taskId);
-    if (!task) throw new NotFoundError('Task not found');
-    await requireWorkspaceRole(
-      this.workspaces,
-      task.workspaceId,
-      userId,
-      taskWriteRoles,
-      'Task collaboration access required',
-    );
+    const task = await this.requireTaskAccess(taskId, userId, taskWriteRoles);
     if (task.archived) throw new ForbiddenError('Archived tasks cannot be modified');
     return task;
   }

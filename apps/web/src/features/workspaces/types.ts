@@ -1,4 +1,5 @@
 import type {
+  TeamSummary,
   WorkspaceInvitationSummary,
   WorkspaceInvitationPreview,
   WorkspaceMemberSummary,
@@ -10,6 +11,7 @@ import type {
 export type Workspace = WorkspaceSummary;
 export type WorkspaceMember = WorkspaceMemberSummary;
 export type WorkspaceInvitation = WorkspaceInvitationSummary;
+export type Team = TeamSummary;
 export type InvitationPreview = WorkspaceInvitationPreview;
 
 export interface CreateWorkspaceInput {
@@ -31,6 +33,13 @@ export interface UpdateWorkspaceInput {
 export interface InviteMemberInput {
   email: string;
   role: Exclude<WorkspaceRole, 'owner'>;
+  teamIds?: string[];
+}
+
+export interface TeamInput {
+  name: string;
+  /** User ids: everyone in the team, not only who is new. */
+  memberIds: string[];
 }
 
 export interface UpdateMemberRoleInput {

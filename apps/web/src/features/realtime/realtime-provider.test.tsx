@@ -122,6 +122,22 @@ describe('RealtimeProvider', () => {
     );
   });
 
+  it('forgets the boards it kept when what this person may see has changed', async () => {
+    const queryClient = new QueryClient();
+    queryClient.setQueryData(taskKeys.byBoard('board-1'), [{ id: 'task-1' }]);
+    render(wrapper(queryClient, <RealtimeProvider>Ready</RealtimeProvider>));
+    await waitFor(() => expect(socketState.socket).not.toBeNull());
+    socketState.socket?.emitServer('realtime:event', {
+      id: 'event-1',
+      resource: 'project',
+      action: 'updated',
+      workspaceId: 'workspace-1',
+      actorId: 'user-2',
+      timestamp: new Date().toISOString(),
+    });
+    expect(queryClient.getQueryData(taskKeys.byBoard('board-1'))).toBeUndefined();
+  });
+
   it('reloads the cards of a board once it hears of changes, as it may have missed some', async () => {
     const queryClient = new QueryClient();
     queryClient.setQueryData(taskKeys.byBoard('board-1'), []);

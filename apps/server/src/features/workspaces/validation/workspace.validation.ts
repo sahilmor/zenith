@@ -2,6 +2,8 @@ import { z } from 'zod';
 import { workspaceRoles, workspaceVisibilities } from '../constants.js';
 
 const objectId = z.string().regex(/^[a-f\d]{24}$/i, 'Invalid id');
+const teamName = z.string().trim().min(2).max(50);
+const teamMembers = z.array(objectId).max(1000);
 const manageableRole = z.enum(['admin', 'manager', 'member', 'guest']);
 const memberRole = z.enum(workspaceRoles);
 
@@ -52,6 +54,7 @@ export const inviteMemberSchema = z.object({
   body: z.object({
     email: z.string().trim().email().toLowerCase(),
     role: manageableRole.default('member'),
+    teamIds: z.array(objectId).max(50).optional(),
   }),
 });
 
@@ -63,6 +66,36 @@ export const updateMemberRoleSchema = z.object({
   body: z.object({
     role: memberRole,
   }),
+});
+
+export const teamParamsSchema = z.object({
+  params: z.object({
+    workspaceId: objectId,
+    teamId: objectId,
+  }),
+});
+
+export const createTeamSchema = z.object({
+  params: z.object({
+    workspaceId: objectId,
+  }),
+  body: z.object({
+    name: teamName,
+    memberIds: teamMembers.default([]),
+  }),
+});
+
+export const updateTeamSchema = z.object({
+  params: z.object({
+    workspaceId: objectId,
+    teamId: objectId,
+  }),
+  body: z
+    .object({
+      name: teamName.optional(),
+      memberIds: teamMembers.optional(),
+    })
+    .refine((value) => Object.keys(value).length > 0, 'At least one field is required'),
 });
 
 export const acceptInvitationSchema = z.object({
@@ -80,4 +113,6 @@ export const invitationTokenParamsSchema = z.object({
 export type CreateWorkspaceInput = z.infer<typeof createWorkspaceSchema>['body'];
 export type UpdateWorkspaceInput = z.infer<typeof updateWorkspaceSchema>['body'];
 export type InviteMemberInput = z.infer<typeof inviteMemberSchema>['body'];
+export type CreateTeamInput = z.infer<typeof createTeamSchema>['body'];
+export type UpdateTeamInput = z.infer<typeof updateTeamSchema>['body'];
 export type UpdateMemberRoleInput = z.infer<typeof updateMemberRoleSchema>['body'];

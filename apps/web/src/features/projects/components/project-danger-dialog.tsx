@@ -25,7 +25,7 @@ const copy = {
   },
   restore: {
     title: (name: string) => `Restore ${name}?`,
-    body: 'The board becomes editable again for everyone in the workspace.',
+    body: 'The board becomes editable again for everyone who can see it.',
     button: 'Restore project',
     variant: 'primary' as const,
   },

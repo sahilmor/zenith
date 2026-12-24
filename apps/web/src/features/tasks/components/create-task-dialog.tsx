@@ -15,7 +15,7 @@ interface CreateTaskDialogProps {
   open: boolean;
   columnId: string | null;
   columns: BoardColumn[];
-  workspaceId: string | undefined;
+  projectId: string;
   onClose: () => void;
 }
 
@@ -24,7 +24,7 @@ export function CreateTaskDialog(props: CreateTaskDialogProps) {
   return props.open ? <CreateTask key={props.columnId} {...props} /> : null;
 }
 
-function CreateTask({ columnId, columns, workspaceId, onClose }: CreateTaskDialogProps) {
+function CreateTask({ columnId, columns, projectId, onClose }: CreateTaskDialogProps) {
   const [draft, setDraft] = useState<TaskDraft>(emptyTaskDraft);
   const [column, setColumn] = useState(columnId);
   const createTask = useCreateTask(column);
@@ -62,7 +62,7 @@ function CreateTask({ columnId, columns, workspaceId, onClose }: CreateTaskDialo
         <TaskFields
           draft={draft}
           onChange={setDraft}
-          workspaceId={workspaceId}
+          projectId={projectId}
           first={
             <FieldRow label="Column">
               <select

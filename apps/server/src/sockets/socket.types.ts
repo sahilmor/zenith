@@ -35,6 +35,11 @@ export interface SocketAck {
   readonly message?: string;
 }
 
+export interface RoomPlace {
+  readonly workspaceId: string;
+  readonly projectId: string | null;
+}
+
 export interface SocketData {
   user: AuthenticatedUser;
   profile: {
@@ -42,8 +47,8 @@ export interface SocketData {
     readonly email: string;
     readonly avatar: string | null;
   };
-  joinedRooms: Set<string>;
-  roomWorkspaceIds: Map<string, string>;
+  /** The rooms someone is in, and what each belongs to: enough to take them out again. */
+  rooms: Map<string, RoomPlace>;
 }
 
 export type AuthenticatedSocket = Socket<

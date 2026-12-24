@@ -5,6 +5,7 @@ import { Avatar } from '@/components/ui/avatar';
 import { controlClass } from '@/components/ui/input';
 import { Segmented } from '@/components/ui/segmented';
 import { LabelTag } from '@/components/ui/tag';
+import { useProject, useProjectPeople } from '@/features/projects/api/project-hooks';
 import { useMembers } from '@/features/workspaces/api/workspace-hooks';
 import { cn } from '@/lib/utils';
 import { splitLabels, type TaskDraft } from '../task-draft';
@@ -13,7 +14,7 @@ import type { TaskPriority } from '../types';
 interface TaskFieldsProps {
   draft: TaskDraft;
   onChange: (draft: TaskDraft) => void;
-  workspaceId: string | undefined;
+  projectId: string;
   /** The open card shows its title big, like a heading. */
   bigTitle?: boolean;
   /** A first row, such as the column the card is in. */
@@ -40,13 +41,17 @@ export function FieldRow({ label, children }: Readonly<{ label: string; children
 export function TaskFields({
   draft,
   onChange,
-  workspaceId,
+  projectId,
   bigTitle,
   first,
   disabled,
 }: TaskFieldsProps) {
-  const members = useMembers(workspaceId);
-  const activeMembers = (members.data ?? []).filter((member) => member.status === 'active');
+  const people = useProjectPeople(projectId);
+  const members = useMembers(useProject(projectId).data?.workspaceId);
+  // Someone who can't see the project any more can still be taken off the card.
+  const choices = (members.data ?? []).filter(
+    (member) => people.includes(member) || draft.assigneeIds.includes(member.userId),
+  );
   const set = (patch: Partial<TaskDraft>) => onChange({ ...draft, ...patch });
   const toggle = (userId: string) =>
     set({
@@ -85,7 +90,7 @@ export function TaskFields({
         {first}
         <FieldRow label="Assignees">
           <div role="group" aria-label="Assignees" className="flex flex-wrap gap-1.5">
-            {activeMembers.map((member) => {
+            {choices.map((member) => {
               const on = draft.assigneeIds.includes(member.userId);
               return (
                 <button
@@ -110,7 +115,7 @@ export function TaskFields({
                 </button>
               );
             })}
-            {activeMembers.length === 0 ? (
+            {choices.length === 0 ? (
               <span className="text-sm text-muted">
                 {members.isLoading ? 'Loading people' : 'No one to assign yet.'}
               </span>

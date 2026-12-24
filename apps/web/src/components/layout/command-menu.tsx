@@ -42,9 +42,14 @@ export function CommandMenu() {
   const pathname = usePathname();
   const queryClient = useQueryClient();
   const workspaceId = useWorkspaceStore((state) => state.currentWorkspaceId);
-  const projects = (useProjects(workspaceId).data ?? []).filter((item) => item.status === 'active');
+  const allProjects = useProjects(workspaceId).data ?? [];
+  const projects = allProjects.filter((item) => item.status === 'active');
   const signOut = useSignOut();
-  const [tasks, setTasks] = useState<Task[]>([]);
+  const [openedTasks, setTasks] = useState<Task[]>([]);
+  // A board opened earlier may be for a team this person has left since.
+  const tasks = openedTasks.filter((task) =>
+    allProjects.some((project) => project.id === task.projectId),
+  );
   const onBoard = /^\/dashboard\/projects\/[^/]+$/.test(pathname);
 
   useEffect(() => {

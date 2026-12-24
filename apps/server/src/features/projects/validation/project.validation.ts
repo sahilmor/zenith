@@ -1,6 +1,13 @@
 import { z } from 'zod';
 
 const objectId = z.string().regex(/^[a-f\d]{24}$/i, 'Invalid id');
+/** Null is everyone in the workspace. An empty list would hide it from everyone who picked it. */
+const projectTeams = z
+  .array(objectId)
+  .min(1, 'Pick at least one team')
+  .max(50)
+  .nullable()
+  .optional();
 const projectKey = z
   .string()
   .trim()
@@ -38,6 +45,7 @@ export const createProjectSchema = z.object({
       .nullable(),
     coverImage: z.string().url().optional().nullable(),
     visibility: z.enum(['private', 'public']).default('private'),
+    teamIds: projectTeams,
   }),
 });
 
@@ -58,6 +66,7 @@ export const updateProjectSchema = z.object({
         .nullable(),
       coverImage: z.string().url().optional().nullable(),
       visibility: z.enum(['private', 'public']).optional(),
+      teamIds: projectTeams,
       ownerId: objectId.optional(),
     })
     .refine((value) => Object.keys(value).length > 0, 'At least one field is required'),

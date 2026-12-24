@@ -7,6 +7,8 @@ const workspaceMemberSchema = new Schema(
     userId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     role: { type: String, enum: workspaceRoles, required: true, default: 'member' },
     status: { type: String, enum: workspaceMemberStatuses, required: true, default: 'active' },
+    /** Kept here, so checking what someone may see takes no extra trip to the database. */
+    teamIds: [{ type: Schema.Types.ObjectId, ref: 'Team' }],
     invitedBy: { type: Schema.Types.ObjectId, ref: 'User', default: null },
     joinedAt: { type: Date, default: null },
   },

@@ -6,6 +6,8 @@ import { CommentModel } from '../../tasks/models/comment.model.js';
 import { SubtaskModel } from '../../tasks/models/subtask.model.js';
 import { TaskActivityModel } from '../../tasks/models/task-activity.model.js';
 import { TaskModel } from '../../tasks/models/task.model.js';
+import type { WorkspaceMemberDocument } from '../../workspaces/models/workspace-member.model.js';
+import { seesEveryProject } from '../../../utils/workspace-access.js';
 import { ProjectModel, type ProjectDocument } from '../models/project.model.js';
 
 export class ProjectRepository {
@@ -28,6 +30,7 @@ export class ProjectRepository {
     color?: string | null;
     coverImage?: string | null;
     visibility: 'private' | 'public';
+    teamIds: Types.ObjectId[] | null;
     ownerId: Types.ObjectId;
     createdBy: Types.ObjectId;
   }): Promise<ProjectDocument> {
@@ -49,6 +52,21 @@ export class ProjectRepository {
     return ProjectModel.find({ workspaceId }).sort({ status: 1, updatedAt: -1 }).exec() as Promise<
       ProjectDocument[]
     >;
+  }
+
+  /** Every project someone may see, from their memberships. The same rule as `canSeeProject`. */
+  public async listVisibleIds(
+    memberships: readonly WorkspaceMemberDocument[],
+  ): Promise<Types.ObjectId[]> {
+    if (memberships.length === 0) return [];
+    return ProjectModel.distinct('_id', {
+      $or: memberships.map((member) => ({
+        workspaceId: member.workspaceId,
+        ...(seesEveryProject(member)
+          ? {}
+          : { $or: [{ teamIds: null }, { teamIds: { $in: member.teamIds } }] }),
+      })),
+    }).exec() as Promise<Types.ObjectId[]>;
   }
 
   public async update(

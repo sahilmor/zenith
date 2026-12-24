@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { ErrorState } from '@/components/common/error-state';
@@ -23,8 +24,13 @@ import {
   useRestoreProject,
   useUpdateProject,
 } from '@/features/projects/api/project-hooks';
+import { ProjectAudience } from '@/features/projects/components/project-audience';
 import { ProjectDangerDialog } from '@/features/projects/components/project-danger-dialog';
-import { useWorkspaceRole, useWorkspaces } from '@/features/workspaces/api/workspace-hooks';
+import {
+  useTeams,
+  useWorkspaceRole,
+  useWorkspaces,
+} from '@/features/workspaces/api/workspace-hooks';
 import { cn } from '@/lib/utils';
 
 type DangerAction = 'archive' | 'restore' | 'delete';
@@ -50,12 +56,17 @@ export default function ProjectSettingsPage() {
   const [columnOpen, setColumnOpen] = useState(false);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
+  const [teamIds, setTeamIds] = useState<string[] | null>(null);
+  const teams = useTeams(project.data?.workspaceId).data ?? [];
 
   useEffect(() => {
     if (!project.data) return;
     setName(project.data.name);
     setDescription(project.data.description ?? '');
   }, [project.data]);
+  // On its own, so saving the name doesn't undo a choice of teams that isn't saved yet.
+  const savedTeamIds = project.data?.teamIds;
+  useEffect(() => setTeamIds(savedTeamIds ?? null), [savedTeamIds]);
 
   const confirmDanger = () => {
     if (!project.data || !dangerAction) return;
@@ -127,6 +138,49 @@ export default function ProjectSettingsPage() {
                   }
                 >
                   Save changes
+                </Button>
+              ) : null}
+            </SettingsSection>
+
+            <SettingsSection
+              title="Who can see it"
+              description="Teams decide who sees a project. Roles decide what they can do in it."
+            >
+              {teams.length > 0 || teamIds ? (
+                <ProjectAudience
+                  teams={teams}
+                  value={teamIds}
+                  onChange={setTeamIds}
+                  disabled={!canManage || archived}
+                />
+              ) : (
+                <p className="text-[15px] leading-normal">
+                  Everyone in this workspace can see it. To limit it,{' '}
+                  {role === 'owner' || role === 'admin' ? (
+                    <>
+                      make a team first, under{' '}
+                      <Link href="/dashboard/workspace/members" className="font-semibold underline">
+                        Members
+                      </Link>
+                      .
+                    </>
+                  ) : (
+                    'ask an owner or admin to make a team first.'
+                  )}
+                </p>
+              )}
+              {canManage && !archived && (teams.length > 0 || teamIds) ? (
+                <Button
+                  className="self-start"
+                  loading={updateProject.isPending}
+                  disabled={
+                    teamIds?.length === 0 ||
+                    [...(teamIds ?? ['everyone'])].sort().join() ===
+                      [...(project.data.teamIds ?? ['everyone'])].sort().join()
+                  }
+                  onClick={() => updateProject.mutate({ teamIds })}
+                >
+                  Save who can see it
                 </Button>
               ) : null}
             </SettingsSection>

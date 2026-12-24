@@ -69,6 +69,13 @@ export function RealtimeProvider({ children }: Readonly<{ children: ReactNode }>
     nextSocket.on('realtime:event', (payload: RealtimeMutationPayload) => {
       if (payload.actorId === userId) return;
       const { resource, workspaceId: eventWorkspaceId, projectId, boardId, taskId } = payload;
+      // Teams changed, or (with no project named) what this person may see has. So forget what isn't
+      // on the screen, which may be of a project they lost, and look at the rest again.
+      if (resource === 'team' || (resource === 'project' && !projectId)) {
+        queryClient.removeQueries({ type: 'inactive' });
+        void queryClient.invalidateQueries();
+        return;
+      }
       if (resource === 'workspace' || resource === 'member') {
         void queryClient.invalidateQueries({ queryKey: workspaceKeys.all, exact: true });
         void queryClient.invalidateQueries({
