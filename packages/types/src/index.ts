@@ -120,6 +120,8 @@ export interface ColumnSummary {
   readonly color: string | null;
   readonly order: number;
   readonly limit: number | null;
+  /** Cards in here are finished: never late, and not on anyone's list of open cards. */
+  readonly done: boolean;
   readonly archived: boolean;
   readonly createdAt: ISODateString;
   readonly updatedAt: ISODateString;

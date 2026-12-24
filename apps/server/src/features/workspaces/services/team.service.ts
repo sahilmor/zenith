@@ -7,6 +7,7 @@ import {
   requireWorkspaceMembership,
   requireWorkspaceRole,
 } from '../../../utils/workspace-access.js';
+import { openColumn } from '../../boards/done-column.js';
 import { ColumnModel, type Column } from '../../boards/models/column.model.js';
 import { ProjectModel } from '../../projects/models/project.model.js';
 import { TaskModel, type Task } from '../../tasks/models/task.model.js';
@@ -17,9 +18,6 @@ import { WorkspaceRepository } from '../repositories/workspace.repository.js';
 import type { CreateTeamInput, UpdateTeamInput } from '../validation/workspace.validation.js';
 
 const teamManagerRoles = new Set<WorkspaceRole>(['owner', 'admin']);
-
-// ponytail: goes by the column's name, as the board does (kanban-board.tsx).
-const doneColumn = /^(done|completed?)$/i;
 
 /** The teams with these ids, which all have to be in this workspace. */
 export const requireTeams = async (
@@ -74,7 +72,7 @@ export class TeamService {
         },
       },
       { $unwind: '$column' },
-      { $match: { 'column.archived': false, 'column.name': { $not: doneColumn } } },
+      { $match: openColumn },
       { $project: { description: 0 } },
     ]);
     return cards.map((card) => ({

@@ -32,12 +32,13 @@ export const filterTasks = (
   filter: BoardFilter,
   me: string | undefined,
   today: string,
+  doneColumnIds: ReadonlySet<string> = new Set(),
 ): Task[] =>
   tasks.filter((task) => {
     const due = toDateInput(task.dueDate);
     return (
       (!filter.mine || (Boolean(me) && task.assigneeIds.includes(me ?? ''))) &&
-      (filter.due !== 'overdue' || isOverdue(task, today)) &&
+      (filter.due !== 'overdue' || (isOverdue(task, today) && !doneColumnIds.has(task.columnId))) &&
       (filter.due !== 'week' || (due >= today && due <= addDays(today, 6))) &&
       (!filter.assigneeId || task.assigneeIds.includes(filter.assigneeId)) &&
       (!filter.label || task.labels.includes(filter.label)) &&

@@ -169,6 +169,8 @@ describe('TeamService', () => {
     const website = await makeBoard('WEB', [team.id]);
     await website.add('Fix the menu', 'Todo', { assigneeIds: [bo._id], number: 3 });
     await website.add('Shipped', 'Done');
+    await website.add('Paid', 'In Progress');
+    await ColumnModel.updateOne({ name: 'In Progress' }, { name: 'Invoiced', done: true });
     await website.add('Thrown away', 'Todo', { archived: true });
     await website.add('In a column that is gone', 'Review');
     await ColumnModel.updateOne(

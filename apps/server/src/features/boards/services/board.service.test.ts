@@ -12,6 +12,7 @@ import { BoardModel } from '../models/board.model.js';
 import { ColumnModel } from '../models/column.model.js';
 import { TaskModel } from '../../tasks/models/task.model.js';
 import { TaskService } from '../../tasks/services/task.service.js';
+import type { UpdateColumnInput } from '../validation/board.validation.js';
 import { BoardService } from './board.service.js';
 
 const tokens = new TokenService();
@@ -171,6 +172,34 @@ describe('Board and Column module', () => {
     await service.deleteColumn(columnId, user._id);
     expect((await ColumnModel.findById(columnId))?.archived).toBe(true);
     expect(await TaskModel.countDocuments()).toBe(1);
+  });
+
+  it('keeps a done column done when it gets another name', async () => {
+    const user = await createUser('owner@example.com');
+    const { project } = await createWorkspaceProject(user);
+    const boards = new BoardService();
+    const { id, columns } = await boards.getProjectBoard(
+      new mongoose.Types.ObjectId(project.id),
+      user._id,
+    );
+    expect(columns.map((column) => column.done)).toEqual([false, false, false, true]);
+    const [todo, , , last] = columns.map((column) => new mongoose.Types.ObjectId(column.id));
+    if (!todo || !last) throw new Error('Columns missing');
+    // As columns were stored before this was a setting: only the name tells.
+    await ColumnModel.collection.updateMany({}, { $unset: { done: '' } });
+    const boardId = new mongoose.Types.ObjectId(id);
+    const listed = await boards.listColumns(boardId, user._id);
+    expect(listed.map((column) => column.done)).toEqual([false, false, false, true]);
+
+    const change = (columnId: mongoose.Types.ObjectId, input: UpdateColumnInput) =>
+      boards.updateColumn(columnId, user._id, input);
+    expect(await change(last, { name: 'Shipped' })).toMatchObject({ name: 'Shipped', done: true });
+    expect(await change(last, { done: false })).toMatchObject({ name: 'Shipped', done: false });
+    expect(await change(todo, { name: 'Backlog' })).toMatchObject({ done: false });
+    expect(await change(todo, { name: 'Completed' })).toMatchObject({ done: true });
+    expect(
+      await boards.createColumn(boardId, user._id, { name: 'Live', done: true }),
+    ).toMatchObject({ done: true });
   });
 
   it('lets members view the board but not manage its columns', async () => {

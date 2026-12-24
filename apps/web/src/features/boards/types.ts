@@ -7,11 +7,13 @@ export interface CreateColumnInput {
   name: string;
   color?: string | null;
   limit?: number | null;
+  done?: boolean;
 }
 
 export interface UpdateColumnInput {
   name?: string;
   color?: string | null;
   limit?: number | null;
+  done?: boolean;
   archived?: boolean;
 }

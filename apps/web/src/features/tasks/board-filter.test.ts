@@ -18,10 +18,12 @@ const tasks = [
   card('today', { dueDate: '2026-03-10T12:00:00.000Z', priority: 'urgent' }),
   card('in-six', { dueDate: '2026-03-16T12:00:00.000Z', assigneeIds: ['ada'] }),
   card('in-seven', { dueDate: '2026-03-17T12:00:00.000Z', labels: ['web'] }),
-  card('late-but-done', { dueDate: '2026-03-01T12:00:00.000Z', status: 'done' }),
+  card('late-but-done', { dueDate: '2026-03-01T12:00:00.000Z', columnId: 'shipped' }),
 ];
 const ids = (filter: Partial<typeof noFilter>) =>
-  filterTasks(tasks, { ...noFilter, ...filter }, 'me', '2026-03-10').map((task) => task.id);
+  filterTasks(tasks, { ...noFilter, ...filter }, 'me', '2026-03-10', new Set(['shipped'])).map(
+    (task) => task.id,
+  );
 
 describe('board filter', () => {
   it('shows everything with no filter', () => {
