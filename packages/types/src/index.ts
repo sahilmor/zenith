@@ -222,6 +222,8 @@ export interface RealtimeMutationPayload<TData = unknown> {
   readonly boardId?: EntityId;
   readonly taskId?: EntityId;
   readonly actorId: EntityId;
+  /** The browser tab the change was made in, if it was made in one. */
+  readonly tabId?: string;
   readonly data?: TData;
   readonly timestamp: ISODateString;
 }

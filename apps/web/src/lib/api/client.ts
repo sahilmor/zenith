@@ -40,10 +40,14 @@ const parseEnvelope = async <TData>(response: Response): Promise<ApiEnvelope<TDa
   return (await response.json()) as ApiEnvelope<TData>;
 };
 
+/** Sent with every request and returned in its live updates, so a tab knows its own changes. */
+export const tabId = Math.random().toString(36).slice(2);
+
 const buildHeaders = (options: RequestOptions): Headers => {
   const headers = new Headers(options.headers);
   if (!headers.has('Content-Type') && options.body !== undefined)
     headers.set('Content-Type', 'application/json');
+  headers.set('x-tab-id', tabId);
   const token = useAuthStore.getState().accessToken;
   if (token && !headers.has('Authorization')) headers.set('Authorization', `Bearer ${token}`);
   return headers;

@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { projectKeys } from '@/features/projects/api/project-hooks';
 import { workspaceKeys } from '@/features/workspaces/api/workspace-hooks';
 import { taskKeys } from '@/features/tasks/api/task-hooks';
+import { tabId } from '@/lib/api/client';
 import { useRealtimeRoom } from './hooks';
 import { RealtimeProvider } from './realtime-provider';
 
@@ -122,27 +123,32 @@ describe('RealtimeProvider', () => {
     );
   });
 
-  it("looks at a team's cards again, also after a change of one's own in another tab", async () => {
+  it.each([
+    ['skips a change made in this tab', { actorId: 'user-1', tabId }, false],
+    ['shows a change of the same person in another tab', { actorId: 'user-1', tabId: 'b' }, true],
+    ['shows a change that names no tab', { actorId: 'user-1' }, true],
+    ["shows someone else's change, whatever tab it names", { actorId: 'user-2', tabId }, true],
+  ])('%s', async (_name, from, reloads) => {
     const queryClient = new QueryClient();
-    queryClient.setQueryData(workspaceKeys.teamCards('team-1'), []);
     queryClient.setQueryData(taskKeys.byBoard('board-1'), []);
+    queryClient.setQueryData(workspaceKeys.teamCards('team-1'), []);
     render(wrapper(queryClient, <RealtimeProvider>Ready</RealtimeProvider>));
     await waitFor(() => expect(socketState.socket).not.toBeNull());
     socketState.socket?.emitServer('realtime:event', {
       id: 'event-1',
       resource: 'task',
-      action: 'moved',
+      action: 'created',
       workspaceId: 'workspace-1',
       projectId: 'project-1',
       boardId: 'board-1',
       taskId: 'task-1',
-      actorId: 'user-1',
       timestamp: new Date().toISOString(),
+      ...from,
     });
     const stale = (key: readonly unknown[]) => queryClient.getQueryState(key)?.isInvalidated;
+    expect(stale(taskKeys.byBoard('board-1'))).toBe(reloads);
+    // A team's page is not changed by hand anywhere, so it always looks again.
     expect(stale(workspaceKeys.teamCards('team-1'))).toBe(true);
-    // The board was already changed on the screen when the card was dropped.
-    expect(stale(taskKeys.byBoard('board-1'))).toBe(false);
   });
 
   it('forgets the boards it kept when what this person may see has changed', async () => {

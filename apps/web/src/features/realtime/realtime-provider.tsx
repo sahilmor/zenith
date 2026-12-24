@@ -8,7 +8,7 @@ import { projectKeys } from '@/features/projects/api/project-hooks';
 import { collaborationKeys } from '@/features/tasks/api/task-collaboration-hooks';
 import { taskKeys } from '@/features/tasks/api/task-hooks';
 import { workspaceKeys } from '@/features/workspaces/api/workspace-hooks';
-import { refreshSession } from '@/lib/api/client';
+import { refreshSession, tabId } from '@/lib/api/client';
 import { useAuthStore } from '@/stores/auth-store';
 import { useWorkspaceStore } from '@/stores/workspace-store';
 import { createRealtimeSocket, type RealtimeSocket } from './socket-client';
@@ -68,10 +68,11 @@ export function RealtimeProvider({ children }: Readonly<{ children: ReactNode }>
     });
     nextSocket.on('realtime:event', (payload: RealtimeMutationPayload) => {
       const { resource, workspaceId: eventWorkspaceId, projectId, boardId, taskId } = payload;
-      // Also for what this person did: nothing else tells a team's page in another tab of theirs.
+      // Also for this tab's own changes: Undo can move a card back while a team's page is open.
       if (resource === 'task' || resource === 'column' || resource === 'project')
         void queryClient.invalidateQueries({ queryKey: workspaceKeys.teamCards() });
-      if (payload.actorId === userId) return;
+      // This tab shows its own changes already. The same person's other tabs and devices do not.
+      if (payload.actorId === userId && payload.tabId === tabId) return;
       // Teams changed, or (with no project named) what this person may see has. So forget what isn't
       // on the screen, which may be of a project they lost, and look at the rest again.
       if (resource === 'team' || (resource === 'project' && !projectId)) {

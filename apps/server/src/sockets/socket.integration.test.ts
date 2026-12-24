@@ -246,6 +246,43 @@ describe('realtime socket server', () => {
     client.close();
   });
 
+  it('names the tab a change was made in, and tells the other tabs of that person', async () => {
+    await startSocketServer();
+    const owner = await createUser('owner@example.com');
+    const { workspace, task } = await createTaskFixture(owner);
+    const client = await connectClient(accessToken(owner));
+    const post = (path: string, body: object) =>
+      fetch(`${url}${path}`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${accessToken(owner)}`,
+          'Content-Type': 'application/json',
+          'x-tab-id': 'tab-1',
+        },
+        body: JSON.stringify(body),
+      });
+
+    // This tab is in no room but its owner's, as when they make their first workspace elsewhere.
+    const madeWorkspace = waitForEvent(client, 'realtime:event');
+    await post('/api/workspaces', { name: 'Second' });
+    await expect(madeWorkspace).resolves.toMatchObject({ resource: 'workspace', tabId: 'tab-1' });
+
+    await emitWithAck(client, 'room:join', { scope: 'workspace', id: workspace.id });
+    const madeCard = waitForEvent(client, 'realtime:event');
+    await post(`/api/columns/${task.columnId}/tasks`, { title: 'From a tab' });
+    await expect(madeCard).resolves.toMatchObject({ resource: 'task', tabId: 'tab-1' });
+
+    const heard: { resource: string; tabId?: string }[] = [];
+    client.on('realtime:event', (event) => heard.push(event));
+    await post(`/api/workspaces/${workspace.id}/projects`, { name: 'Third', key: 'THR' });
+    await expect.poll(() => heard).toHaveLength(2);
+    expect(heard.map(({ resource, tabId }) => [resource, tabId])).toEqual([
+      ['project', 'tab-1'],
+      ['project', 'tab-1'],
+    ]);
+    client.close();
+  });
+
   it('stops sending workspace events to someone removed from it', async () => {
     await startSocketServer();
     const owner = await createUser('owner@example.com');

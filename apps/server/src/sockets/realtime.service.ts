@@ -2,6 +2,7 @@ import type { NotificationSummary, RealtimeMutationPayload } from '@pm/types';
 import { randomUUID } from 'node:crypto';
 import { Types } from 'mongoose';
 import type { RemoteSocket, Server } from 'socket.io';
+import { requestTab } from '../middleware/request-context.middleware.js';
 import { ProjectRepository } from '../features/projects/repositories/project.repository.js';
 import { WorkspaceRepository } from '../features/workspaces/repositories/workspace.repository.js';
 import { canSeeProject } from '../utils/workspace-access.js';
@@ -23,6 +24,12 @@ type AnySocket = Pick<
   'id' | 'data' | 'join' | 'leave' | 'emit'
 >;
 
+/** What every event carries. The tab the change was made in shows it already, and skips the event. */
+const stamp = () => {
+  const tabId = requestTab.getStore();
+  return { id: randomUUID(), timestamp: new Date().toISOString(), ...(tabId ? { tabId } : {}) };
+};
+
 class RealtimeService {
   private io: RealtimeServer | null = null;
   private readonly projects = new ProjectRepository();
@@ -36,20 +43,20 @@ class RealtimeService {
   }
 
   public emitMutation<TData>(
-    input: Omit<RealtimeMutationPayload<TData>, 'id' | 'timestamp'>,
+    input: Omit<RealtimeMutationPayload<TData>, 'id' | 'timestamp' | 'tabId'>,
   ): void {
     if (!this.io) return;
     const payload: RealtimeMutationPayload<TData> = {
       ...input,
-      id: randomUUID(),
-      timestamp: new Date().toISOString(),
+      ...stamp(),
     };
 
     // What happens in a project is only for the people who may see it, not for the whole workspace.
+    // Whoever made or joined a workspace may have other tabs, which are not in its room yet.
     const rooms = new Set<string>(
       payload.projectId
         ? [audienceRoom(payload.projectId), projectRoom(payload.projectId)]
-        : [workspaceRoom(payload.workspaceId)],
+        : [workspaceRoom(payload.workspaceId), userRoom(payload.actorId)],
     );
     if (payload.boardId) rooms.add(boardRoom(payload.boardId));
     if (payload.taskId) rooms.add(taskRoom(payload.taskId));
@@ -97,8 +104,7 @@ class RealtimeService {
           action: 'updated',
           workspaceId,
           actorId,
-          id: randomUUID(),
-          timestamp: new Date().toISOString(),
+          ...stamp(),
         });
     }
   }

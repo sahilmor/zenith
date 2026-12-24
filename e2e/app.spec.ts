@@ -1,5 +1,5 @@
 // What must never break, on every browser and screen size in playwright.config.ts.
-import { expect, test, type BrowserContextOptions } from '@playwright/test';
+import { expect, test, type BrowserContextOptions, type Page } from '@playwright/test';
 import {
   addCard,
   column,
@@ -119,6 +119,45 @@ test('a teammate sees new cards, moves and comments without reloading', async ({
     grace.getByRole('region', { name: 'Comments' }).getByText('Looks good'),
   ).toBeVisible();
   await other.close();
+});
+
+test('another tab of the same person shows new cards, moves and edits without reloading', async ({
+  page,
+  context,
+}) => {
+  const board = await newBoard(page, await signIn(page));
+  const cards = /\/api\/boards\/[a-f\d]{24}\/tasks$/;
+  // A tab loads the cards again once it hears of changes. From then on only live updates help it.
+  const open = async (tab: Page) => {
+    const listening = tab.waitForResponse(cards);
+    await tab.goto(board.path);
+    await listening;
+  };
+  await open(page);
+  const second = await context.newPage();
+  await open(second);
+  let reloads = 0;
+  page.on('request', (request) => {
+    if (cards.test(request.url())) reloads += 1;
+  });
+
+  await addCard(page, 'Todo', 'Ship it');
+  await expect(second.getByRole('button', { name: 'Ship it', exact: true })).toBeVisible();
+  // The tab that made the card has it already, so it does not load the board again.
+  expect(reloads).toBe(0);
+
+  await moveCard(page, 'Ship it', 'In Progress');
+  await showColumn(second, 'In Progress');
+  await expect(column(second, 'In Progress').getByText('Ship it')).toBeVisible();
+  await expect(column(second, 'Todo').getByRole('article')).toHaveCount(0);
+
+  await showColumn(page, 'In Progress');
+  await column(page, 'In Progress').getByRole('button', { name: 'Ship it', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Title', exact: true }).fill('Ship it today');
+  // With the keyboard, as the note about the moved card covers this button for a few seconds.
+  await page.getByRole('button', { name: 'Save and close' }).press('Enter');
+  await expect(second.getByRole('button', { name: 'Ship it today', exact: true })).toBeVisible();
+  await expect(second.getByRole('button', { name: 'Ship it', exact: true })).toHaveCount(0);
 });
 
 test('filters hide the other cards and give them back', async ({ page }) => {
