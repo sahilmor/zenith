@@ -127,15 +127,18 @@ const sendNews = async (user: UserDocument, now: Date, sender: Sender): Promise<
     if (!card || !projects.has(String(item.projectId))) return false;
     return item.type !== 'task_assigned' || card.assigneeIds.some((id) => id.equals(user._id));
   });
-  // Each is taken in one step, so two servers never send the same news.
+  // Each is taken in one step, so two servers never send the same news. What does not fit in this
+  // email is not taken, and goes in the next one.
   const taken = await Promise.all(
-    current.map((item) =>
-      NotificationModel.findOneAndUpdate(
-        { _id: item._id, emailedAt: null },
-        { emailedAt: now },
-        { timestamps: false },
+    current
+      .slice(0, maxItems)
+      .map((item) =>
+        NotificationModel.findOneAndUpdate(
+          { _id: item._id, emailedAt: null },
+          { emailedAt: now },
+          { timestamps: false },
+        ),
       ),
-    ),
   );
   const news = taken.filter((item) => item !== null);
   const [first] = news;
@@ -148,7 +151,7 @@ const sendNews = async (user: UserDocument, now: Date, sender: Sender): Promise<
     await deliver(user, now, sender, {
       title: only ? first.message.replace(/\.$/, '') : `${news.length} new things for you`,
       summary: only ? 'You have not read this in Zenith yet.' : 'You have not read these yet.',
-      items: news.slice(0, maxItems).map((item) => ({
+      items: news.map((item) => ({
         // On its own, the title above has said it already.
         text: only ? `${project?.key}-${number} in ${project?.name}` : item.message,
         url: cardUrl(item.projectId, item.taskId),

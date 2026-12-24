@@ -140,6 +140,15 @@ describe('Update emails', () => {
     expect(sent).toHaveLength(1);
   });
 
+  it('leaves what does not fit in one email for the next one', async () => {
+    await wants(['assigned']);
+    for (let count = 1; count <= 21; count += 1) await give(`Card ${count}`);
+    await roundIn(minutes(6));
+    await roundIn(minutes(11));
+    await roundIn(minutes(16));
+    expect(sent.map((email) => email.items.length)).toEqual([20, 1]);
+  });
+
   it('tries again when sending fails, and stops at the limit for the day', async () => {
     await wants(['assigned']);
     await give('Try again');
