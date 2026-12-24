@@ -197,6 +197,10 @@ describe('Board and Column module', () => {
     expect(await change(last, { done: false })).toMatchObject({ name: 'Shipped', done: false });
     expect(await change(todo, { name: 'Backlog' })).toMatchObject({ done: false });
     expect(await change(todo, { name: 'Completed' })).toMatchObject({ done: true });
+    // Set by hand, so other changes leave it alone, whatever the name.
+    expect(await change(todo, { done: false })).toMatchObject({ name: 'Completed', done: false });
+    expect(await change(todo, { limit: 5 })).toMatchObject({ limit: 5, done: false });
+    expect(await change(todo, { name: 'Done' })).toMatchObject({ name: 'Done', done: false });
     expect(
       await boards.createColumn(boardId, user._id, { name: 'Live', done: true }),
     ).toMatchObject({ done: true });

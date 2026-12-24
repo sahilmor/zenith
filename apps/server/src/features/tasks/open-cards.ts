@@ -18,6 +18,8 @@ export const listOpenCards = async (
       $match: {
         projectId: { $in: projectIds },
         archived: false,
+        // Finished, whatever column it is in. The board never calls these late either.
+        status: { $ne: 'done' },
         ...(assigneeId ? { assigneeIds: assigneeId } : {}),
       },
     },
