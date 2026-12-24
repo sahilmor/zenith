@@ -4,6 +4,8 @@ import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { projectKeys } from '@/features/projects/api/project-hooks';
 import { workspaceKeys } from '@/features/workspaces/api/workspace-hooks';
+import { taskKeys } from '@/features/tasks/api/task-hooks';
+import { useRealtimeRoom } from './hooks';
 import { RealtimeProvider } from './realtime-provider';
 
 type Handler = (payload?: unknown) => void;
@@ -11,6 +13,7 @@ type Handler = (payload?: unknown) => void;
 class FakeSocket {
   public readonly handlers = new Map<string, Handler[]>();
   public readonly emitted: { event: string; payload: unknown }[] = [];
+  public readonly acks: (() => void)[] = [];
 
   public connect() {
     this.emitServer('connect');
@@ -24,8 +27,9 @@ class FakeSocket {
     this.handlers.set(event, [...(this.handlers.get(event) ?? []), handler]);
   }
 
-  public emit(event: string, payload: unknown) {
+  public emit(event: string, payload: unknown, ack?: () => void) {
     this.emitted.push({ event, payload });
+    if (ack) this.acks.push(ack);
   }
 
   public removeAllListeners() {
@@ -116,6 +120,28 @@ describe('RealtimeProvider', () => {
     expect(queryClient.getQueryState(workspaceKeys.detail('workspace-1'))?.isInvalidated).toBe(
       false,
     );
+  });
+
+  it('reloads the cards of a board once it hears of changes, as it may have missed some', async () => {
+    const queryClient = new QueryClient();
+    queryClient.setQueryData(taskKeys.byBoard('board-1'), []);
+    function Board() {
+      useRealtimeRoom('board', 'board-1');
+      return null;
+    }
+    render(
+      wrapper(
+        queryClient,
+        <RealtimeProvider>
+          <Board />
+        </RealtimeProvider>,
+      ),
+    );
+    await waitFor(() => expect(socketState.socket?.acks).toHaveLength(1));
+    const stale = () => queryClient.getQueryState(taskKeys.byBoard('board-1'))?.isInvalidated;
+    expect(stale()).toBe(false);
+    socketState.socket?.acks[0]?.();
+    expect(stale()).toBe(true);
   });
 
   it('refetches everything after reconnecting, as events were missed meanwhile', async () => {

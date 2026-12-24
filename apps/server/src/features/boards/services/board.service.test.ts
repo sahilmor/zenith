@@ -94,6 +94,53 @@ describe('Board and Column module', () => {
     expect(await ColumnModel.countDocuments({ boardId: created.id })).toBe(4);
   });
 
+  it('answers with the project, its columns and its open cards at once', async () => {
+    const user = await createUser('owner@example.com');
+    const { project } = await createWorkspaceProject(user);
+    const [todo] = await ColumnModel.find().sort({ order: 1 });
+    const tasks = new TaskService();
+    const add = (title: string) =>
+      tasks.createTask(todo?._id as mongoose.Types.ObjectId, user._id, {
+        title,
+        priority: 'medium',
+        status: 'open',
+        assigneeIds: [],
+        labels: [],
+      });
+    await add('First');
+    const archived = await add('Archived');
+    await add('Second');
+    await tasks.archiveTask(new mongoose.Types.ObjectId(archived.id), user._id);
+
+    const get = (path: string) =>
+      request(createApp()).get(path).set('Authorization', bearer(user)).expect(200);
+    const { data } = (await get(`/api/projects/${project.id}/board`)).body;
+
+    expect(data.project).toEqual((await get(`/api/projects/${project.id}`)).body.data);
+    expect(data.columns.map((column: { name: string }) => column.name)).toEqual([
+      'Todo',
+      'In Progress',
+      'Review',
+      'Done',
+    ]);
+    expect(data.tasks.map((task: { title: string }) => task.title)).toEqual(['First', 'Second']);
+    // Reloading only the cards gives the same ones.
+    expect((await get(`/api/boards/${data.id}/tasks`)).body.data).toEqual(data.tasks);
+  });
+
+  it('does not make a missing board for someone outside the workspace', async () => {
+    const owner = await createUser('owner@example.com');
+    const outsider = await createUser('outsider@example.com');
+    const { project } = await createWorkspaceProject(owner);
+    await BoardModel.deleteMany({});
+    const projectId = new mongoose.Types.ObjectId(project.id);
+
+    await expect(new BoardService().getProjectBoard(projectId, outsider._id)).rejects.toThrow(
+      'Workspace access denied',
+    );
+    expect(await BoardModel.countDocuments()).toBe(0);
+  });
+
   it('renames columns, and only archives them once they are empty', async () => {
     const user = await createUser('owner@example.com');
     const { project } = await createWorkspaceProject(user);

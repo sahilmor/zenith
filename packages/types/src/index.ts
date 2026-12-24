@@ -111,6 +111,13 @@ export interface ColumnSummary {
   readonly updatedAt: ISODateString;
 }
 
+/** Everything a board shows, in one answer. */
+export interface ProjectBoard extends BoardSummary {
+  readonly project: ProjectSummary;
+  readonly columns: ColumnSummary[];
+  readonly tasks: TaskSummary[];
+}
+
 export interface TaskSummary {
   readonly id: EntityId;
   readonly workspaceId: EntityId;

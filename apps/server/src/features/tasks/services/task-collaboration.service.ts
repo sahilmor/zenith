@@ -53,8 +53,10 @@ export class TaskCollaborationService {
     taskId: Types.ObjectId,
     userId: Types.ObjectId,
   ): Promise<TaskCommentSummary[]> {
-    await this.requireTaskAccess(taskId, userId);
-    const comments = await this.comments.listByTask(taskId);
+    const [comments] = await Promise.all([
+      this.comments.listByTask(taskId),
+      this.requireTaskAccess(taskId, userId),
+    ]);
     return comments.map((comment) => this.toCommentSummary(comment));
   }
 
@@ -128,8 +130,10 @@ export class TaskCollaborationService {
     taskId: Types.ObjectId,
     userId: Types.ObjectId,
   ): Promise<TaskActivitySummary[]> {
-    await this.requireTaskAccess(taskId, userId);
-    const activity = await this.activities.listByTask(taskId);
+    const [activity] = await Promise.all([
+      this.activities.listByTask(taskId),
+      this.requireTaskAccess(taskId, userId),
+    ]);
     return activity.map((item) => this.toActivitySummary(item));
   }
 
@@ -195,8 +199,8 @@ export class TaskCollaborationService {
     taskId: Types.ObjectId,
     userId: Types.ObjectId,
   ): Promise<TaskDocument> {
-    const task = await this.requireTaskAccess(taskId, userId);
-    if (task.archived) throw new ForbiddenError('Archived tasks cannot be modified');
+    const task = await this.tasks.findById(taskId);
+    if (!task) throw new NotFoundError('Task not found');
     await requireWorkspaceRole(
       this.workspaces,
       task.workspaceId,
@@ -204,6 +208,7 @@ export class TaskCollaborationService {
       taskWriteRoles,
       'Task collaboration access required',
     );
+    if (task.archived) throw new ForbiddenError('Archived tasks cannot be modified');
     return task;
   }
 

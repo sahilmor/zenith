@@ -1,8 +1,11 @@
-import type { BoardSummary, ColumnSummary, WorkspaceRole } from '@pm/types';
+import type { ColumnSummary, ProjectBoard, WorkspaceRole } from '@pm/types';
 import type { Types } from 'mongoose';
 import type { ProjectDocument } from '../../projects/models/project.model.js';
+import { toProjectSummary } from '../../projects/project-summary.js';
 import { ProjectRepository } from '../../projects/repositories/project.repository.js';
 import { TaskModel } from '../../tasks/models/task.model.js';
+import { TaskRepository } from '../../tasks/repositories/task.repository.js';
+import { toTaskSummary } from '../../tasks/task-summary.js';
 import { WorkspaceRepository } from '../../workspaces/repositories/workspace.repository.js';
 import { ConflictError, NotFoundError } from '../../../utils/app-error.js';
 import {
@@ -29,18 +32,39 @@ export class BoardService {
     private readonly columns = new ColumnRepository(),
     private readonly projects = new ProjectRepository(),
     private readonly workspaces = new WorkspaceRepository(),
+    private readonly tasks = new TaskRepository(),
   ) {}
 
-  /** Every project has one board. Older projects may have several, or none yet. */
+  /**
+   * Everything a board shows. Every project has one board; older ones may have several, or none yet.
+   * Each trip to the database can take a quarter of a second, so this asks side by side: two trips.
+   */
   public async getProjectBoard(
     projectId: Types.ObjectId,
     userId: Types.ObjectId,
-  ): Promise<BoardSummary> {
-    const project = await this.projects.findById(projectId);
+  ): Promise<ProjectBoard> {
+    const [project, existing] = await Promise.all([
+      this.projects.findById(projectId),
+      this.boards.findByProject(projectId),
+    ]);
     if (!project) throw new NotFoundError('Project not found');
-    await requireWorkspaceMembership(this.workspaces, project.workspaceId, userId);
-    const board = (await this.boards.findByProject(projectId)) ?? (await this.createBoard(project));
-    return this.toBoardSummary(board);
+    const checkAccess = () =>
+      requireWorkspaceMembership(this.workspaces, project.workspaceId, userId);
+    if (!existing) await checkAccess();
+    const board = existing ?? (await this.createBoard(project));
+    const [columns, tasks] = await Promise.all([
+      this.columns.listByBoard(board._id),
+      this.tasks.listByBoard(board._id),
+      checkAccess(),
+    ]);
+    return {
+      id: board.id,
+      workspaceId: board.workspaceId.toString(),
+      projectId: board.projectId.toString(),
+      project: toProjectSummary(project),
+      columns: columns.map((column) => this.toColumnSummary(column)),
+      tasks: tasks.map(toTaskSummary),
+    };
   }
 
   public async createBoard(project: ProjectDocument): Promise<BoardDocument> {
@@ -88,8 +112,10 @@ export class BoardService {
     boardId: Types.ObjectId,
     userId: Types.ObjectId,
   ): Promise<ColumnSummary[]> {
-    await this.requireBoardAccess(boardId, userId);
-    const columns = await this.columns.listByBoard(boardId);
+    const [columns] = await Promise.all([
+      this.columns.listByBoard(boardId),
+      this.requireBoardAccess(boardId, userId),
+    ]);
     return columns.map((column) => this.toColumnSummary(column));
   }
 
@@ -164,14 +190,6 @@ export class BoardService {
     if (!column) throw new NotFoundError('Column not found');
     const board = await this.requireBoardWriteAccess(column.boardId, userId);
     return { board, column };
-  }
-
-  private toBoardSummary(board: BoardDocument): BoardSummary {
-    return {
-      id: board.id,
-      workspaceId: board.workspaceId.toString(),
-      projectId: board.projectId.toString(),
-    };
   }
 
   private toColumnSummary(column: ColumnDocument): ColumnSummary {

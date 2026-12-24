@@ -203,8 +203,10 @@ export class WorkspaceService {
     workspaceId: Types.ObjectId,
     userId: Types.ObjectId,
   ): Promise<WorkspaceMemberSummary[]> {
-    await this.requireActiveMembership(workspaceId, userId);
-    const members = await this.workspaces.listMembers(workspaceId);
+    const [members] = await Promise.all([
+      this.workspaces.listMembers(workspaceId),
+      this.requireActiveMembership(workspaceId, userId),
+    ]);
     return members.map((member) => this.toMemberSummary(member));
   }
 

@@ -1,6 +1,9 @@
 'use client';
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { ProjectBoard } from '@pm/types';
+import { useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
+import { projectKeys } from '@/features/projects/api/project-hooks';
+import { taskKeys } from '@/features/tasks/api/task-hooks';
 import { apiRequest } from '@/lib/api/client';
 import type { Board, BoardColumn, CreateColumnInput, UpdateColumnInput } from '../types';
 
@@ -9,10 +12,26 @@ export const boardKeys = {
   columns: (boardId: string | null | undefined) => ['boards', boardId, 'columns'] as const,
 };
 
+/**
+ * Loads a board with its project, columns and cards in one request, and hands each to the hook that
+ * looks after it. What is there already stays: it can be newer, and its own hook reloads it.
+ */
 export function useProjectBoard(projectId: string) {
+  const queryClient = useQueryClient();
+  const fill = (queryKey: QueryKey, data: unknown) => {
+    if (!queryClient.getQueryData(queryKey)) queryClient.setQueryData(queryKey, data);
+  };
   return useQuery({
     queryKey: boardKeys.byProject(projectId),
-    queryFn: () => apiRequest<Board>(`/api/projects/${projectId}/board`),
+    queryFn: async (): Promise<Board> => {
+      const { project, columns, tasks, ...board } = await apiRequest<ProjectBoard>(
+        `/api/projects/${projectId}/board`,
+      );
+      fill(projectKeys.detail(projectId), project);
+      fill(boardKeys.columns(board.id), columns);
+      fill(taskKeys.byBoard(board.id), tasks);
+      return board;
+    },
   });
 }
 
