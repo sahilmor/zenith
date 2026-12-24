@@ -233,7 +233,10 @@ export class TaskService {
     const updated = await this.tasks.update(taskId, {
       archived: false,
       status: 'open',
-      columnId: column._id,
+      // Its place was in the old column, so in another one it goes to the end.
+      ...(column._id.equals(task.columnId)
+        ? {}
+        : { columnId: column._id, order: await this.tasks.nextOrder(column._id) }),
     });
     if (!updated) throw new NotFoundError('Task not found');
     await Promise.all([

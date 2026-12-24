@@ -125,6 +125,8 @@ describe('Task and Subtask module', () => {
     expect(await service.restoreTask(second, user._id)).toMatchObject({
       archived: false,
       columnId: todo.id,
+      // A place of its own there. It was the second card in its old column.
+      order: 0,
     });
     expect(await titles()).toEqual([]);
 
