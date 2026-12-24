@@ -85,8 +85,9 @@ export function RealtimeProvider({ children }: Readonly<{ children: ReactNode }>
       }
       if (resource === 'column' && boardId)
         void queryClient.invalidateQueries({ queryKey: boardKeys.columns(boardId) });
-      // ponytail: refetches every open column; patch the cache from the event if boards get big.
-      if (resource === 'task') void queryClient.invalidateQueries({ queryKey: ['columns'] });
+      // ponytail: reloads the whole board; patch the cache from the event if boards get big.
+      if (resource === 'task' && boardId)
+        void queryClient.invalidateQueries({ queryKey: taskKeys.byBoard(boardId) });
       if (taskId) {
         void queryClient.invalidateQueries({ queryKey: taskKeys.detail(taskId) });
         void queryClient.invalidateQueries({ queryKey: taskKeys.subtasks(taskId) });

@@ -26,6 +26,14 @@ export const createTask: RequestHandler = asyncHandler(async (request, response)
   sendSuccess(response, 201, 'Task created', task);
 });
 
+export const listBoardTasks: RequestHandler = asyncHandler(async (request, response) => {
+  const tasks = await taskService.listBoardTasks(
+    paramObjectId(request.params.boardId),
+    requireUserId(request),
+  );
+  sendSuccess(response, 200, 'Tasks retrieved', tasks);
+});
+
 export const listTasks: RequestHandler = asyncHandler(async (request, response) => {
   const tasks = await taskService.listTasks(
     paramObjectId(request.params.columnId),

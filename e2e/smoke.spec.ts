@@ -1,5 +1,5 @@
 // Quick checks that the important pages are up. They only look, so they are safe on the live site:
-//   E2E_BASE_URL=https://www.zenithtasks.space E2E_API_URL=https://zenith-hr5v.onrender.com npm run smoke
+//   E2E_BASE_URL=https://www.zenithtasks.space E2E_API_URL=https://zenith-singapore.onrender.com npm run smoke
 import { expect, test } from '@playwright/test';
 
 const api = process.env.E2E_API_URL ?? 'http://localhost:4100';

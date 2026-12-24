@@ -9,4 +9,5 @@ export const columnTaskRouter = Router();
 columnTaskRouter.use(verifyToken);
 
 columnTaskRouter.post('/:columnId/tasks', validate(createTaskSchema), createTask);
+// The site asks for a whole board now. Tabs that were opened before that still ask per column.
 columnTaskRouter.get('/:columnId/tasks', validate(columnTaskParamsSchema), listTasks);

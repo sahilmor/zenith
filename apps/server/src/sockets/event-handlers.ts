@@ -52,11 +52,11 @@ export const registerSocketHandlers = (socket: AuthenticatedSocket): void => {
         return;
       }
 
-      const allowed = await authorization.canAccessRoom(
-        payload.scope,
-        payload.id,
-        socket.data.user._id,
-      );
+      const [allowed, workspaceId, taskBoardId] = await Promise.all([
+        authorization.canAccessRoom(payload.scope, payload.id, socket.data.user._id),
+        authorization.getWorkspaceIdForRoom(payload.scope, payload.id),
+        payload.scope === 'task' ? authorization.getTaskBoardId(payload.id) : null,
+      ]);
       if (!allowed) {
         ack?.({ ok: false, message: 'Room access denied' });
         socket.emit('error', { message: 'Room access denied' });
@@ -64,15 +64,11 @@ export const registerSocketHandlers = (socket: AuthenticatedSocket): void => {
       }
 
       const room = roomName(payload.scope, payload.id);
-      const workspaceId = await authorization.getWorkspaceIdForRoom(payload.scope, payload.id);
       const joined = connectionManager.join(socket, room);
       if (joined) await socket.join(room);
       socket.data.joinedRooms.add(room);
       if (workspaceId) socket.data.roomWorkspaceIds.set(room, workspaceId.toString());
-      if (payload.scope === 'task') {
-        const boardId = await authorization.getTaskBoardId(payload.id);
-        if (boardId) boardOfTaskRoom.set(room, boardRoom(boardId.toString()));
-      }
+      if (taskBoardId) boardOfTaskRoom.set(room, boardRoom(taskBoardId.toString()));
       emitPresenceSnapshot(socket, room);
       if (payload.scope === 'board') sendOpenCards(socket, room);
       ack?.({ ok: true });

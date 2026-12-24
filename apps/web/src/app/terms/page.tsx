@@ -35,18 +35,28 @@ const sections = [
       'We work to keep Zenith running, but it can be slow or down at times. After a quiet spell the server can take up to a minute to wake. Keep your own copy of anything critical.',
     ],
   ],
-  ['Price', ['[PRICING TERMS]']],
+  [
+    'Price',
+    [
+      'Zenith is free to use. If we add paid features, we will show you the price first, and you will not be charged unless you choose to pay.',
+    ],
+  ],
   [
     'Ending',
     [
       'You can stop using Zenith at any time. We may suspend an account that breaks these terms, and we tell you why when we can.',
     ],
   ],
-  ['Liability', ['Zenith is provided as it is. [LIABILITY TERMS, written with legal advice]']],
+  [
+    'Liability',
+    [
+      'Zenith is provided as it is, without warranties. As far as the law allows, we are not liable for indirect losses, such as lost profits, lost business or lost data. Our total liability to you is limited to ₹1,000. Nothing here limits liability that the law does not allow us to limit.',
+    ],
+  ],
   [
     'Changes and contact',
     [
-      'We post changes here and update the date at the top. Questions: [CONTACT EMAIL]. These terms are governed by the laws of [JURISDICTION].',
+      'We post changes here and update the date at the top. Questions: mor.sahil05.28@gmail.com. These terms are governed by the laws of India. Courts in Sonipat, Haryana have jurisdiction..',
     ],
   ],
 ] as const;
@@ -55,7 +65,7 @@ export default function TermsPage() {
   return (
     <LegalPage
       title="Terms."
-      intro="Last updated [DATE]. The rules for using Zenith, kept short."
+      intro="Last updated 2026-12-22. The rules for using Zenith, kept short."
       sections={sections}
     />
   );

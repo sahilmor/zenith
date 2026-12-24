@@ -42,10 +42,12 @@ export class TaskCollaborationService {
       content: input.content,
       mentionedUserIds: await this.findMentions(task, input.content),
     });
-    await this.recordTaskActivity(task, userId, 'comment.added', { commentId: comment.id });
+    await Promise.all([
+      this.recordTaskActivity(task, userId, 'comment.added', { commentId: comment.id }),
+      this.notifyMentions(task, userId, comment.mentionedUserIds),
+    ]);
     const summary = this.toCommentSummary(comment);
     this.emitCommentChange(task, userId, 'created', summary);
-    await this.notifyMentions(task, userId, comment.mentionedUserIds);
     return summary;
   }
 
@@ -53,8 +55,10 @@ export class TaskCollaborationService {
     taskId: Types.ObjectId,
     userId: Types.ObjectId,
   ): Promise<TaskCommentSummary[]> {
-    await this.requireTaskAccess(taskId, userId);
-    const comments = await this.comments.listByTask(taskId);
+    const [comments] = await Promise.all([
+      this.comments.listByTask(taskId),
+      this.requireTaskAccess(taskId, userId),
+    ]);
     return comments.map((comment) => this.toCommentSummary(comment));
   }
 
@@ -67,15 +71,17 @@ export class TaskCollaborationService {
     const mentions = await this.findMentions(task, input.content);
     const updated = await this.comments.update(commentId, input.content, mentions);
     if (!updated) throw new NotFoundError('Comment not found');
-    await this.recordTaskActivity(task, userId, 'comment.updated', { commentId: comment.id });
+    const alreadyNotified = new Set(comment.mentionedUserIds.map((id) => id.toString()));
+    await Promise.all([
+      this.recordTaskActivity(task, userId, 'comment.updated', { commentId: comment.id }),
+      this.notifyMentions(
+        task,
+        userId,
+        mentions.filter((id) => !alreadyNotified.has(id.toString())),
+      ),
+    ]);
     const summary = this.toCommentSummary(updated);
     this.emitCommentChange(task, userId, 'updated', summary);
-    const alreadyNotified = new Set(comment.mentionedUserIds.map((id) => id.toString()));
-    await this.notifyMentions(
-      task,
-      userId,
-      mentions.filter((id) => !alreadyNotified.has(id.toString())),
-    );
     return summary;
   }
 
@@ -101,10 +107,8 @@ export class TaskCollaborationService {
       content: input.content,
       mentionedUserIds: await this.findMentions(task, input.content),
     });
-    await this.recordTaskActivity(task, userId, 'comment.replied', { commentId: reply.id });
-    const summary = this.toCommentSummary(reply);
-    this.emitCommentChange(task, userId, 'created', summary);
     await Promise.all([
+      this.recordTaskActivity(task, userId, 'comment.replied', { commentId: reply.id }),
       notificationService.create({
         userId: parent.authorId,
         workspaceId: task.workspaceId,
@@ -121,6 +125,8 @@ export class TaskCollaborationService {
         reply.mentionedUserIds.filter((id) => !id.equals(parent.authorId)),
       ),
     ]);
+    const summary = this.toCommentSummary(reply);
+    this.emitCommentChange(task, userId, 'created', summary);
     return summary;
   }
 
@@ -128,8 +134,10 @@ export class TaskCollaborationService {
     taskId: Types.ObjectId,
     userId: Types.ObjectId,
   ): Promise<TaskActivitySummary[]> {
-    await this.requireTaskAccess(taskId, userId);
-    const activity = await this.activities.listByTask(taskId);
+    const [activity] = await Promise.all([
+      this.activities.listByTask(taskId),
+      this.requireTaskAccess(taskId, userId),
+    ]);
     return activity.map((item) => this.toActivitySummary(item));
   }
 
@@ -195,8 +203,8 @@ export class TaskCollaborationService {
     taskId: Types.ObjectId,
     userId: Types.ObjectId,
   ): Promise<TaskDocument> {
-    const task = await this.requireTaskAccess(taskId, userId);
-    if (task.archived) throw new ForbiddenError('Archived tasks cannot be modified');
+    const task = await this.tasks.findById(taskId);
+    if (!task) throw new NotFoundError('Task not found');
     await requireWorkspaceRole(
       this.workspaces,
       task.workspaceId,
@@ -204,6 +212,7 @@ export class TaskCollaborationService {
       taskWriteRoles,
       'Task collaboration access required',
     );
+    if (task.archived) throw new ForbiddenError('Archived tasks cannot be modified');
     return task;
   }
 

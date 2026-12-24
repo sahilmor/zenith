@@ -2,7 +2,8 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Swiss signal, Cobalt. Square corners, ink rules, one blue. */
+/* Swiss signal, Cobalt. Square corners, ink rules, one blue.
+   Danger and soon only ever mean hurry. Teal to pink, and the blue, tell people and labels apart. */
 :root {
   color-scheme: light;
   --bg: #f4f4f1;
@@ -15,6 +16,12 @@
   --accent: #1f3bff;
   --accent-ink: #ffffff;
   --danger: #c42b1c;
+  --soon: #e56a00;
+  --teal: #0b6b7d;
+  --green: #1a7038;
+  --yellow: #f2c230;
+  --yellow-text: #755200;
+  --pink: #b8235f;
   --scrim: rgba(10, 10, 10, 0.55);
 }
 
@@ -30,6 +37,12 @@
   --accent: #7086ff;
   --accent-ink: #0a0a0a;
   --danger: #ff6b5b;
+  --soon: #ff9a4d;
+  --teal: #45bfd0;
+  --green: #55c67f;
+  --yellow: #f2c230;
+  --yellow-text: #f2c230;
+  --pink: #ff86b7;
   --scrim: rgba(0, 0, 0, 0.7);
 }
 
@@ -45,6 +58,12 @@
   --color-accent: var(--accent);
   --color-accent-ink: var(--accent-ink);
   --color-danger: var(--danger);
+  --color-soon: var(--soon);
+  --color-teal: var(--teal);
+  --color-green: var(--green);
+  --color-yellow: var(--yellow);
+  --color-yellow-text: var(--yellow-text);
+  --color-pink: var(--pink);
   --color-scrim: var(--scrim);
 }
 

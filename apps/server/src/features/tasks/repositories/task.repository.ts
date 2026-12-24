@@ -53,6 +53,18 @@ export class TaskRepository {
       new: true,
     }).exec() as Promise<TaskDocument | null>;
   }
+
+  /** Puts any number of cards in their places with one trip to the database. */
+  public async place(
+    cards: { task: TaskDocument; columnId: Types.ObjectId; order: number }[],
+  ): Promise<void> {
+    if (cards.length === 0) return;
+    await TaskModel.bulkWrite(
+      cards.map(({ task, columnId, order }) => ({
+        updateOne: { filter: { _id: task._id }, update: { $set: { columnId, order } } },
+      })),
+    );
+  }
 }
 
 export class SubtaskRepository {

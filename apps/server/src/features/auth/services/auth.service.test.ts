@@ -40,6 +40,16 @@ class FailingEmailService extends UnconfiguredEmailService {
   }
 }
 
+/** Asking for a reset is answered before its code is stored, so this waits for the code. */
+const userWithResetCode = () =>
+  vi.waitFor(async () => {
+    const found = await UserModel.findOne({ passwordResetToken: { $ne: null } }).select(
+      '+passwordResetToken +passwordResetExpiresAt',
+    );
+    if (!found) throw new Error('No reset code yet');
+    return found;
+  });
+
 describe('Authentication flows', () => {
   let mongo: MongoMemoryServer;
 
@@ -99,14 +109,7 @@ describe('Authentication flows', () => {
       .send({ email: 'ada@example.com' })
       .expect(200);
 
-    // The answer does not wait for this.
-    const user = await vi.waitFor(async () => {
-      const found = await UserModel.findOne({ passwordResetToken: { $ne: null } }).select(
-        '+passwordResetToken +passwordResetExpiresAt',
-      );
-      if (!found) throw new Error('No reset token yet');
-      return found;
-    });
+    const user = await userWithResetCode();
     const resetToken = 'reset-token-with-production-length-123';
     user.passwordResetToken = hashToken(resetToken);
     user.passwordResetExpiresAt = new Date(Date.now() + 60_000);
@@ -331,10 +334,7 @@ describe('Authentication flows', () => {
       .post('/api/auth/forgot-password')
       .send({ email: 'ada@example.com' })
       .expect(200);
-    const user = await UserModel.findOne({ email: 'ada@example.com' }).select(
-      '+passwordResetToken +passwordResetExpiresAt',
-    );
-    if (!user) throw new Error('Expected user');
+    const user = await userWithResetCode();
     const resetToken = 'reset-token-with-production-length-123';
     user.passwordResetToken = hashToken(resetToken);
     user.passwordResetExpiresAt = new Date(Date.now() + 60_000);

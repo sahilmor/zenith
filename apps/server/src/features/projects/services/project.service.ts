@@ -1,4 +1,4 @@
-import type { ProjectStatus, ProjectSummary, ProjectVisibility, WorkspaceRole } from '@pm/types';
+import type { ProjectSummary, WorkspaceRole } from '@pm/types';
 import type { Types } from 'mongoose';
 import { WorkspaceRepository } from '../../workspaces/repositories/workspace.repository.js';
 import { ConflictError, ForbiddenError, NotFoundError } from '../../../utils/app-error.js';
@@ -11,6 +11,7 @@ import { WorkspaceMemberModel } from '../../workspaces/models/workspace-member.m
 import { BoardService } from '../../boards/services/board.service.js';
 import { notificationService } from '../../notifications/services/notification.service.js';
 import type { ProjectDocument } from '../models/project.model.js';
+import { toProjectSummary } from '../project-summary.js';
 import { ProjectRepository } from '../repositories/project.repository.js';
 import type { CreateProjectInput, UpdateProjectInput } from '../validation/project.validation.js';
 
@@ -50,7 +51,7 @@ export class ProjectService {
       createdBy: userId,
     });
     await this.boards.createBoard(project);
-    const summary = this.toProjectSummary(project);
+    const summary = toProjectSummary(project);
     realtimeService.emitMutation({
       resource: 'project',
       action: 'created',
@@ -83,9 +84,11 @@ export class ProjectService {
     workspaceId: Types.ObjectId,
     userId: Types.ObjectId,
   ): Promise<ProjectSummary[]> {
-    await requireWorkspaceMembership(this.workspaces, workspaceId, userId);
-    const projects = await this.projects.listByWorkspace(workspaceId);
-    return projects.map((project) => this.toProjectSummary(project));
+    const [projects] = await Promise.all([
+      this.projects.listByWorkspace(workspaceId),
+      requireWorkspaceMembership(this.workspaces, workspaceId, userId),
+    ]);
+    return projects.map(toProjectSummary);
   }
 
   public async getProject(
@@ -93,7 +96,7 @@ export class ProjectService {
     userId: Types.ObjectId,
   ): Promise<ProjectSummary> {
     const project = await this.requireProjectAccess(projectId, userId);
-    return this.toProjectSummary(project);
+    return toProjectSummary(project);
   }
 
   public async updateProject(
@@ -105,7 +108,7 @@ export class ProjectService {
     this.ensureActive(project);
     const updated = await this.projects.update(projectId, input);
     if (!updated) throw new NotFoundError('Project not found');
-    const summary = this.toProjectSummary(updated);
+    const summary = toProjectSummary(updated);
     realtimeService.emitMutation({
       resource: 'project',
       action: 'updated',
@@ -128,7 +131,7 @@ export class ProjectService {
       archivedAt: new Date(),
     });
     if (!updated) throw new NotFoundError('Project not found');
-    const summary = this.toProjectSummary(updated);
+    const summary = toProjectSummary(updated);
     realtimeService.emitMutation({
       resource: 'project',
       action: 'archived',
@@ -145,13 +148,13 @@ export class ProjectService {
     userId: Types.ObjectId,
   ): Promise<ProjectSummary> {
     const project = await this.requireProjectWriteAccess(projectId, userId);
-    if (project.status !== 'archived') return this.toProjectSummary(project);
+    if (project.status !== 'archived') return toProjectSummary(project);
     const updated = await this.projects.update(projectId, {
       status: 'active',
       archivedAt: null,
     });
     if (!updated) throw new NotFoundError('Project not found');
-    const summary = this.toProjectSummary(updated);
+    const summary = toProjectSummary(updated);
     realtimeService.emitMutation({
       resource: 'project',
       action: 'restored',
@@ -205,25 +208,5 @@ export class ProjectService {
   private ensureActive(project: ProjectDocument): void {
     if (project.status === 'archived')
       throw new ForbiddenError('Archived projects cannot be modified');
-  }
-
-  private toProjectSummary(project: ProjectDocument): ProjectSummary {
-    return {
-      id: project.id,
-      workspaceId: project.workspaceId.toString(),
-      name: project.name,
-      key: project.key,
-      description: project.description ?? null,
-      icon: project.icon ?? null,
-      color: project.color ?? null,
-      coverImage: project.coverImage ?? null,
-      visibility: project.visibility as ProjectVisibility,
-      status: project.status as ProjectStatus,
-      ownerId: project.ownerId.toString(),
-      createdBy: project.createdBy.toString(),
-      archivedAt: project.archivedAt?.toISOString() ?? null,
-      createdAt: project.createdAt.toISOString(),
-      updatedAt: project.updatedAt.toISOString(),
-    };
   }
 }

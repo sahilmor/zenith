@@ -66,10 +66,11 @@ export default function ProjectBoardPage() {
   const [columnDialogOpen, setColumnDialogOpen] = useState(false);
   const [taskColumnId, setTaskColumnId] = useState<string | null>(null);
   const setLastProjectId = useWorkspaceStore((state) => state.setLastProjectId);
-  const project = useProject(projectId);
+  // Brings the project, columns and cards along, so the hooks for those start with an answer.
+  const board = useProjectBoard(projectId);
+  const project = useProject(projectId, board.isFetched);
   const workspace = useWorkspaces().data?.find((item) => item.id === project.data?.workspaceId);
   const role = useWorkspaceRole(project.data?.workspaceId);
-  const board = useProjectBoard(projectId);
   const columns = useColumns(board.data?.id);
   const updateColumn = useUpdateColumn(board.data?.id);
   const deleteColumn = useDeleteColumn(board.data?.id);

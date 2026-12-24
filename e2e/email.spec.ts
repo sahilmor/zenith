@@ -70,7 +70,8 @@ test('a forgotten password is replaced through the emailed link, which works onc
   await page.getByLabel('Email').fill(login.email);
   await page.getByLabel('Password', { exact: true }).fill(next.password);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page).toHaveURL(/\/onboarding|\/dashboard/);
+  // The last stop for a new account. Leaving before it would be cut short by the way there.
+  await expect(page).toHaveURL(/\/onboarding/);
 
   await page.goto(link);
   await page.getByLabel('New password').fill(login.password);

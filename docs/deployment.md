@@ -3,16 +3,21 @@
 | Part     | Where         | Address                                                          |
 | -------- | ------------- | ---------------------------------------------------------------- |
 | Site     | Vercel        | `https://www.zenithtasks.space` (the bare domain redirects here) |
-| API      | Render        | `https://zenith-hr5v.onrender.com`                               |
+| API      | Render        | `https://zenith-singapore.onrender.com`                          |
 | Database | MongoDB Atlas | in `MONGODB_URI` on Render                                       |
 | Email    | Resend        | sends as `EMAIL_FROM`                                            |
 | Errors   | Sentry        | off until `SENTRY_DSN` is set                                    |
+
+The API runs in Singapore because the database is in Mumbai: opening a board asks the database several
+times, and from Oregon each time took a quarter of a second. Render can't move a service to another
+region, so moving means a new service.
 
 Merging to `main` deploys both. `railway.json` is left over from an earlier host and is not used.
 
 ## Environment variables
 
-`packages/config/src/env.ts` is the full list, and the server refuses to start when one is wrong.
+`packages/config/src/env.ts` is the full list, and the server refuses to start when one is wrong. Links in
+emails start with `APP_URL`.
 
 ### Render (API)
 
