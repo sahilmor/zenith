@@ -5,7 +5,9 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { Input, Textarea } from '@/components/ui/input';
+import { useTeams } from '@/features/workspaces/api/workspace-hooks';
 import { useCreateProject } from '../api/project-hooks';
+import { ProjectAudience } from './project-audience';
 
 export const suggestProjectKey = (name: string): string =>
   name
@@ -23,6 +25,8 @@ export function CreateProjectDialog({ open, workspaceId, onClose }: CreateProjec
   const [name, setName] = useState('');
   const [key, setKey] = useState('');
   const [description, setDescription] = useState('');
+  const [teamIds, setTeamIds] = useState<string[] | null>(null);
+  const teams = useTeams(workspaceId).data ?? [];
   const createProject = useCreateProject(workspaceId);
   const router = useRouter();
   // Suggested from the name until someone types their own.
@@ -35,12 +39,14 @@ export function CreateProjectDialog({ open, workspaceId, onClose }: CreateProjec
         key: projectKey,
         description: description.trim() ? description : null,
         visibility: 'private',
+        teamIds,
       },
       {
         onSuccess: (project) => {
           setName('');
           setKey('');
           setDescription('');
+          setTeamIds(null);
           onClose();
           router.push(`/dashboard/projects/${project.id}`);
         },
@@ -59,7 +65,12 @@ export function CreateProjectDialog({ open, workspaceId, onClose }: CreateProjec
             Cancel
           </Button>
           <Button
-            disabled={!workspaceId || name.trim().length < 2 || projectKey.trim().length < 2}
+            disabled={
+              !workspaceId ||
+              name.trim().length < 2 ||
+              projectKey.trim().length < 2 ||
+              teamIds?.length === 0
+            }
             loading={createProject.isPending}
             onClick={submit}
           >
@@ -89,6 +100,12 @@ export function CreateProjectDialog({ open, workspaceId, onClose }: CreateProjec
         value={description}
         onChange={(event) => setDescription(event.target.value)}
       />
+      {teams.length > 0 ? (
+        <div>
+          <p className="mb-1.5 text-[13px] font-semibold">Who can see it</p>
+          <ProjectAudience teams={teams} value={teamIds} onChange={setTeamIds} />
+        </div>
+      ) : null}
       <p className="border-t border-ink pt-3 text-sm leading-normal">
         The board starts with four columns. Rename them or add more any time.
       </p>
