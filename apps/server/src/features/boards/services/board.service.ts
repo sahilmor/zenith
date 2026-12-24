@@ -10,6 +10,7 @@ import { WorkspaceRepository } from '../../workspaces/repositories/workspace.rep
 import { ConflictError, NotFoundError } from '../../../utils/app-error.js';
 import { requireProjectAccess } from '../../../utils/workspace-access.js';
 import { realtimeService } from '../../../sockets/realtime.service.js';
+import { isDoneColumn } from '../done-column.js';
 import type { BoardDocument } from '../models/board.model.js';
 import type { ColumnDocument } from '../models/column.model.js';
 import { BoardRepository, ColumnRepository } from '../repositories/board.repository.js';
@@ -17,10 +18,10 @@ import type { CreateColumnInput, UpdateColumnInput } from '../validation/board.v
 
 const boardWriteRoles = new Set<WorkspaceRole>(['owner', 'admin', 'manager']);
 const defaultColumns = [
-  { name: 'Todo', color: '#64748b' },
-  { name: 'In Progress', color: '#3b82f6' },
-  { name: 'Review', color: '#f59e0b' },
-  { name: 'Done', color: '#22c55e' },
+  { name: 'Todo', color: '#64748b', done: false },
+  { name: 'In Progress', color: '#3b82f6', done: false },
+  { name: 'Review', color: '#f59e0b', done: false },
+  { name: 'Done', color: '#22c55e', done: true },
 ] as const;
 
 export class BoardService {
@@ -90,6 +91,7 @@ export class BoardService {
       name: input.name,
       color: input.color ?? null,
       limit: input.limit ?? null,
+      done: isDoneColumn({ done: input.done ?? null, name: input.name }),
       order,
     });
     const summary = this.toColumnSummary(column);
@@ -121,8 +123,14 @@ export class BoardService {
     userId: Types.ObjectId,
     input: UpdateColumnInput,
   ): Promise<ColumnSummary> {
-    const { board } = await this.requireColumnWriteAccess(columnId, userId);
-    const updated = await this.columns.update(columnId, input);
+    const { board, column } = await this.requireColumnWriteAccess(columnId, userId);
+    // A new name can make a column a done one, but renaming "Done" to "Shipped" keeps it one. A
+    // column that was called "Done" already and was set to not done stays that way.
+    const soundsDone = (name: string) => isDoneColumn({ done: null, name });
+    const done =
+      input.done ??
+      (isDoneColumn(column) || (!soundsDone(column.name) && soundsDone(input.name ?? column.name)));
+    const updated = await this.columns.update(columnId, { ...input, done });
     if (!updated) throw new NotFoundError('Column not found');
     const summary = this.toColumnSummary(updated);
     realtimeService.emitMutation({
@@ -194,6 +202,7 @@ export class BoardService {
       color: column.color ?? null,
       order: column.order,
       limit: column.limit ?? null,
+      done: isDoneColumn(column),
       archived: column.archived,
       createdAt: column.createdAt.toISOString(),
       updatedAt: column.updatedAt.toISOString(),

@@ -18,7 +18,7 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { useEffect, useMemo, useState } from 'react';
-import { ArchiveIcon, PlusIcon } from '@/components/ui/icons';
+import { ArchiveIcon, CheckIcon, PlusIcon } from '@/components/ui/icons';
 import { cn } from '@/lib/utils';
 import type { BoardColumn } from '@/features/boards/types';
 import {
@@ -96,6 +96,7 @@ interface KanbanBoardProps {
   onCreateTask: (columnId: string) => void;
   onOpenTask: (task: Task) => void;
   onRenameColumn: (columnId: string, name: string) => void;
+  onSetColumnDone: (columnId: string, done: boolean) => void;
   onArchiveColumn: (columnId: string) => void;
   onAddColumn?: () => void;
   onReorder: (tasksByColumn: TasksByColumn) => void;
@@ -114,6 +115,7 @@ interface KanbanColumnProps {
   onCreateTask: (columnId: string) => void;
   onOpenTask: (task: Task) => void;
   onRenameColumn: (columnId: string, name: string) => void;
+  onSetColumnDone: (columnId: string, done: boolean) => void;
   onArchiveColumn: (columnId: string) => void;
   moveTo: Parameters<typeof TaskCard>[0]['moveTo'];
 }
@@ -130,6 +132,7 @@ function KanbanColumn({
   onCreateTask,
   onOpenTask,
   onRenameColumn,
+  onSetColumnDone,
   onArchiveColumn,
   moveTo,
 }: KanbanColumnProps) {
@@ -138,9 +141,6 @@ function KanbanColumn({
     data: { type: 'column', columnId: column.id },
     disabled: !canDrag,
   });
-
-  // ponytail: goes by the column's name; add a "done" setting if teams rename it.
-  const isDone = /^(done|completed?)$/i.test(column.name);
 
   const over = Boolean(column.limit && tasks.length > column.limit);
 
@@ -178,6 +178,22 @@ function KanbanColumn({
               className="w-full min-w-0 bg-transparent text-sm font-semibold read-only:cursor-default"
               aria-label={canManage ? `Rename ${column.name}` : column.name}
             />
+            {canManage || column.done ? (
+              <button
+                type="button"
+                disabled={!canManage}
+                aria-pressed={column.done}
+                aria-label={`Cards in ${column.name} are done`}
+                title={column.done ? 'Cards here are done' : 'Mark cards here as done'}
+                onClick={() => onSetColumnDone(column.id, !column.done)}
+                className={cn(
+                  'grid size-4 shrink-0 place-items-center border-[1.5px] not-disabled:cursor-pointer',
+                  column.done ? 'border-ink bg-ink text-bg' : 'border-muted hover:border-ink',
+                )}
+              >
+                {column.done ? <CheckIcon weight="bold" className="size-2.5" /> : null}
+              </button>
+            ) : null}
             {canManage ? (
               <button
                 type="button"
@@ -227,7 +243,7 @@ function KanbanColumn({
               projectKey={projectKey}
               moveTo={moveTo}
               disabled={!canDrag}
-              done={isDone}
+              done={column.done}
               selected={task.id === selectedTaskId}
               onOpen={onOpenTask}
             />
@@ -256,6 +272,7 @@ export function KanbanBoard({
   onCreateTask,
   onOpenTask,
   onRenameColumn,
+  onSetColumnDone,
   onArchiveColumn,
   onAddColumn,
   onReorder,
@@ -364,6 +381,7 @@ export function KanbanBoard({
             onCreateTask={onCreateTask}
             onOpenTask={onOpenTask}
             onRenameColumn={onRenameColumn}
+            onSetColumnDone={onSetColumnDone}
             onArchiveColumn={onArchiveColumn}
             moveTo={onMoveTask ? { columns: activeColumns, onMove: onMoveTask } : undefined}
           />

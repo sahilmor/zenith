@@ -120,6 +120,8 @@ export interface ColumnSummary {
   readonly color: string | null;
   readonly order: number;
   readonly limit: number | null;
+  /** Cards in here are finished: never late, and not on anyone's list of open cards. */
+  readonly done: boolean;
   readonly archived: boolean;
   readonly createdAt: ISODateString;
   readonly updatedAt: ISODateString;
@@ -155,8 +157,8 @@ export interface TaskSummary {
   readonly updatedAt: ISODateString;
 }
 
-/** An open card on a team's page, with the column it is in. */
-export interface TeamCard extends Pick<
+/** A card that still needs doing, with the column it is in: on a team's page, or in My work. */
+export interface OpenCard extends Pick<
   TaskSummary,
   'id' | 'projectId' | 'number' | 'title' | 'priority' | 'status' | 'assigneeIds' | 'dueDate'
 > {

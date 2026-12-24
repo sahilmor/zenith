@@ -2,12 +2,12 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiRequest } from '@/lib/api/client';
+import type { OpenCard } from '@/features/tasks/types';
 import type {
   CreateWorkspaceInput,
   InvitationPreview,
   InviteMemberInput,
   Team,
-  TeamCard,
   TeamInput,
   UpdateMemberRoleInput,
   UpdateWorkspaceInput,
@@ -24,8 +24,9 @@ export const workspaceKeys = {
   invitations: (workspaceId: string | null | undefined) =>
     ['workspaces', workspaceId, 'invitations'] as const,
   teams: (workspaceId: string | null | undefined) => ['workspaces', workspaceId, 'teams'] as const,
-  /** Without a team: the cards of every team, to look at them again. */
+  /** Without a team: every list of open cards, My work too, to look at them again. */
   teamCards: (teamId?: string) => ['team-cards', ...(teamId ? [teamId] : [])] as const,
+  myCards: (workspaceId: string | null | undefined) => ['team-cards', 'mine', workspaceId] as const,
   invitationPreview: (token: string | null | undefined) =>
     ['workspaces', 'invitations', token] as const,
 };
@@ -210,9 +211,19 @@ export function useTeams(workspaceId: string | null | undefined) {
 export function useTeamCards(workspaceId: string | null | undefined, teamId: string) {
   return useQuery({
     queryKey: workspaceKeys.teamCards(teamId),
-    queryFn: () => apiRequest<TeamCard[]>(`/api/workspaces/${workspaceId}/teams/${teamId}/cards`),
+    queryFn: () => apiRequest<OpenCard[]>(`/api/workspaces/${workspaceId}/teams/${teamId}/cards`),
     enabled: Boolean(workspaceId),
     // Cards change on the boards, so look again on every visit.
+    staleTime: 0,
+  });
+}
+
+/** What the person signed in still has to do, from every project in the workspace. */
+export function useMyCards(workspaceId: string | null | undefined) {
+  return useQuery({
+    queryKey: workspaceKeys.myCards(workspaceId),
+    queryFn: () => apiRequest<OpenCard[]>(`/api/workspaces/${workspaceId}/my-cards`),
+    enabled: Boolean(workspaceId),
     staleTime: 0,
   });
 }

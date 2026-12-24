@@ -26,6 +26,7 @@ export const createColumnSchema = z.object({
     name: z.string().trim().min(2).max(80),
     color: color.optional().nullable(),
     limit: z.coerce.number().int().positive().optional().nullable(),
+    done: z.boolean().optional(),
   }),
 });
 
@@ -38,6 +39,7 @@ export const updateColumnSchema = z.object({
       name: z.string().trim().min(2).max(80).optional(),
       color: color.optional().nullable(),
       limit: z.coerce.number().int().positive().optional().nullable(),
+      done: z.boolean().optional(),
       archived: z.boolean().optional(),
     })
     .refine((value) => Object.keys(value).length > 0, 'At least one field is required'),

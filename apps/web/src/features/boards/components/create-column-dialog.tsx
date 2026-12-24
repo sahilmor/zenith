@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { CheckList } from '@/components/ui/check-list';
 import { Dialog } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { useCreateColumn } from '../api/board-hooks';
@@ -15,15 +16,22 @@ interface CreateColumnDialogProps {
 export function CreateColumnDialog({ open, boardId, onClose }: CreateColumnDialogProps) {
   const [name, setName] = useState('');
   const [limit, setLimit] = useState('');
+  const [done, setDone] = useState<string[]>([]);
   const createColumn = useCreateColumn(boardId);
 
   const submit = () => {
     createColumn.mutate(
-      { name: name.trim(), limit: limit.trim() ? Number(limit) : null },
+      {
+        name: name.trim(),
+        limit: limit.trim() ? Number(limit) : null,
+        // Left out, the name decides: a column called Done is one either way.
+        ...(done.length > 0 ? { done: true } : {}),
+      },
       {
         onSuccess: () => {
           setName('');
           setLimit('');
+          setDone([]);
           onClose();
         },
       },
@@ -63,6 +71,13 @@ export function CreateColumnDialog({ open, boardId, onClose }: CreateColumnDialo
         hint="Optional. The count turns red when a column holds more."
         value={limit}
         onChange={(event) => setLimit(event.target.value)}
+      />
+      <CheckList
+        label="When a card gets here"
+        options={[{ value: 'done', label: 'It is done' }]}
+        value={done}
+        onChange={setDone}
+        hint="Done cards are never late, and leave everyone's list of open cards."
       />
     </Dialog>
   );

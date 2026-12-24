@@ -8,6 +8,7 @@ import { PageHeader } from '@/components/common/page-header';
 import { SettingsSection } from '@/components/common/settings-section';
 import { Skeleton } from '@/components/common/skeleton';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/check-list';
 import { controlClass, Input, Textarea } from '@/components/ui/input';
 import { tableClass, tdClass, thClass } from '@/components/ui/table';
 import {
@@ -159,8 +160,8 @@ export default function ProjectSettingsPage() {
                   {role === 'owner' || role === 'admin' ? (
                     <>
                       make a team first, under{' '}
-                      <Link href="/dashboard/workspace/members" className="font-semibold underline">
-                        Members
+                      <Link href="/dashboard/teams" className="font-semibold underline">
+                        Teams
                       </Link>
                       .
                     </>
@@ -187,7 +188,7 @@ export default function ProjectSettingsPage() {
 
             <SettingsSection
               title="Columns"
-              description="Rename a column or set a card limit. The count on the board turns red past the limit."
+              description="Rename a column, set a card limit, or say that cards in it are done. The count on the board turns red past the limit. Done cards are never late."
             >
               <div className="app-scrollbar overflow-x-auto">
                 <table className={tableClass}>
@@ -200,13 +201,16 @@ export default function ProjectSettingsPage() {
                         Card limit
                       </th>
                       <th scope="col" className={thClass}>
+                        Done
+                      </th>
+                      <th scope="col" className={thClass}>
                         <span className="sr-only">Actions</span>
                       </th>
                     </tr>
                   </thead>
                   <tbody>
                     {columns.map((column) => (
-                      <tr key={`${column.id}${column.name}${column.limit}`}>
+                      <tr key={`${column.id}${column.name}${column.limit}${column.done}`}>
                         <td className={tdClass}>
                           <input
                             aria-label={`Name of ${column.name}`}
@@ -240,6 +244,19 @@ export default function ProjectSettingsPage() {
                                 updateColumn.mutate({ columnId: column.id, input: { limit } });
                             }}
                             className={cn(controlClass, 'w-24 py-1.5')}
+                          />
+                        </td>
+                        <td className={tdClass}>
+                          <Checkbox
+                            aria-label={`Cards in ${column.name} are done`}
+                            defaultChecked={column.done}
+                            disabled={!canManage || archived}
+                            onChange={(event) =>
+                              updateColumn.mutate({
+                                columnId: column.id,
+                                input: { done: event.target.checked },
+                              })
+                            }
                           />
                         </td>
                         <td className={cn(tdClass, 'pr-0 text-right')}>

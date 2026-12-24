@@ -7,6 +7,7 @@ import { ColumnModel } from '../../boards/models/column.model.js';
 import { ProjectModel } from '../../projects/models/project.model.js';
 import { ProjectService } from '../../projects/services/project.service.js';
 import { TaskModel } from '../../tasks/models/task.model.js';
+import { TaskService } from '../../tasks/services/task.service.js';
 import { UserModel, type UserDocument } from '../../users/models/user.model.js';
 import { WorkspaceMemberModel } from '../models/workspace-member.model.js';
 import { TeamService } from './team.service.js';
@@ -169,26 +170,42 @@ describe('TeamService', () => {
     const website = await makeBoard('WEB', [team.id]);
     await website.add('Fix the menu', 'Todo', { assigneeIds: [bo._id], number: 3 });
     await website.add('Shipped', 'Done');
+    await website.add('Finished where it was', 'Todo', { status: 'done', assigneeIds: [bo._id] });
+    await website.add('Paid', 'In Progress');
+    await ColumnModel.updateOne({ name: 'In Progress' }, { name: 'Invoiced', done: true });
     await website.add('Thrown away', 'Todo', { archived: true });
     await website.add('In a column that is gone', 'Review');
     await ColumnModel.updateOne(
       { _id: website.columns.find((item) => item.name === 'Review')?._id },
       { archived: true },
     );
-    await (await makeBoard('ALL', null)).add('For everyone', 'Todo');
+    const everyone = await makeBoard('ALL', null);
+    await everyone.add('For everyone', 'Todo');
+    await everyone.add('For Bo and Cy', 'Review', { assigneeIds: [bo._id, cy._id] });
+    // Cy was on this card before the project was only for a team Cy is not in.
+    await TaskModel.updateOne({ title: 'Fix the menu' }, { $push: { assigneeIds: cy._id } });
     const old = await makeBoard('OLD', [team.id]);
     await old.add('Long ago', 'Todo');
     await ProjectModel.updateOne({ _id: old.project.id }, { status: 'archived' });
 
     const seen = await teams.listCards(workspaceId, teamId, bo._id);
     expect(seen).toMatchObject([
-      { title: 'Fix the menu', number: 3, columnName: 'Todo', assigneeIds: [bo.id], dueDate: null },
+      { title: 'Fix the menu', number: 3, columnName: 'Todo', assigneeIds: [bo.id, cy.id] },
     ]);
     expect(await teams.listCards(workspaceId, teamId, owner._id)).toEqual(seen);
     // Cy is in the workspace, but not in the team.
     expect(await teams.listCards(workspaceId, teamId, cy._id)).toEqual([]);
+
+    const mine = async (user: UserDocument) =>
+      (await new TaskService().listMyCards(workspaceId, user._id)).map((card) => card.title).sort();
+    expect(await mine(bo)).toEqual(['Fix the menu', 'For Bo and Cy']);
+    expect(await mine(cy)).toEqual(['For Bo and Cy']);
+    expect(await mine(owner)).toEqual([]);
     const other = await setUpOther();
     await expect(teams.listCards(workspaceId, teamId, other.owner._id)).rejects.toThrow('denied');
+    await expect(new TaskService().listMyCards(workspaceId, other.owner._id)).rejects.toThrow(
+      'denied',
+    );
     await expect(teams.listCards(other.workspaceId, teamId, other.owner._id)).rejects.toThrow(
       'Team not found',
     );

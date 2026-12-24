@@ -7,6 +7,8 @@ const columnSchema = new Schema(
     color: { type: String, default: null, trim: true },
     order: { type: Number, required: true, min: 0 },
     limit: { type: Number, default: null, min: 1 },
+    /** Cards in here are finished. Null in older columns: see `isDoneColumn`. */
+    done: { type: Boolean, default: null },
     archived: { type: Boolean, default: false, index: true },
   },
   { timestamps: true },

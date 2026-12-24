@@ -1,4 +1,10 @@
-import type { NotificationType, SubtaskSummary, TaskSummary, WorkspaceRole } from '@pm/types';
+import type {
+  NotificationType,
+  OpenCard,
+  SubtaskSummary,
+  TaskSummary,
+  WorkspaceRole,
+} from '@pm/types';
 import { Types } from 'mongoose';
 import type { BoardDocument } from '../../boards/models/board.model.js';
 import type { ColumnDocument } from '../../boards/models/column.model.js';
@@ -6,12 +12,17 @@ import { BoardRepository, ColumnRepository } from '../../boards/repositories/boa
 import { ProjectRepository } from '../../projects/repositories/project.repository.js';
 import { WorkspaceRepository } from '../../workspaces/repositories/workspace.repository.js';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../../../utils/app-error.js';
-import { canSeeProject, requireProjectAccess } from '../../../utils/workspace-access.js';
+import {
+  canSeeProject,
+  requireProjectAccess,
+  requireWorkspaceMembership,
+} from '../../../utils/workspace-access.js';
 import type { ProjectDocument } from '../../projects/models/project.model.js';
 import { realtimeService } from '../../../sockets/realtime.service.js';
 import { notificationService } from '../../notifications/services/notification.service.js';
 import type { SubtaskDocument } from '../models/subtask.model.js';
 import type { TaskDocument } from '../models/task.model.js';
+import { listOpenCards } from '../open-cards.js';
 import { toTaskSummary } from '../task-summary.js';
 import { SubtaskRepository, TaskRepository } from '../repositories/task.repository.js';
 import { TaskActivityRepository } from '../repositories/task-collaboration.repository.js';
@@ -102,6 +113,24 @@ export class TaskService {
       this.requireBoardAccess(boardId, userId),
     ]);
     return tasks.map(toTaskSummary);
+  }
+
+  /** What someone still has to do in a workspace, from every project they may see. */
+  public async listMyCards(
+    workspaceId: Types.ObjectId,
+    userId: Types.ObjectId,
+  ): Promise<OpenCard[]> {
+    const [membership, projects] = await Promise.all([
+      requireWorkspaceMembership(this.workspaces, workspaceId, userId),
+      this.projects.listByWorkspace(workspaceId),
+    ]);
+    const visible = projects.filter(
+      (project) => project.status === 'active' && canSeeProject(membership, project),
+    );
+    return listOpenCards(
+      visible.map((project) => project._id),
+      userId,
+    );
   }
 
   public async listTasks(columnId: Types.ObjectId, userId: Types.ObjectId): Promise<TaskSummary[]> {

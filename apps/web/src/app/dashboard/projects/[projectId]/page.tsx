@@ -94,8 +94,17 @@ export default function ProjectBoardPage() {
   const [filter, setFilter] = useState(noFilter);
   const filtering = isFiltering(filter);
   const shownTasks = useMemo(
-    () => (filtering ? filterTasks(boardTasks.data, filter, me, localToday()) : boardTasks.data),
-    [boardTasks.data, filter, filtering, me],
+    () =>
+      filtering
+        ? filterTasks(
+            boardTasks.data,
+            filter,
+            me,
+            localToday(),
+            new Set(activeColumns.filter((column) => column.done).map((column) => column.id)),
+          )
+        : boardTasks.data,
+    [activeColumns, boardTasks.data, filter, filtering, me],
   );
   const labels = useMemo(
     () => [...new Set(boardTasks.data.flatMap((item) => item.labels))].sort(),
@@ -319,6 +328,7 @@ export default function ProjectBoardPage() {
             showTask(key ? `?card=${key}` : `?taskId=${item.id}`);
           }}
           onRenameColumn={(columnId, name) => updateColumn.mutate({ columnId, input: { name } })}
+          onSetColumnDone={(columnId, done) => updateColumn.mutate({ columnId, input: { done } })}
           onArchiveColumn={(columnId) => deleteColumn.mutate(columnId)}
           onAddColumn={() => setColumnDialogOpen(true)}
           onMoveTask={canEdit ? moveTask : undefined}

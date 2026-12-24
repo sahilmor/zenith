@@ -33,6 +33,7 @@ export class ColumnRepository {
     color?: string | null;
     order: number;
     limit?: number | null;
+    done: boolean;
   }): Promise<ColumnDocument> {
     return ColumnModel.create(input) as Promise<ColumnDocument>;
   }
@@ -44,6 +45,7 @@ export class ColumnRepository {
       color?: string | null;
       order: number;
       limit?: number | null;
+      done: boolean;
     }[],
   ): Promise<ColumnDocument[]> {
     return ColumnModel.insertMany(columns) as Promise<ColumnDocument[]>;

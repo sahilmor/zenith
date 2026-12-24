@@ -71,7 +71,8 @@ The first browser test run needs `npx playwright install`. To run part of it:
 role in the service. `endpoint-auth.test.ts` finds every route by itself and fails if a stranger, or
 someone from another workspace, gets in. A route that is open on purpose goes on the list in that
 file. Anything inside a project goes through `requireProjectAccess` in `utils/workspace-access.ts`:
-teams decide who sees a project, roles what they can do in it. Its live events need a `projectId`,
+teams decide who sees a project, roles what they can do in it. A column has a `done` setting (`isDoneColumn`): cards in it are finished, so they are
+never late and not in My work or on a team's page. Its live events need a `projectId`,
 so that only people who see the project get them.
 
 **An environment variable.** Add it to `packages/config/src/env.ts` and both `.env.example` files.

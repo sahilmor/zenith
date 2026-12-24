@@ -6,7 +6,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { Logo } from '@/components/common/logo';
 import { Avatar } from '@/components/ui/avatar';
-import { CaretDownIcon, CaretRightIcon, XIcon } from '@/components/ui/icons';
+import { CaretDownIcon, CaretRightIcon, ListChecksIcon, XIcon } from '@/components/ui/icons';
 import { useProjects } from '@/features/projects/api/project-hooks';
 import { CreateProjectDialog } from '@/features/projects/components/create-project-dialog';
 import { useMembers, useTeams, useWorkspaceRole } from '@/features/workspaces/api/workspace-hooks';
@@ -91,6 +91,17 @@ function SidebarContent() {
         </RadixDialog.Close>
       </div>
       <WorkspaceSwitcher />
+      <Link
+        href="/dashboard/my-work"
+        onClick={closeMobile}
+        aria-current={isAt('/dashboard/my-work') ? 'page' : undefined}
+        className={cn(linkClass(isAt('/dashboard/my-work')), 'font-semibold')}
+      >
+        <span className="flex h-6 w-9 shrink-0 items-center">
+          <ListChecksIcon className="size-5" />
+        </span>
+        My work
+      </Link>
       <Section name="Projects" allHref="/dashboard/projects">
         {projects.map((project) => {
           const active = isAt(`/dashboard/projects/${project.id}`);

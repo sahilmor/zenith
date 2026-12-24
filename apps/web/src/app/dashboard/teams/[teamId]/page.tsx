@@ -9,13 +9,12 @@ import { PageHeader } from '@/components/common/page-header';
 import { Skeleton } from '@/components/common/skeleton';
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
-import { sectionTitleClass, tableClass, tdClass, thClass } from '@/components/ui/table';
+import { sectionTitleClass } from '@/components/ui/table';
 import { useProjects } from '@/features/projects/api/project-hooks';
 import { CreateProjectDialog } from '@/features/projects/components/create-project-dialog';
-import { DueTag } from '@/features/tasks/components/due-tag';
-import { PriorityMark } from '@/features/tasks/components/priority-mark';
-import { cardKey } from '@/features/tasks/components/task-card';
+import { CardTable } from '@/features/tasks/components/card-table';
 import { isOverdue } from '@/features/tasks/due-date';
+import { byUrgency, cardsOf, NOBODY } from '@/features/tasks/open-cards';
 import {
   useMembers,
   useTeamCards,
@@ -24,7 +23,6 @@ import {
   useWorkspaces,
 } from '@/features/workspaces/api/workspace-hooks';
 import { TeamDialog } from '@/features/workspaces/components/team-dialog';
-import { byUrgency, cardsOf, NOBODY } from '@/features/workspaces/team-cards';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth-store';
 import { useWorkspaceStore } from '@/stores/workspace-store';
@@ -202,69 +200,7 @@ export default function TeamPage() {
               description="Cards from this team's projects show here until they are done."
             />
           ) : (
-            <table className={tableClass}>
-              <thead>
-                <tr>
-                  <th scope="col" className={cn(thClass, 'w-full')}>
-                    Card
-                  </th>
-                  <th scope="col" className={cn(thClass, 'hidden sm:table-cell')}>
-                    Column
-                  </th>
-                  <th scope="col" className={thClass}>
-                    Who
-                  </th>
-                  <th scope="col" className={cn(thClass, 'pr-0')}>
-                    Due
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {shown.map((card) => {
-                  const project = projects.find((item) => item.id === card.projectId);
-                  const who = members.filter((member) => card.assigneeIds.includes(member.userId));
-                  return (
-                    <tr key={card.id}>
-                      <td className={tdClass}>
-                        <span className="flex items-center gap-2 text-xs font-semibold text-muted">
-                          {cardKey(project?.key, card.number)}
-                          <PriorityMark priority={card.priority} />
-                          <span className="sr-only">{card.priority} priority</span>
-                        </span>
-                        <Link
-                          href={`/dashboard/projects/${card.projectId}?taskId=${card.id}`}
-                          className="break-words font-semibold hover:underline"
-                        >
-                          {card.title}
-                        </Link>
-                      </td>
-                      <td className={cn(tdClass, 'hidden whitespace-nowrap sm:table-cell')}>
-                        {card.columnName}
-                      </td>
-                      <td className={tdClass}>
-                        {who.length > 0 ? (
-                          <span className="flex gap-0.5">
-                            {who.slice(0, 3).map((member) => (
-                              <Avatar
-                                key={member.id}
-                                name={member.user?.name}
-                                src={member.user?.avatar}
-                                className="size-6 text-[10px]"
-                              />
-                            ))}
-                          </span>
-                        ) : (
-                          <span className="text-sm text-muted">Nobody</span>
-                        )}
-                      </td>
-                      <td className={cn(tdClass, 'whitespace-nowrap pr-0 text-sm')}>
-                        <DueTag task={card} />
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+            <CardTable groups={[{ cards: shown }]} projects={projects} members={members} />
           )}
         </section>
       </div>
