@@ -201,7 +201,7 @@ function TaskDrawer({
           bigTitle
           draft={draft}
           onChange={setDraft}
-          workspaceId={task.workspaceId}
+          projectId={task.projectId}
           disabled={!editable}
           first={
             <FieldRow label="Status">

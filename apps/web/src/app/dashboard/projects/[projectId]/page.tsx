@@ -17,7 +17,7 @@ import {
   useUpdateColumn,
 } from '@/features/boards/api/board-hooks';
 import { CreateColumnDialog } from '@/features/boards/components/create-column-dialog';
-import { useProject } from '@/features/projects/api/project-hooks';
+import { useProject, useProjectPeople } from '@/features/projects/api/project-hooks';
 import { usePresence, useRealtimeRoom } from '@/features/realtime/hooks';
 import { useRealtimeContext } from '@/features/realtime/realtime-provider';
 import { useBoardTasks, useReorderTasks, useTask } from '@/features/tasks/api/task-hooks';
@@ -34,11 +34,8 @@ import {
 } from '@/features/tasks/dnd/task-ordering';
 import { localToday } from '@/features/tasks/due-date';
 import type { Task } from '@/features/tasks/types';
-import {
-  useMembers,
-  useWorkspaceRole,
-  useWorkspaces,
-} from '@/features/workspaces/api/workspace-hooks';
+import { useWorkspaceRole, useWorkspaces } from '@/features/workspaces/api/workspace-hooks';
+import { ApiError } from '@/lib/api/client';
 import { useAuthStore } from '@/stores/auth-store';
 import { useWorkspaceStore } from '@/stores/workspace-store';
 
@@ -93,7 +90,7 @@ export default function ProjectBoardPage() {
   const here = usePresence('board', board.data?.id)?.users ?? [];
   const connection = useConnectionLost();
   const me = useAuthStore((state) => state.user?.id);
-  const members = useMembers(project.data?.workspaceId);
+  const people = useProjectPeople(board.isFetched ? projectId : null);
   const [filter, setFilter] = useState(noFilter);
   const filtering = isFiltering(filter);
   const shownTasks = useMemo(
@@ -114,6 +111,8 @@ export default function ProjectBoardPage() {
   const canEdit = !archived && Boolean(role) && role !== 'guest';
   const loading = project.isLoading || board.isLoading || columns.isLoading || boardTasks.isLoading;
   const failed = project.isError || board.isError || columns.isError || boardTasks.isError;
+  // Deleted, or not for a team they are in (any more). A lost connection keeps the open card.
+  const gone = board.error instanceof ApiError && board.error.status === 404;
   const firstColumnId = activeColumns[0]?.id ?? null;
   const empty = !loading && !failed && activeColumns.length > 0 && boardTasks.data.length === 0;
 
@@ -251,7 +250,7 @@ export default function ProjectBoardPage() {
         <BoardFilters
           filter={filter}
           onChange={setFilter}
-          members={(members.data ?? []).filter((member) => member.status === 'active')}
+          members={people}
           labels={labels}
           shown={shownTasks.length}
           total={boardTasks.data.length}
@@ -279,8 +278,12 @@ export default function ProjectBoardPage() {
       ) : failed ? (
         <div className="px-4 pt-5 md:px-7">
           <ErrorState
-            title="Unable to load the board"
-            description="Please refresh and try again."
+            title={gone ? "You can't open this project" : 'Unable to load the board'}
+            description={
+              gone
+                ? 'It was deleted, or it is only for teams you are not in. An owner or admin can add you.'
+                : 'Please refresh and try again.'
+            }
           />
         </div>
       ) : board.data ? (
@@ -319,11 +322,11 @@ export default function ProjectBoardPage() {
         open={Boolean(taskColumnId)}
         columnId={taskColumnId}
         columns={activeColumns}
-        workspaceId={project.data?.workspaceId}
+        projectId={projectId}
         onClose={() => setTaskColumnId(null)}
       />
       <TaskDetailsDrawer
-        task={task}
+        task={gone ? null : task}
         canEdit={canEdit}
         columns={activeColumns}
         projectKey={project.data?.key}
