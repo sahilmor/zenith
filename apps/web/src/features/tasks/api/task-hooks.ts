@@ -15,6 +15,9 @@ import type {
 
 export const taskKeys = {
   byBoard: (boardId: string | null | undefined) => ['boards', boardId, 'tasks'] as const,
+  /** Under the board's cards, so what refreshes those refreshes these. */
+  archived: (boardId: string | null | undefined) =>
+    ['boards', boardId, 'tasks', 'archived'] as const,
   detail: (taskId: string | null | undefined) => ['tasks', taskId] as const,
   subtasks: (taskId: string | null | undefined) => ['tasks', taskId, 'subtasks'] as const,
 };
@@ -69,6 +72,16 @@ export function useBoardTasks(columnIds: string[], boardId: string | null | unde
     select: (tasks) => tasks.filter((task) => columnIds.includes(task.columnId)),
   });
   return { data: query.data ?? noTasks, isLoading: query.isLoading, isError: query.isError };
+}
+
+export function useArchivedTasks(boardId: string | null | undefined) {
+  return useQuery({
+    queryKey: taskKeys.archived(boardId),
+    queryFn: () => apiRequest<Task[]>(`/api/boards/${boardId}/tasks/archived`),
+    enabled: Boolean(boardId),
+    // Cards are archived on the board, so look again on every visit.
+    staleTime: 0,
+  });
 }
 
 export function useTask(taskId: string | null | undefined, enabled = true) {
@@ -141,7 +154,10 @@ export function useRestoreTask() {
     },
     mutationFn: (task: Task) =>
       apiRequest<Task>(`/api/tasks/${task.id}/restore`, { method: 'POST' }),
-    onSuccess: (task) => putOnBoard(queryClient, task),
+    onSuccess: (task) => {
+      putOnBoard(queryClient, task);
+      void queryClient.invalidateQueries({ queryKey: taskKeys.archived(task.boardId) });
+    },
   });
 }
 

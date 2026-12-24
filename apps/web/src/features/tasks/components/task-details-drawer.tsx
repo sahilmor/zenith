@@ -142,7 +142,7 @@ function TaskDrawer({
   };
 
   const archive = () => {
-    if (window.confirm('Archive this task? It will be removed from the board.'))
+    if (window.confirm('Archive this card? You can bring it back from Archived cards.'))
       deleteTask.mutate(task, { onSuccess: onClose });
   };
 

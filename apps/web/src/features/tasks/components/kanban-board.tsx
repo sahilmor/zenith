@@ -199,7 +199,7 @@ function KanbanColumn({
                 type="button"
                 className="cursor-pointer p-1 text-muted hover:text-ink"
                 onClick={() => {
-                  if (window.confirm(`Archive the column "${column.name}"? Its cards go with it.`))
+                  if (window.confirm(`Archive the column "${column.name}"?`))
                     onArchiveColumn(column.id);
                 }}
                 aria-label={`Archive column ${column.name}`}
