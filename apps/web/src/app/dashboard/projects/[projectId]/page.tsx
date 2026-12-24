@@ -111,8 +111,6 @@ export default function ProjectBoardPage() {
   const canEdit = !archived && Boolean(role) && role !== 'guest';
   const loading = project.isLoading || board.isLoading || columns.isLoading || boardTasks.isLoading;
   const failed = project.isError || board.isError || columns.isError || boardTasks.isError;
-  // Deleted, or not for a team they are in (any more). A lost connection keeps the open card.
-  const gone = board.error instanceof ApiError && board.error.status === 404;
   const firstColumnId = activeColumns[0]?.id ?? null;
   const empty = !loading && !failed && activeColumns.length > 0 && boardTasks.data.length === 0;
 
@@ -147,6 +145,29 @@ export default function ProjectBoardPage() {
       }),
     });
   };
+
+  // Deleted, or not for a team they are in (any more). Nothing of what was open stays on the screen.
+  if (
+    [board.error, project.error].some((error) => error instanceof ApiError && error.status === 404)
+  )
+    return (
+      <main>
+        <PageHeader
+          title="Project"
+          actions={
+            <Button asChild variant="outline">
+              <Link href="/dashboard/projects">All projects</Link>
+            </Button>
+          }
+        />
+        <div className="px-4 pt-5 md:px-7">
+          <ErrorState
+            title="You can't open this project"
+            description="It was deleted, or it is only for teams you are not in. An owner or admin can add you."
+          />
+        </div>
+      </main>
+    );
 
   return (
     <main className="flex min-h-full flex-col">
@@ -278,12 +299,8 @@ export default function ProjectBoardPage() {
       ) : failed ? (
         <div className="px-4 pt-5 md:px-7">
           <ErrorState
-            title={gone ? "You can't open this project" : 'Unable to load the board'}
-            description={
-              gone
-                ? 'It was deleted, or it is only for teams you are not in. An owner or admin can add you.'
-                : 'Please refresh and try again.'
-            }
+            title="Unable to load the board"
+            description="Please refresh and try again."
           />
         </div>
       ) : board.data ? (
@@ -326,7 +343,7 @@ export default function ProjectBoardPage() {
         onClose={() => setTaskColumnId(null)}
       />
       <TaskDetailsDrawer
-        task={gone ? null : task}
+        task={task}
         canEdit={canEdit}
         columns={activeColumns}
         projectKey={project.data?.key}

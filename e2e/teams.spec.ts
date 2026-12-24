@@ -44,6 +44,7 @@ test('a project given to a team closes for everyone else at once, and opens for 
   await fits(page);
   await expect(grace.getByText("You can't open this project")).toBeVisible();
   await expect(grace.getByText('Secret plan')).toHaveCount(0);
+  await expect(grace.getByRole('heading', { name: 'Website' })).toHaveCount(0);
   await expect(grace.getByRole('textbox', { name: 'Title', exact: true })).toHaveCount(0);
   await grace.keyboard.press('ControlOrMeta+k');
   await expect(grace.getByRole('option', { name: /Members/ })).toBeVisible();

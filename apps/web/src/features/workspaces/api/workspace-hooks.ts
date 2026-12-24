@@ -235,7 +235,8 @@ export function useDeleteTeam(workspaceId: string | null | undefined) {
     },
     mutationFn: (teamId: string) =>
       apiRequest<unknown>(`/api/workspaces/${workspaceId}/teams/${teamId}`, { method: 'DELETE' }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: workspaceKeys.detail(workspaceId) }),
+    // Everything: the projects that were for this team have changed too.
+    onSuccess: () => queryClient.invalidateQueries(),
   });
 }
 
