@@ -1,5 +1,6 @@
 'use client';
 
+import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -26,6 +27,17 @@ export function TeamDialog({ team, workspaceId, members, onClose }: TeamDialogPr
       : [],
   );
   const save = useSaveTeam(workspaceId, team?.id);
+  const router = useRouter();
+  const submit = () =>
+    save.mutate(
+      { name: name.trim(), memberIds },
+      {
+        onSuccess: (saved) => {
+          onClose();
+          if (!team) router.push(`/dashboard/teams/${saved.id}`);
+        },
+      },
+    );
 
   return (
     <Dialog
@@ -37,11 +49,7 @@ export function TeamDialog({ team, workspaceId, members, onClose }: TeamDialogPr
           <Button variant="outline" onClick={onClose}>
             Cancel
           </Button>
-          <Button
-            disabled={name.trim().length < 2}
-            loading={save.isPending}
-            onClick={() => save.mutate({ name: name.trim(), memberIds }, { onSuccess: onClose })}
-          >
+          <Button disabled={name.trim().length < 2} loading={save.isPending} onClick={submit}>
             {team ? 'Save team' : 'Create team'}
           </Button>
         </>

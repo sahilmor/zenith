@@ -10,6 +10,7 @@ import { MagnifyingGlassIcon } from '@/components/ui/icons';
 import { useSignOut } from '@/features/auth/use-sign-out';
 import { useProjects } from '@/features/projects/api/project-hooks';
 import type { Task } from '@/features/tasks/types';
+import { useTeams } from '@/features/workspaces/api/workspace-hooks';
 import { useSidebarStore } from '@/stores/sidebar-store';
 import { switchTheme } from '@/lib/theme-transition';
 import { useWorkspaceStore } from '@/stores/workspace-store';
@@ -44,6 +45,7 @@ export function CommandMenu() {
   const workspaceId = useWorkspaceStore((state) => state.currentWorkspaceId);
   const allProjects = useProjects(workspaceId).data ?? [];
   const projects = allProjects.filter((item) => item.status === 'active');
+  const teams = useTeams(workspaceId).data ?? [];
   const signOut = useSignOut();
   const [openedTasks, setTasks] = useState<Task[]>([]);
   // A board opened earlier may be for a team this person has left since.
@@ -100,7 +102,7 @@ export function CommandMenu() {
                 <MagnifyingGlassIcon className="size-5 shrink-0" />
                 <Command.Input
                   autoFocus
-                  placeholder="Search cards, projects and actions"
+                  placeholder="Search cards, projects, teams and actions"
                   className="h-14 w-full bg-transparent text-lg outline-none placeholder:text-muted"
                 />
                 <Kbd>Esc</Kbd>
@@ -139,6 +141,20 @@ export function CommandMenu() {
                     </Command.Item>
                   ))}
                 </Command.Group>
+                {teams.length > 0 ? (
+                  <Command.Group heading="Teams" className={groupClass}>
+                    {teams.map((team) => (
+                      <Command.Item
+                        key={team.id}
+                        value={`team ${team.name} ${team.id}`}
+                        onSelect={() => go(`/dashboard/teams/${team.id}`)}
+                        className={itemClass}
+                      >
+                        <span className="truncate">{team.name}</span>
+                      </Command.Item>
+                    ))}
+                  </Command.Group>
+                ) : null}
                 <Command.Group heading="Actions" className={groupClass}>
                   {onBoard ? (
                     <Command.Item
@@ -150,6 +166,9 @@ export function CommandMenu() {
                   ) : null}
                   <Command.Item onSelect={() => go('/dashboard/projects')} className={itemClass}>
                     All projects
+                  </Command.Item>
+                  <Command.Item onSelect={() => go('/dashboard/teams')} className={itemClass}>
+                    All teams
                   </Command.Item>
                   <Command.Item
                     onSelect={() => go('/dashboard/workspace/members')}
@@ -203,7 +222,7 @@ export function CommandMenu() {
           {
             heading: 'Anywhere',
             keys: [
-              ['Search cards, projects and actions', 'Ctrl K'],
+              ['Search cards, projects, teams and actions', 'Ctrl K'],
               ['Show this list', '?'],
               ['Close a panel or dialog', 'Esc'],
             ],

@@ -3,14 +3,16 @@
 import * as RadixDialog from '@radix-ui/react-dialog';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Logo } from '@/components/common/logo';
 import { Avatar } from '@/components/ui/avatar';
 import { XIcon } from '@/components/ui/icons';
 import { useProjects } from '@/features/projects/api/project-hooks';
 import { CreateProjectDialog } from '@/features/projects/components/create-project-dialog';
-import { useWorkspaceRole } from '@/features/workspaces/api/workspace-hooks';
+import { useMembers, useTeams, useWorkspaceRole } from '@/features/workspaces/api/workspace-hooks';
+import { TeamDialog } from '@/features/workspaces/components/team-dialog';
 import { WorkspaceSwitcher } from '@/features/workspaces/components/workspace-switcher';
+import { toneFor } from '@/lib/tone';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth-store';
 import { useSidebarStore } from '@/stores/sidebar-store';
@@ -31,8 +33,15 @@ function SidebarContent() {
   const user = useAuthStore((state) => state.user);
   const role = useWorkspaceRole(workspaceId);
   const projects = (useProjects(workspaceId).data ?? []).filter((item) => item.status === 'active');
+  const members = useMembers(workspaceId).data ?? [];
+  const allTeams = useTeams(workspaceId).data ?? [];
   const [createOpen, setCreateOpen] = useState(false);
+  const [teamOpen, setTeamOpen] = useState(false);
   const canCreate = ['owner', 'admin', 'manager'].includes(role ?? '');
+  const canManage = role === 'owner' || role === 'admin';
+  // Owners and admins run every team. Everyone else has their own here, and the rest under All.
+  const myTeamIds = members.find((member) => member.userId === user?.id)?.teamIds;
+  const teams = canManage ? allTeams : allTeams.filter((team) => myTeamIds?.includes(team.id));
   const isAt = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
 
   return (
@@ -85,6 +94,46 @@ function SidebarContent() {
           </button>
         ) : null}
       </nav>
+      {canManage || allTeams.length > 0 ? (
+        <nav aria-label="Teams" className="flex flex-col">
+          <span className={sectionClass}>
+            Teams
+            <Link href="/dashboard/teams" onClick={closeMobile} className="font-semibold text-ink">
+              All
+            </Link>
+          </span>
+          {teams.map((team) => {
+            const active = isAt(`/dashboard/teams/${team.id}`);
+            return (
+              <Link
+                key={team.id}
+                href={`/dashboard/teams/${team.id}`}
+                onClick={closeMobile}
+                aria-current={active ? 'page' : undefined}
+                className={linkClass(active)}
+              >
+                <span className="flex h-6 w-9 shrink-0 items-center">
+                  <span
+                    className={cn('size-3', active ? 'bg-accent-ink' : toneFor(team.name).fill)}
+                  />
+                </span>
+                <span className="truncate">{team.name}</span>
+              </Link>
+            );
+          })}
+          {canManage ? (
+            <button
+              type="button"
+              onClick={() => setTeamOpen(true)}
+              className={cn(linkClass(false), 'cursor-pointer font-semibold')}
+            >
+              New team
+            </button>
+          ) : teams.length === 0 ? (
+            <p className="px-2.5 py-2 text-sm text-muted">You&apos;re not in a team yet.</p>
+          ) : null}
+        </nav>
+      ) : null}
       <nav aria-label="Workspace" className="flex flex-col">
         <span className={sectionClass}>Workspace</span>
         {[
@@ -122,6 +171,14 @@ function SidebarContent() {
         workspaceId={workspaceId}
         onClose={() => setCreateOpen(false)}
       />
+      {teamOpen ? (
+        <TeamDialog
+          team={null}
+          workspaceId={workspaceId}
+          members={members}
+          onClose={() => setTeamOpen(false)}
+        />
+      ) : null}
     </aside>
   );
 }
@@ -129,6 +186,9 @@ function SidebarContent() {
 export function Sidebar() {
   const isMobileOpen = useSidebarStore((state) => state.isMobileOpen);
   const closeMobile = useSidebarStore((state) => state.closeMobile);
+  const pathname = usePathname();
+  // Also after making a project or a team from the menu, which opens it.
+  useEffect(closeMobile, [closeMobile, pathname]);
   return (
     <>
       <div className="hidden h-screen shrink-0 lg:block">

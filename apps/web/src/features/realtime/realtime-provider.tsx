@@ -95,6 +95,8 @@ export function RealtimeProvider({ children }: Readonly<{ children: ReactNode }>
       // ponytail: reloads the whole board; patch the cache from the event if boards get big.
       if (resource === 'task' && boardId)
         void queryClient.invalidateQueries({ queryKey: taskKeys.byBoard(boardId) });
+      if (resource === 'task' || resource === 'column' || resource === 'project')
+        void queryClient.invalidateQueries({ queryKey: workspaceKeys.teamCards() });
       if (taskId) {
         void queryClient.invalidateQueries({ queryKey: taskKeys.detail(taskId) });
         void queryClient.invalidateQueries({ queryKey: taskKeys.subtasks(taskId) });

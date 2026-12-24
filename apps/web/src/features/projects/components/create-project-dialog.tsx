@@ -18,14 +18,21 @@ export const suggestProjectKey = (name: string): string =>
 interface CreateProjectDialogProps {
   open: boolean;
   workspaceId: string | null;
+  /** The team it is for, to begin with. */
+  forTeam?: string;
   onClose: () => void;
 }
 
-export function CreateProjectDialog({ open, workspaceId, onClose }: CreateProjectDialogProps) {
+export function CreateProjectDialog({
+  open,
+  workspaceId,
+  forTeam,
+  onClose,
+}: CreateProjectDialogProps) {
   const [name, setName] = useState('');
   const [key, setKey] = useState('');
   const [description, setDescription] = useState('');
-  const [teamIds, setTeamIds] = useState<string[] | null>(null);
+  const [teamIds, setTeamIds] = useState(forTeam ? [forTeam] : null);
   const teams = useTeams(workspaceId).data ?? [];
   const createProject = useCreateProject(workspaceId);
   const router = useRouter();

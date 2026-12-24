@@ -10,8 +10,8 @@ import { usePresence } from '@/features/realtime/hooks';
 import { useMembers } from '@/features/workspaces/api/workspace-hooks';
 import { useAuthStore } from '@/stores/auth-store';
 import { cn } from '@/lib/utils';
-import { formatDueDate, isDueToday, isOverdue } from '../due-date';
 import type { Task } from '../types';
+import { DueTag } from './due-tag';
 import { PriorityMark } from './priority-mark';
 
 /** WEB-14, or null for a card that has no number yet. */
@@ -49,8 +49,6 @@ export function TaskCard({
   );
   const me = useAuthStore((state) => state.user?.id);
   const viewers = (usePresence('task', task.id)?.users ?? []).filter((user) => user.userId !== me);
-  const late = !done && isOverdue(task);
-  const today = !done && !late && isDueToday(task);
 
   return (
     <article
@@ -142,18 +140,7 @@ export function TaskCard({
               <span className="sr-only">{task.priority} priority</span>
             )}
           </span>
-          {task.dueDate ? (
-            <span
-              className={cn(
-                (today || late) && 'px-1.5 py-px font-extrabold',
-                today && 'bg-soon text-[#0a0a0a]',
-                late && 'bg-danger text-bg',
-              )}
-            >
-              {late ? 'Late, ' : ''}
-              {today ? 'Today' : formatDueDate(task.dueDate)}
-            </span>
-          ) : null}
+          <DueTag task={task} done={done} />
         </span>
       </div>
       {moveTo ? (
