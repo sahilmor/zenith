@@ -4,9 +4,10 @@ import type { ReactNode } from 'react';
 import { Avatar } from '@/components/ui/avatar';
 import { controlClass } from '@/components/ui/input';
 import { Segmented } from '@/components/ui/segmented';
+import { LabelTag } from '@/components/ui/tag';
 import { useMembers } from '@/features/workspaces/api/workspace-hooks';
 import { cn } from '@/lib/utils';
-import type { TaskDraft } from '../task-draft';
+import { splitLabels, type TaskDraft } from '../task-draft';
 import type { TaskPriority } from '../types';
 
 interface TaskFieldsProps {
@@ -22,10 +23,10 @@ interface TaskFieldsProps {
 
 const priorities = [
   { value: 'low', label: 'Low' },
-  { value: 'medium', label: 'Medium' },
-  { value: 'high', label: 'High' },
-  { value: 'urgent', label: 'Urgent' },
-] as const satisfies readonly { value: TaskPriority; label: string }[];
+  { value: 'medium', label: 'Medium', on: 'bg-accent text-accent-ink' },
+  { value: 'high', label: 'High', on: 'bg-soon text-[#0a0a0a]' },
+  { value: 'urgent', label: 'Urgent', on: 'bg-danger text-bg' },
+] as const satisfies readonly { value: TaskPriority; label: string; on?: string }[];
 
 export function FieldRow({ label, children }: Readonly<{ label: string; children: ReactNode }>) {
   return (
@@ -144,6 +145,13 @@ export function TaskFields({
             onChange={(event) => set({ labels: event.target.value })}
             className={small}
           />
+          {draft.labels.trim() ? (
+            <span className="mt-1.5 flex flex-wrap gap-1">
+              {splitLabels(draft.labels).map((label) => (
+                <LabelTag key={label} name={label} />
+              ))}
+            </span>
+          ) : null}
         </FieldRow>
       </dl>
       <label className="flex flex-col gap-1.5">

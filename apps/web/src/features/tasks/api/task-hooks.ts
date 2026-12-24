@@ -1,12 +1,6 @@
 'use client';
 
-import {
-  useMutation,
-  useQueries,
-  useQuery,
-  useQueryClient,
-  type UseQueryResult,
-} from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { apiRequest } from '@/lib/api/client';
 import { toastManager } from '@/lib/feedback/toast-manager';
 import type {
@@ -20,31 +14,78 @@ import type {
 } from '../types';
 
 export const taskKeys = {
-  byColumn: (columnId: string | null | undefined) => ['columns', columnId, 'tasks'] as const,
+  byBoard: (boardId: string | null | undefined) => ['boards', boardId, 'tasks'] as const,
   detail: (taskId: string | null | undefined) => ['tasks', taskId] as const,
   subtasks: (taskId: string | null | undefined) => ['tasks', taskId, 'subtasks'] as const,
 };
 
-// Defined outside the hook so the combined list only changes when a query does.
-const combineTasks = (queries: UseQueryResult<Task[]>[]) => {
-  const data = queries.flatMap((query) => query.data ?? []);
-  return {
-    data,
-    // A column added later loads in place instead of blanking the whole board.
-    isLoading: data.length === 0 && queries.some((query) => query.isLoading),
-    isError: queries.some((query) => query.isError),
-  };
+const noTasks: Task[] = [];
+const byOrder = (first: Task, second: Task) => first.order - second.order;
+
+const applyMove = (tasks: Task[], move: ReorderTasksInput): Task[] => {
+  const places = new Map(
+    move.columns.flatMap(({ columnId, taskIds }) =>
+      taskIds.map((id, order) => [id, { columnId, order }] as const),
+    ),
+  );
+  return tasks.map((task) => ({ ...task, ...places.get(task.id) }));
 };
 
+const unsavedMoves = new Set<ReorderTasksInput>();
+
+/** What the server says, plus the moves it has not saved yet, so a card never jumps back. */
+const withUnsavedMoves = (tasks: Task[]) => [...unsavedMoves].reduce(applyMove, tasks);
+
+/** Changes the cards on screen. A load already on its way may be older, so it starts again. */
+const changeBoard = (
+  queryClient: QueryClient,
+  boardId: string,
+  change: (tasks: Task[]) => Task[],
+) => {
+  const queryKey = taskKeys.byBoard(boardId);
+  const loading = queryClient.isFetching({ queryKey }) > 0;
+  queryClient.setQueriesData<Task[]>(
+    { queryKey },
+    (tasks) => tasks && withUnsavedMoves(change(tasks)),
+  );
+  if (loading) void queryClient.invalidateQueries({ queryKey });
+};
+
+const putOnBoard = (queryClient: QueryClient, task: Task) => {
+  queryClient.setQueryData(taskKeys.detail(task.id), task);
+  changeBoard(queryClient, task.boardId, (tasks) => [
+    ...tasks.filter((item) => item.id !== task.id),
+    task,
+  ]);
+};
+
+/**
+ * All cards of a board as one list. Kept per column, a card could be in two of them, or in none,
+ * while one column was newer than the other.
+ */
 export function useBoardTasks(columnIds: string[], boardId: string | null | undefined) {
-  return useQueries({
-    queries: columnIds.map((columnId) => ({
-      queryKey: taskKeys.byColumn(columnId),
-      queryFn: () => apiRequest<Task[]>(`/api/columns/${columnId}/tasks`),
-      enabled: Boolean(boardId),
-    })),
-    combine: combineTasks,
+  const query = useQuery({
+    queryKey: [...taskKeys.byBoard(boardId), columnIds],
+    queryFn: async () => {
+      // ponytail: one request per column; add a board endpoint if boards load slowly.
+      const columns = await Promise.all(
+        columnIds.map((columnId) => apiRequest<Task[]>(`/api/columns/${columnId}/tasks`)),
+      );
+      // A card moved between two of those answers is in both. The newest one counts.
+      const newest = new Map(
+        columns
+          .flat()
+          .sort((first, second) => first.updatedAt.localeCompare(second.updatedAt))
+          .map((task) => [task.id, task]),
+      );
+      return withUnsavedMoves([...newest.values()]);
+    },
+    enabled: Boolean(boardId) && columnIds.length > 0,
+    // A column added later loads in place instead of blanking the whole board.
+    placeholderData: (previous, previousQuery) =>
+      previousQuery?.queryKey[1] === boardId ? previous : undefined,
   });
+  return { data: query.data ?? noTasks, isLoading: query.isLoading, isError: query.isError };
 }
 
 export function useTask(taskId: string | null | undefined, enabled = true) {
@@ -66,10 +107,7 @@ export function useCreateTask(columnId: string | null | undefined) {
     },
     mutationFn: (input: CreateTaskInput) =>
       apiRequest<Task>(`/api/columns/${columnId}/tasks`, { method: 'POST', body: input }),
-    onSuccess: (task) => {
-      queryClient.invalidateQueries({ queryKey: taskKeys.byColumn(columnId) });
-      queryClient.setQueryData(taskKeys.detail(task.id), task);
-    },
+    onSuccess: (task) => putOnBoard(queryClient, task),
   });
 }
 
@@ -84,10 +122,7 @@ export function useUpdateTask() {
     },
     mutationFn: ({ taskId, input }: { taskId: string; input: UpdateTaskInput }) =>
       apiRequest<Task>(`/api/tasks/${taskId}`, { method: 'PATCH', body: input }),
-    onSuccess: (task) => {
-      queryClient.setQueryData(taskKeys.detail(task.id), task);
-      queryClient.invalidateQueries({ queryKey: taskKeys.byColumn(task.columnId) });
-    },
+    onSuccess: (task) => putOnBoard(queryClient, task),
   });
 }
 
@@ -104,7 +139,9 @@ export function useDeleteTask() {
     },
     mutationFn: (task: Task) => apiRequest<unknown>(`/api/tasks/${task.id}`, { method: 'DELETE' }),
     onSuccess: (_data, task) => {
-      queryClient.invalidateQueries({ queryKey: taskKeys.byColumn(task.columnId) });
+      changeBoard(queryClient, task.boardId, (tasks) =>
+        tasks.filter((item) => item.id !== task.id),
+      );
       queryClient.removeQueries({ queryKey: taskKeys.detail(task.id) });
     },
   });
@@ -121,10 +158,7 @@ export function useRestoreTask() {
     },
     mutationFn: (task: Task) =>
       apiRequest<Task>(`/api/tasks/${task.id}/restore`, { method: 'POST' }),
-    onSuccess: (task) => {
-      queryClient.setQueryData(taskKeys.detail(task.id), task);
-      queryClient.invalidateQueries({ queryKey: taskKeys.byColumn(task.columnId) });
-    },
+    onSuccess: (task) => putOnBoard(queryClient, task),
   });
 }
 
@@ -133,56 +167,62 @@ const undoMoves = new WeakSet<ReorderTasksInput>();
 
 export function useReorderTasks() {
   const queryClient = useQueryClient();
+  const shownTasks = (boardId: string) =>
+    queryClient.getQueriesData<Task[]>({
+      queryKey: taskKeys.byBoard(boardId),
+      type: 'active',
+    })[0]?.[1] ?? noTasks;
+  const idsIn = (tasks: Task[], columnId: string) =>
+    tasks
+      .filter((task) => task.columnId === columnId && !task.archived)
+      .sort(byOrder)
+      .map((task) => task.id);
+
   const reorder = useMutation({
     mutationKey: ['task-reorder'],
+    // One at a time, in the order they were made: each move starts from the one before.
+    scope: { id: 'task-reorder' },
     meta: { feedback: false },
     mutationFn: (input: ReorderTasksInput) =>
       apiRequest<Task[]>('/api/tasks/reorder', { method: 'POST', body: input }),
     onMutate: async (input) => {
-      await Promise.all(
-        input.columns.map((column) =>
-          queryClient.cancelQueries({ queryKey: taskKeys.byColumn(column.columnId) }),
+      const queryKey = taskKeys.byBoard(input.boardId);
+      await queryClient.cancelQueries({ queryKey });
+      const previous = queryClient.getQueriesData<Task[]>({ queryKey });
+      const shown = shownTasks(input.boardId);
+      const before = input.columns.map(({ columnId }) => ({
+        columnId,
+        taskIds: idsIn(shown, columnId),
+      }));
+      unsavedMoves.add(input);
+      changeBoard(queryClient, input.boardId, (tasks) => tasks);
+      input.columns.forEach(({ taskIds }) =>
+        taskIds.forEach((id) =>
+          queryClient.setQueryData<Task>(
+            taskKeys.detail(id),
+            (task) => task && applyMove([task], input)[0],
+          ),
         ),
       );
-      const previous = input.columns.map((column) => ({
-        columnId: column.columnId,
-        tasks: queryClient.getQueryData<Task[]>(taskKeys.byColumn(column.columnId)) ?? [],
-      }));
-      const previousTasks = new Map(
-        previous.flatMap((item) => item.tasks.map((task) => [task.id, task])),
-      );
-      input.columns.forEach((column) => {
-        const nextTasks = column.taskIds
-          .map((taskId, order) => {
-            const task = previousTasks.get(taskId);
-            return task ? { ...task, columnId: column.columnId, order } : null;
-          })
-          .filter((task): task is Task => task !== null);
-        queryClient.setQueryData(taskKeys.byColumn(column.columnId), nextTasks);
-      });
-      return { previous };
+      return { previous, before };
     },
-    onError: (_error, _input, context) => {
-      context?.previous.forEach((item) => {
-        queryClient.setQueryData(taskKeys.byColumn(item.columnId), item.tasks);
+    onError: (_error, input, context) => {
+      unsavedMoves.delete(input);
+      context?.previous.forEach(([queryKey, tasks]) => {
+        if (tasks) queryClient.setQueryData(queryKey, withUnsavedMoves(tasks));
       });
-      void queryClient.invalidateQueries({ queryKey: ['columns'] });
+      void queryClient.invalidateQueries({ queryKey: taskKeys.byBoard(input.boardId) });
+      void queryClient.invalidateQueries({ queryKey: ['tasks'] });
     },
-    onSuccess: (tasks, input, context) => {
-      const before = context?.previous ?? [];
-      const moved = before.some(({ columnId, tasks: was }) => {
+    onSuccess: (_tasks, input, context) => {
+      unsavedMoves.delete(input);
+      const { boardId } = input;
+      const { before } = context;
+      const moved = before.flatMap(({ columnId, taskIds }) => {
         const now = input.columns.find((column) => column.columnId === columnId)?.taskIds ?? [];
-        return was.some((task) => !now.includes(task.id));
+        return taskIds.filter((id) => !now.includes(id));
       });
-      if (moved && !undoMoves.has(input)) {
-        const back: ReorderTasksInput = {
-          boardId: input.boardId,
-          columns: before.map(({ columnId, tasks: was }) => ({
-            columnId,
-            taskIds: was.map((task) => task.id),
-          })),
-        };
-        undoMoves.add(back);
+      if (moved.length > 0 && !undoMoves.has(input)) {
         const id = toastManager.show({
           title: 'Card moved',
           variant: 'success',
@@ -191,22 +231,27 @@ export function useReorderTasks() {
             label: 'Undo',
             onClick: () => {
               toastManager.dismiss(id);
+              // Only this card goes back. Whatever else has moved since then stays.
+              const columns = before.map(({ columnId, taskIds }) => {
+                const now = idsIn(shownTasks(boardId), columnId).filter(
+                  (taskId) => !moved.includes(taskId),
+                );
+                taskIds.forEach((taskId, index) => {
+                  if (moved.includes(taskId)) now.splice(index, 0, taskId);
+                });
+                return { columnId, taskIds: now };
+              });
+              const back: ReorderTasksInput = { boardId, columns };
+              undoMoves.add(back);
               reorder.mutate(back);
             },
           },
         });
       }
-      const grouped = new Map<string, Task[]>();
-      tasks.forEach((task) => {
-        grouped.set(task.columnId, [...(grouped.get(task.columnId) ?? []), task]);
-        queryClient.setQueryData(taskKeys.detail(task.id), task);
-      });
-      grouped.forEach((columnTasks, columnId) => {
-        queryClient.setQueryData(
-          taskKeys.byColumn(columnId),
-          columnTasks.sort((first, second) => first.order - second.order),
-        );
-      });
+      // The board shows this move already. The answer to it is not used: it can be older than a card
+      // that was added or edited meanwhile. So the board loads again, once no move is left to save.
+      if (unsavedMoves.size === 0)
+        void queryClient.invalidateQueries({ queryKey: taskKeys.byBoard(boardId) });
     },
   });
   return reorder;

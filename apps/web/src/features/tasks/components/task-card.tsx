@@ -5,13 +5,14 @@ import { CSS } from '@dnd-kit/utilities';
 import { Avatar } from '@/components/ui/avatar';
 import type { BoardColumn } from '@/features/boards/types';
 import { DotsSixVerticalIcon } from '@/components/ui/icons';
-import { Tag } from '@/components/ui/tag';
+import { LabelTag } from '@/components/ui/tag';
 import { usePresence } from '@/features/realtime/hooks';
 import { useMembers } from '@/features/workspaces/api/workspace-hooks';
 import { useAuthStore } from '@/stores/auth-store';
 import { cn } from '@/lib/utils';
 import { formatDueDate, isDueToday, isOverdue } from '../due-date';
 import type { Task } from '../types';
+import { PriorityMark } from './priority-mark';
 
 /** WEB-14, or null for a card that has no number yet. */
 export const cardKey = (projectKey: string | undefined, number: number | null) =>
@@ -69,9 +70,7 @@ export function TaskCard({
             </span>
           ) : null}
           {task.labels.slice(0, 2).map((label) => (
-            <Tag key={label} tone={selected ? 'accent' : 'ink'}>
-              {label}
-            </Tag>
+            <LabelTag key={label} name={label} />
           ))}
         </span>
         <span className="flex items-center gap-1.5">
@@ -114,15 +113,15 @@ export function TaskCard({
       >
         {task.title}
       </button>
-      <div className="flex items-center justify-between gap-1.5 text-xs font-medium">
+      <div className="flex flex-wrap items-center justify-between gap-1.5 text-xs font-medium">
         {assignees.length > 0 ? (
-          <span className="flex -space-x-1">
+          <span className="flex gap-0.5">
             {assignees.slice(0, 4).map((member) => (
               <Avatar
                 key={member.userId}
                 name={member.user?.name}
                 src={member.user?.avatar}
-                className="size-6 text-[10px] ring-2 ring-surface"
+                className="size-6 text-[10px]"
               />
             ))}
           </span>
@@ -130,16 +129,24 @@ export function TaskCard({
           <span className="text-muted">Unassigned</span>
         )}
         <span className="flex items-center gap-2">
-          {task.priority === 'urgent' ? (
-            <span className="border border-ink px-1 font-extrabold">Urgent</span>
-          ) : task.priority === 'high' ? (
-            <span className="font-extrabold">High</span>
-          ) : null}
+          <span
+            className="flex items-center gap-1 font-extrabold"
+            title={`${task.priority[0]?.toUpperCase()}${task.priority.slice(1)} priority`}
+          >
+            <PriorityMark priority={task.priority} />
+            {task.priority === 'urgent' ? (
+              <span className="text-danger">Urgent</span>
+            ) : task.priority === 'high' ? (
+              'High'
+            ) : (
+              <span className="sr-only">{task.priority} priority</span>
+            )}
+          </span>
           {task.dueDate ? (
             <span
               className={cn(
                 (today || late) && 'px-1.5 py-px font-extrabold',
-                today && 'bg-accent text-accent-ink',
+                today && 'bg-soon text-[#0a0a0a]',
                 late && 'bg-danger text-bg',
               )}
             >

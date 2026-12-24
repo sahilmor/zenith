@@ -12,7 +12,8 @@ Merging to `main` deploys both. `railway.json` is left over from an earlier host
 
 ## Environment variables
 
-`packages/config/src/env.ts` is the full list, and the server refuses to start when one is wrong.
+`packages/config/src/env.ts` is the full list, and the server refuses to start when one is wrong. Links in
+emails start with `APP_URL`.
 
 ### Render (API)
 

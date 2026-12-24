@@ -16,39 +16,45 @@ const mailFromAddress = z.string().refine(
 );
 const optionalMailFrom = z.preprocess(emptyToUndefined, mailFromAddress.optional());
 
-export const serverEnvSchema = z.object({
-  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-  PORT: z.coerce.number().int().positive().default(4000),
-  MONGODB_URI: z.string().url(),
-  JWT_SECRET: z.string().min(32),
-  JWT_REFRESH_SECRET: z.string().min(32),
-  ACCESS_TOKEN_EXPIRES_IN: z.string().min(1).default('15m'),
-  REFRESH_TOKEN_EXPIRES_IN: z.string().min(1).default('7d'),
-  REFRESH_COOKIE_DOMAIN: optionalString,
-  CLIENT_URL: z.string().url().default('http://localhost:3000'),
-  CORS_ORIGINS: optionalString,
-  RATE_LIMIT_MAX: z.coerce.number().int().positive().default(3000),
-  RATE_LIMIT_WINDOW_MS: z.coerce
-    .number()
-    .int()
-    .positive()
-    .default(15 * 60 * 1000),
-  // Sign-in, sign-up and password routes, per address per 15 minutes.
-  AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(30),
-  // Set by Render itself. Tells us its proxies are in front, so visitor addresses are read right.
-  RENDER: optionalString,
-  // Resend sends the emails. Without these, development prints the links instead.
-  RESEND_API_KEY: optionalString,
-  EMAIL_FROM: optionalMailFrom,
-  // Error tracking. Empty = off.
-  SENTRY_DSN: optionalString,
-  APP_URL: z.string().url().default('http://localhost:3000'),
-  // For demo and test accounts: sign up with any address, no verification email is sent.
-  SKIP_EMAIL_VERIFICATION: z
-    .enum(['true', 'false'])
-    .default('false')
-    .transform((value) => value === 'true'),
-});
+export const serverEnvSchema = z
+  .object({
+    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    PORT: z.coerce.number().int().positive().default(4000),
+    MONGODB_URI: z.string().url(),
+    JWT_SECRET: z.string().min(32),
+    JWT_REFRESH_SECRET: z.string().min(32),
+    ACCESS_TOKEN_EXPIRES_IN: z.string().min(1).default('15m'),
+    REFRESH_TOKEN_EXPIRES_IN: z.string().min(1).default('7d'),
+    REFRESH_COOKIE_DOMAIN: optionalString,
+    CLIENT_URL: z.string().url().default('http://localhost:3000'),
+    CORS_ORIGINS: optionalString,
+    RATE_LIMIT_MAX: z.coerce.number().int().positive().default(3000),
+    RATE_LIMIT_WINDOW_MS: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(15 * 60 * 1000),
+    // Sign-in, sign-up and password routes, per address per 15 minutes.
+    AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(30),
+    // Set by Render itself. Tells us its proxies are in front, so visitor addresses are read right.
+    RENDER: optionalString,
+    // Resend sends the emails. Without these, development prints the links instead.
+    RESEND_API_KEY: optionalString,
+    EMAIL_FROM: optionalMailFrom,
+    // Error tracking. Empty = off.
+    SENTRY_DSN: optionalString,
+    APP_URL: z.string().url().default('http://localhost:3000'),
+    // For demo and test accounts: sign up with any address, no verification email is sent.
+    SKIP_EMAIL_VERIFICATION: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((value) => value === 'true'),
+  })
+  // Every link in an email starts with it, so a forgotten one sends people to their own computer.
+  .refine((env) => !env.RENDER || !/\/\/(localhost|127\.0\.0\.1)/.test(env.APP_URL), {
+    path: ['APP_URL'],
+    message: "Set it to the live site's address, or the links in emails do not work",
+  });
 
 export const webEnvSchema = z.object({
   NEXT_PUBLIC_API_URL: z.string().url().default('http://localhost:4000'),

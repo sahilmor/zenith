@@ -1,11 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiRequest } from '@/lib/api/client';
 import { toastManager } from '@/lib/feedback/toast-manager';
-import { taskKeys, useCreateTask, useReorderTasks } from './task-hooks';
-import type { Task } from '../types';
+import { taskKeys, useBoardTasks, useCreateTask, useReorderTasks } from './task-hooks';
+import type { ReorderTasksInput, Task } from '../types';
 
 vi.mock('@/lib/api/client', () => ({
   apiRequest: vi.fn(),
@@ -46,7 +46,9 @@ const createWrapper = () => {
 };
 
 describe('task hooks', () => {
-  beforeEach(() => mockedApiRequest.mockReset());
+  beforeEach(() => {
+    mockedApiRequest.mockReset();
+  });
 
   it('creates tasks through the column endpoint', async () => {
     mockedApiRequest.mockResolvedValueOnce(makeTask('task-1', 'todo', 0));
@@ -62,63 +64,135 @@ describe('task hooks', () => {
     });
   });
 
-  it('rolls optimistic reorder back when the API fails', async () => {
-    mockedApiRequest.mockRejectedValueOnce(new Error('Network down'));
-    const { queryClient, wrapper } = createWrapper();
-    const todo = [makeTask('task-1', 'todo', 0), makeTask('task-2', 'todo', 1)];
-    const done = [makeTask('task-3', 'done', 0)];
-    queryClient.setQueryData(taskKeys.byColumn('todo'), todo);
-    queryClient.setQueryData(taskKeys.byColumn('done'), done);
-
-    const { result } = renderHook(() => useReorderTasks(), { wrapper });
-    result.current.mutate({
-      boardId: 'board',
-      columns: [
-        { columnId: 'todo', taskIds: ['task-2'] },
-        { columnId: 'done', taskIds: ['task-3', 'task-1'] },
-      ],
+  /** A board open on screen, with a server that keeps cards and answers moves when told to. */
+  const openBoard = async (cards: Task[]) => {
+    let saved = cards;
+    const answers: ((fail?: boolean) => void)[] = [];
+    mockedApiRequest.mockImplementation((path, options) => {
+      const columnId = /columns\/(\w+)\/tasks/.exec(path)?.[1];
+      if (columnId && options?.method === 'POST') {
+        const { title } = options.body as { title: string };
+        const card = makeTask(title, columnId, 0);
+        saved = [...saved, card];
+        return Promise.resolve(card);
+      }
+      if (columnId) return Promise.resolve(saved.filter((task) => task.columnId === columnId));
+      const { columns } = options?.body as ReorderTasksInput;
+      const place = (tasks: Task[]) =>
+        tasks.map((task) => {
+          const column = columns.find(({ taskIds }) => taskIds.includes(task.id));
+          return column
+            ? { ...task, columnId: column.columnId, order: column.taskIds.indexOf(task.id) }
+            : task;
+        });
+      // The answer lists the cards there were when the move came in, not any added since.
+      const then = saved;
+      return new Promise((resolve, reject) =>
+        answers.push((fail) => {
+          if (fail) return reject(new Error('Network down'));
+          saved = place(saved);
+          return resolve(place(then));
+        }),
+      );
     });
+    const { queryClient, wrapper } = createWrapper();
+    const { result } = renderHook(
+      () => ({
+        board: useBoardTasks(['todo', 'review', 'done'], 'board'),
+        reorder: useReorderTasks(),
+        create: useCreateTask('done'),
+      }),
+      { wrapper },
+    );
+    await waitFor(() => expect(result.current.board.data).toHaveLength(cards.length));
+    return {
+      queryClient,
+      answers,
+      move: (columns: Record<string, string[]>) =>
+        act(() =>
+          result.current.reorder.mutate({
+            boardId: 'board',
+            columns: Object.entries(columns).map(([columnId, taskIds]) => ({ columnId, taskIds })),
+          }),
+        ),
+      add: (title: string) => act(() => result.current.create.mutateAsync({ title })),
+      /** Every card as "id@column", so a card that is there twice shows up twice. */
+      cards: () => result.current.board.data.map((task) => `${task.id}@${task.columnId}`).sort(),
+    };
+  };
+  const two = [makeTask('one', 'todo', 0), makeTask('two', 'todo', 1)];
 
-    await waitFor(() => expect(result.current.isError).toBe(true));
-    expect(queryClient.getQueryData(taskKeys.byColumn('todo'))).toEqual(todo);
-    expect(queryClient.getQueryData(taskKeys.byColumn('done'))).toEqual(done);
+  it('puts a card back when its move cannot be saved', async () => {
+    const board = await openBoard(two);
+    board.move({ todo: ['two'], done: ['one'] });
+    await waitFor(() => expect(board.cards()).toEqual(['one@done', 'two@todo']));
+    await waitFor(() => expect(board.answers).toHaveLength(1));
+    board.answers[0]?.(true);
+    await waitFor(() => expect(board.cards()).toEqual(['one@todo', 'two@todo']));
   });
 
-  it('offers Undo after a card changes column, and Undo puts it back', async () => {
-    const shown = vi.spyOn(toastManager, 'show');
-    const { queryClient, wrapper } = createWrapper();
-    queryClient.setQueryData(taskKeys.byColumn('todo'), [makeTask('task-1', 'todo', 0)]);
-    queryClient.setQueryData(taskKeys.byColumn('done'), []);
-    mockedApiRequest
-      .mockResolvedValueOnce([makeTask('task-1', 'done', 0)])
-      .mockResolvedValueOnce([makeTask('task-1', 'todo', 0)]);
+  it('keeps each card in one column when a second one moves before the first is saved', async () => {
+    const board = await openBoard(two);
+    board.move({ todo: ['two'], review: ['one'] });
+    await waitFor(() => expect(board.cards()).toEqual(['one@review', 'two@todo']));
+    board.move({ todo: [], done: ['two'] });
+    const both = ['one@review', 'two@done'];
+    await waitFor(() => expect(board.cards()).toEqual(both));
 
-    const { result } = renderHook(() => useReorderTasks(), { wrapper });
-    result.current.mutate({
-      boardId: 'board',
-      columns: [
-        { columnId: 'todo', taskIds: [] },
-        { columnId: 'done', taskIds: ['task-1'] },
-      ],
-    });
+    // Saved one after the other. The first answer does not know about the second move yet.
+    expect(board.answers).toHaveLength(1);
+    board.answers[0]?.();
+    await waitFor(() => expect(board.answers).toHaveLength(2));
+    expect(board.cards()).toEqual(both);
+    board.answers[1]?.();
+    await waitFor(() => expect(board.queryClient.isMutating()).toBe(0));
+    expect(board.cards()).toEqual(both);
+  });
+
+  it('keeps a move that is still being saved when a teammate changes the board', async () => {
+    const board = await openBoard(two);
+    board.move({ todo: ['two'], review: ['one'] });
+    await waitFor(() => expect(board.cards()).toEqual(['one@review', 'two@todo']));
+    await act(() => board.queryClient.invalidateQueries({ queryKey: taskKeys.byBoard('board') }));
+    expect(board.cards()).toEqual(['one@review', 'two@todo']);
+    board.answers[0]?.();
+    await waitFor(() => expect(board.queryClient.isMutating()).toBe(0));
+    expect(board.cards()).toEqual(['one@review', 'two@todo']);
+  });
+
+  it('keeps a card that was added while a move was being saved', async () => {
+    const board = await openBoard(two);
+    board.move({ todo: ['two'], review: ['one'] });
+    await waitFor(() => expect(board.answers).toHaveLength(1));
+    await board.add('new');
+    const all = ['new@done', 'one@review', 'two@todo'];
+    await waitFor(() => expect(board.cards()).toEqual(all));
+    board.answers[0]?.();
+    await waitFor(() => expect(board.queryClient.isMutating()).toBe(0));
+    await waitFor(() => expect(board.queryClient.isFetching()).toBe(0));
+    expect(board.cards()).toEqual(all);
+  });
+
+  it('offers Undo once, and Undo puts back that card and no other', async () => {
+    const shown = vi.spyOn(toastManager, 'show');
+    const board = await openBoard(two);
+    board.move({ todo: ['two'], review: ['one'] });
+    await waitFor(() => expect(board.answers).toHaveLength(1));
+    board.answers[0]?.();
     await waitFor(() => expect(shown).toHaveBeenCalledTimes(1));
     expect(shown.mock.calls[0]?.[0].title).toBe('Card moved');
+    board.move({ todo: [], done: ['two'] });
+    await waitFor(() => expect(board.answers).toHaveLength(2));
+    board.answers[1]?.();
+    await waitFor(() => expect(shown).toHaveBeenCalledTimes(2));
 
-    shown.mock.calls[0]?.[0].undo?.onClick();
-    await waitFor(() => expect(mockedApiRequest).toHaveBeenCalledTimes(2));
-    expect(mockedApiRequest.mock.calls[1]?.[1]).toMatchObject({
-      body: {
-        columns: [
-          { columnId: 'todo', taskIds: ['task-1'] },
-          { columnId: 'done', taskIds: [] },
-        ],
-      },
-    });
+    act(() => shown.mock.calls[0]?.[0].undo?.onClick());
+    await waitFor(() => expect(board.answers).toHaveLength(3));
+    board.answers[2]?.();
+    await waitFor(() => expect(board.queryClient.isMutating()).toBe(0));
+    expect(board.cards()).toEqual(['one@todo', 'two@done']);
     // Putting it back does not offer another Undo.
-    await waitFor(() =>
-      expect(queryClient.getQueryData<Task[]>(taskKeys.byColumn('todo'))?.[0]?.id).toBe('task-1'),
-    );
-    expect(shown).toHaveBeenCalledTimes(1);
+    expect(shown).toHaveBeenCalledTimes(2);
     shown.mockRestore();
   });
 });
