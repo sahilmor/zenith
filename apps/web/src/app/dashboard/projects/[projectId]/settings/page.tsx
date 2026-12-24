@@ -160,8 +160,8 @@ export default function ProjectSettingsPage() {
                   {role === 'owner' || role === 'admin' ? (
                     <>
                       make a team first, under{' '}
-                      <Link href="/dashboard/workspace/members" className="font-semibold underline">
-                        Members
+                      <Link href="/dashboard/teams" className="font-semibold underline">
+                        Teams
                       </Link>
                       .
                     </>
