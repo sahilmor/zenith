@@ -29,15 +29,12 @@ export class NotificationService {
 
   public async create(input: CreateNotificationInput): Promise<NotificationSummary | null> {
     if (input.actorId.equals(input.userId)) return null;
+    const [members, actor] = await Promise.all([
+      this.workspaces.filterActiveMemberIds(input.workspaceId, [input.userId]),
+      UserModel.findById(input.actorId).select('name').exec(),
+    ]);
     // Someone who left the workspace must not keep hearing about its work.
-    if (input.type !== 'workspace_invitation') {
-      const [member] = await this.workspaces.filterActiveMemberIds(input.workspaceId, [
-        input.userId,
-      ]);
-      if (!member) return null;
-    }
-
-    const actor = await UserModel.findById(input.actorId).select('name').exec();
+    if (members.length === 0 && input.type !== 'workspace_invitation') return null;
     const content = createNotificationContent({
       ...input,
       ...(actor ? { actorName: actor.name } : {}),

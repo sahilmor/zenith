@@ -216,6 +216,124 @@ describe('Task and Subtask module', () => {
     expect(notified.map((item) => item.taskId?.toString())).toEqual([moved.id]);
   });
 
+  it('tells people once when a card becomes theirs or stops being theirs', async () => {
+    const owner = await createUser('owner@example.com', 'Ada');
+    const [bo, cy] = await Promise.all([
+      createUser('bo@example.com', 'Bo'),
+      createUser('cy@example.com', 'Cy'),
+    ]);
+    const { workspace, columns } = await createBoardWithColumns(owner);
+    const [todo, progress] = columns;
+    if (!todo || !progress) throw new Error('Expected default columns');
+    await WorkspaceMemberModel.create(
+      [bo, cy].map((user) => ({
+        workspaceId: workspace.id,
+        userId: user._id,
+        role: 'member' as const,
+        status: 'active' as const,
+        joinedAt: new Date(),
+      })),
+    );
+    const service = new TaskService();
+    const card = await service.createTask(todo._id, owner._id, {
+      title: 'Handover',
+      priority: 'medium',
+      status: 'open',
+      labels: [],
+      assigneeIds: [bo.id],
+    });
+    const cardId = new mongoose.Types.ObjectId(card.id);
+
+    await service.updateTask(cardId, owner._id, { title: 'Hand over' });
+    const updated = await service.updateTask(cardId, owner._id, {
+      assigneeIds: [cy.id],
+      columnId: progress.id,
+    });
+
+    expect(updated).toMatchObject({ assigneeIds: [cy.id], columnId: progress.id, order: 0 });
+    const told = await NotificationModel.find().sort({ createdAt: 1 });
+    expect(told.map((item) => [item.userId.toString(), item.type]).sort()).toEqual(
+      [
+        [bo.id, 'task_assigned'],
+        [bo.id, 'task_unassigned'],
+        [cy.id, 'task_assigned'],
+      ].sort(),
+    );
+    expect(told.every((item) => item.message.includes('Ada'))).toBe(true);
+    expect(await TaskActivityModel.countDocuments({ taskId: card.id })).toBe(3);
+  });
+
+  it('writes only the cards that changed place', async () => {
+    const owner = await createUser('owner@example.com');
+    const { board, columns } = await createBoardWithColumns(owner);
+    const [todo, progress] = columns;
+    if (!todo || !progress) throw new Error('Expected default columns');
+    const service = new TaskService();
+    const create = (title: string) =>
+      service.createTask(todo._id, owner._id, {
+        title,
+        priority: 'medium',
+        status: 'open',
+        labels: [],
+        assigneeIds: [],
+      });
+    const stays = await create('Stays');
+    const leaves = await create('Leaves');
+    const closesUp = await create('Closes up');
+
+    const reordered = await service.reorderTasks(owner._id, {
+      boardId: board.id,
+      columns: [
+        { columnId: todo.id, taskIds: [stays.id, closesUp.id] },
+        { columnId: progress.id, taskIds: [leaves.id] },
+      ],
+    });
+
+    const after = (id: string) => reordered.find((task) => task.id === id);
+    expect(after(stays.id)).toEqual(stays);
+    expect(after(closesUp.id)).toMatchObject({ columnId: todo.id, order: 1 });
+    expect(after(leaves.id)).toMatchObject({ columnId: progress.id, order: 0 });
+    const history = await TaskActivityModel.find({ action: 'task.moved' });
+    expect(history.map((item) => [item.taskId.toString(), item.metadata])).toEqual([
+      [leaves.id, { columnId: progress.id, order: 0 }],
+    ]);
+  });
+
+  it('turns an outsider away before anything else, and changes nothing', async () => {
+    const owner = await createUser('owner@example.com');
+    const outsider = await createUser('outsider@example.com');
+    const { project, columns } = await createBoardWithColumns(owner);
+    const [todo] = columns;
+    if (!todo) throw new Error('Expected default column');
+    const service = new TaskService();
+    const base = { priority: 'medium', status: 'open', labels: [] } as const;
+    const card = await service.createTask(todo._id, owner._id, {
+      ...base,
+      labels: [],
+      title: 'Private',
+      assigneeIds: [],
+    });
+    const cardId = new mongoose.Types.ObjectId(card.id);
+    const nowhere = new mongoose.Types.ObjectId().toString();
+
+    // Each of these is also wrong in another way, which only a member may hear about.
+    await expect(
+      service.updateTask(cardId, outsider._id, { assigneeIds: [outsider.id], columnId: nowhere }),
+    ).rejects.toThrow('Workspace access denied');
+    await new ProjectService().archiveProject(new mongoose.Types.ObjectId(project.id), owner._id);
+    await expect(
+      service.createTask(todo._id, outsider._id, {
+        ...base,
+        labels: [],
+        title: 'Leaky',
+        assigneeIds: [outsider.id],
+      }),
+    ).rejects.toThrow('Workspace access denied');
+
+    expect(await service.getTask(cardId, owner._id)).toEqual(card);
+    expect(await TaskModel.countDocuments()).toBe(1);
+  });
+
   it('manages subtasks independently', async () => {
     const user = await createUser('owner@example.com');
     const { columns } = await createBoardWithColumns(user);
