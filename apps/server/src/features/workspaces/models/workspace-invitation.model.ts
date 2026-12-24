@@ -7,6 +7,7 @@ const workspaceInvitationSchema = new Schema(
     email: { type: String, required: true, lowercase: true, trim: true, index: true },
     token: { type: String, required: true, unique: true, index: true },
     role: { type: String, enum: workspaceRoles, required: true, default: 'member' },
+    teamIds: [{ type: Schema.Types.ObjectId, ref: 'Team' }],
     invitedBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     expiresAt: { type: Date, required: true },
     acceptedAt: { type: Date, default: null },

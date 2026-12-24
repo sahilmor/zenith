@@ -31,6 +31,7 @@ import { WorkspaceRepository } from '../repositories/workspace.repository.js';
 import type { WorkspaceInvitationDocument } from '../models/workspace-invitation.model.js';
 import type { WorkspaceMemberDocument } from '../models/workspace-member.model.js';
 import type { WorkspaceDocument } from '../models/workspace.model.js';
+import { requireTeams } from './team.service.js';
 
 export class WorkspaceService {
   public constructor(
@@ -162,6 +163,7 @@ export class WorkspaceService {
       if (existingMembership?.status === 'active')
         throw new ConflictError('User is already a member');
     }
+    const teamIds = await requireTeams(workspaceId, input.teamIds ?? []);
     const token = crypto.randomBytes(32).toString('hex');
     const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
     const acceptUrl = `${env.APP_URL.replace(/\/$/, '')}/invitations/accept?token=${token}`;
@@ -176,6 +178,7 @@ export class WorkspaceService {
       email: input.email,
       token,
       role: input.role,
+      teamIds,
       invitedBy: userId,
       expiresAt,
     });
@@ -301,6 +304,7 @@ export class WorkspaceService {
       workspaceId: invitation.workspaceId,
       userId: user._id,
       role: invitation.role as WorkspaceRole,
+      teamIds: invitation.teamIds,
       invitedBy: invitation.invitedBy,
     });
     await this.workspaces.updateInvitation(
@@ -433,6 +437,7 @@ export class WorkspaceService {
       userId: populatedUser ? populatedUser.id : member.userId.toString(),
       role: member.role as WorkspaceRole,
       status: member.status,
+      teamIds: member.teamIds.map(String),
       invitedBy: member.invitedBy?.toString() ?? null,
       joinedAt: member.joinedAt?.toISOString() ?? null,
       createdAt: member.createdAt.toISOString(),
@@ -462,6 +467,7 @@ export class WorkspaceService {
       workspaceId: invitation.workspaceId.toString(),
       email: invitation.email,
       role: invitation.role as WorkspaceRole,
+      teamIds: invitation.teamIds.map(String),
       invitedBy: invitation.invitedBy.toString(),
       expiresAt: invitation.expiresAt.toISOString(),
       acceptedAt: invitation.acceptedAt?.toISOString() ?? null,

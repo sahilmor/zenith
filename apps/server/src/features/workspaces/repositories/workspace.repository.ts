@@ -48,6 +48,7 @@ export class WorkspaceRepository {
     workspaceId: Types.ObjectId;
     userId: Types.ObjectId;
     role: WorkspaceRole;
+    teamIds?: Types.ObjectId[];
     invitedBy?: Types.ObjectId | null;
   }): Promise<WorkspaceMemberDocument> {
     return WorkspaceMemberModel.findOneAndUpdate(
@@ -59,6 +60,7 @@ export class WorkspaceRepository {
           invitedBy: input.invitedBy ?? null,
           joinedAt: new Date(),
         },
+        $addToSet: { teamIds: { $each: input.teamIds ?? [] } },
       },
       { new: true, upsert: true, setDefaultsOnInsert: true },
     ).exec() as Promise<WorkspaceMemberDocument>;
@@ -142,6 +144,7 @@ export class WorkspaceRepository {
     email: string;
     token: string;
     role: WorkspaceRole;
+    teamIds: Types.ObjectId[];
     invitedBy: Types.ObjectId;
     expiresAt: Date;
   }) {

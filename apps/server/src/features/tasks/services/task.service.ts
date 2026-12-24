@@ -398,7 +398,7 @@ export class TaskService {
     );
   }
 
-  private requireWriteRole(workspaceId: Types.ObjectId, userId: Types.ObjectId): Promise<void> {
+  private requireWriteRole(workspaceId: Types.ObjectId, userId: Types.ObjectId): Promise<unknown> {
     return requireWorkspaceRole(
       this.workspaces,
       workspaceId,

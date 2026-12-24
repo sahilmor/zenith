@@ -10,6 +10,8 @@ const projectSchema = new Schema(
     color: { type: String, default: null, trim: true },
     coverImage: { type: String, default: null, trim: true },
     visibility: { type: String, enum: ['private', 'public'], default: 'private' },
+    /** The teams it is for. Null: everyone in the workspace. Empty: only owners and admins. */
+    teamIds: { type: [{ type: Schema.Types.ObjectId, ref: 'Team' }], default: null },
     status: { type: String, enum: ['active', 'archived'], default: 'active', index: true },
     ownerId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     createdBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
