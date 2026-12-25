@@ -5,7 +5,7 @@ import { useMutation } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useForm } from 'react-hook-form';
 import { Input } from '@/components/ui/input';
-import { apiMutation } from '@/lib/api/client';
+import { apiRequest } from '@/lib/api/client';
 import type { AuthPayload } from '@/lib/api/types';
 import { useAuthStore } from '@/stores/auth-store';
 import { signupFormSchema, type SignupFormValues } from '../schemas/auth-schemas';
@@ -25,7 +25,11 @@ export function SignupForm() {
       errorTitle: 'Unable to create account',
     },
     mutationFn: (values: SignupFormValues) =>
-      apiMutation<AuthPayload, SignupFormValues>('/api/auth/signup', values),
+      apiRequest<AuthPayload>('/api/auth/signup', {
+        method: 'POST',
+        // The time zone is for the morning email, so it comes in their own morning.
+        body: { ...values, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone },
+      }),
     onSuccess: (payload) => setSession(payload),
   });
   return (
@@ -71,7 +75,7 @@ export function SignupForm() {
         <Link href="/privacy" className={linkClass}>
           Privacy
         </Link>{' '}
-        notice.
+        notice. We email you about your cards, and you can turn that off in your account.
       </p>
     </form>
   );

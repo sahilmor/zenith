@@ -9,7 +9,7 @@ import { ProjectModel, type ProjectDocument } from '../projects/models/project.m
 import { ProjectRepository } from '../projects/repositories/project.repository.js';
 import { TaskModel } from '../tasks/models/task.model.js';
 import { listOpenCards } from '../tasks/open-cards.js';
-import { UserModel, type UserDocument } from '../users/models/user.model.js';
+import { emailKinds, UserModel, type UserDocument } from '../users/models/user.model.js';
 import { WorkspaceModel } from '../workspaces/models/workspace.model.js';
 import { WorkspaceRepository } from '../workspaces/repositories/workspace.repository.js';
 import { countEmail } from './email-count.model.js';
@@ -235,7 +235,7 @@ export const sendEmails = async (
   sender: Sender = new EmailService(),
 ): Promise<void> => {
   const people = (await UserModel.find({
-    emails: { $in: ['assigned', 'mentioned', 'daily'] satisfies EmailKind[] },
+    emails: { $in: emailKinds },
     // Never to an address nobody has confirmed.
     isVerified: true,
   }).select('+dailyEmailOn')) as UserDocument[];

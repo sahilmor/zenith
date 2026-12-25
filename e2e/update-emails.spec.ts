@@ -1,7 +1,16 @@
-// The emails about cards: switched on in the account, sent by the server, stopped from the email.
+// The emails about cards: on after signing up, sent by the server, stopped from the email.
 import { ObjectId } from 'mongodb';
 import { expect, test, type BrowserContextOptions } from '@playwright/test';
-import { emailedLink, joinWorkspace, newBoard, signIn, withDatabase } from './people';
+import {
+  emailedLink,
+  joinWorkspace,
+  newBoard,
+  newLogin,
+  rejectCookies,
+  signIn,
+  withDatabase,
+  type Person,
+} from './people';
 
 /** A time zone where it is 9 in the morning right now. */
 const morningZone = (): string => {
@@ -9,7 +18,7 @@ const morningZone = (): string => {
   return ahead === 0 ? 'Etc/GMT' : `Etc/GMT${ahead > 0 ? '-' : '+'}${Math.abs(ahead)}`;
 };
 
-test('someone switches emails on, gets them, and stops them from the email', async ({
+test('someone new gets emails about cards, stops them from the email, and picks some again', async ({
   page,
   browser,
 }, info) => {
@@ -21,7 +30,18 @@ test('someone switches emails on, gets them, and stops them from the email', asy
     timezoneId: morningZone(),
   });
   const phone = await other.newPage();
-  const grace = await signIn(phone, 'Grace Hopper');
+  const login = newLogin();
+  await rejectCookies(phone);
+  await phone.goto('/signup');
+  await phone.getByLabel('Your name').fill('Grace Hopper');
+  await phone.getByLabel('Work email').fill(login.email);
+  await phone.getByLabel('Password', { exact: true }).fill(login.password);
+  await phone.getByRole('button', { name: 'Create account' }).click();
+  await expect(phone).toHaveURL(/\/onboarding/);
+  const session = await phone.evaluate(
+    () => (JSON.parse(localStorage.getItem('pm-auth') ?? '') as { state: Person['session'] }).state,
+  );
+  const grace: Person = { login, session };
   await joinWorkspace(board.workspaceId, grace);
   const graceId = new ObjectId(grace.session.user.id);
   await withDatabase((db) =>
@@ -34,15 +54,6 @@ test('someone switches emails on, gets them, and stops them from the email', asy
   await phone.getByRole('link', { name: 'Choose what to get by email' }).click();
   const given = phone.getByRole('checkbox', { name: 'Cards I am given' });
   const daily = phone.getByRole('checkbox', { name: 'My due cards, each morning' });
-  await expect(given).not.toBeChecked();
-  await given.check();
-  // One save waits for the other, so the page has to stay until the second one is through.
-  const saved = phone.waitForResponse((response) =>
-    Boolean(response.request().postData()?.includes('"daily"')),
-  );
-  await daily.check();
-  expect((await saved).ok()).toBe(true);
-  await phone.reload();
   await expect(given).toBeChecked();
   await expect(daily).toBeChecked();
 
@@ -96,5 +107,18 @@ test('someone switches emails on, gets them, and stops them from the email', asy
   await expect(phone.getByText('We no longer email you about cards.')).toBeVisible();
   await phone.getByRole('link', { name: 'Choose in your account' }).click();
   await expect(given).not.toBeChecked();
+
+  // Some of them back on.
+  await given.check();
+  // One save waits for the other, so the page has to stay until the second one is through.
+  const saved = phone.waitForResponse((response) =>
+    Boolean(response.request().postData()?.includes('"daily"')),
+  );
+  await daily.check();
+  expect((await saved).ok()).toBe(true);
+  await phone.reload();
+  await expect(given).toBeChecked();
+  await expect(daily).toBeChecked();
+  await expect(phone.getByRole('checkbox', { name: 'Mentions and replies' })).not.toBeChecked();
   await other.close();
 });

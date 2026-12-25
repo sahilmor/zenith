@@ -1,5 +1,5 @@
-import type { EmailKind } from '@pm/types';
 import { z } from 'zod';
+import { emailKinds } from '../../users/models/user.model.js';
 
 const strongPassword = z
   .string()
@@ -9,11 +9,24 @@ const strongPassword = z
   .regex(/[A-Z]/, 'Password must include an uppercase letter')
   .regex(/\d/, 'Password must include a number');
 
+const isTimeZone = (value: string): boolean => {
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: value });
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+const timeZone = z.string().max(60).refine(isTimeZone, 'Unknown time zone');
+
 export const signupSchema = z.object({
   body: z.object({
     name: z.string().trim().min(2).max(80),
     email: z.string().trim().email().toLowerCase(),
     password: strongPassword,
+    // Only for the morning email, so one we don't know must not stop anyone from signing up.
+    timeZone: timeZone.catch('UTC'),
   }),
 });
 
@@ -41,23 +54,11 @@ export const verifyEmailSchema = z.object({
   body: z.object({ token: z.string().min(32) }),
 });
 
-const isTimeZone = (value: string): boolean => {
-  try {
-    new Intl.DateTimeFormat('en', { timeZone: value });
-    return true;
-  } catch {
-    return false;
-  }
-};
-
 export const updateAccountSchema = z.object({
   body: z.object({
     name: z.string().trim().min(2).max(80).optional(),
-    emails: z
-      .array(z.enum(['assigned', 'mentioned', 'daily'] satisfies EmailKind[]))
-      .max(3)
-      .optional(),
-    timeZone: z.string().max(60).refine(isTimeZone, 'Unknown time zone').optional(),
+    emails: z.array(z.enum(emailKinds)).max(3).optional(),
+    timeZone: timeZone.optional(),
   }),
 });
 
