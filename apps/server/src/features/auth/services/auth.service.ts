@@ -12,7 +12,7 @@ import {
 } from '../../../utils/app-error.js';
 import { logger } from '../../../utils/logger.js';
 import { readStopToken } from '../../emails/stop-token.js';
-import { UserModel, type UserDocument } from '../../users/models/user.model.js';
+import { emailKinds, UserModel, type UserDocument } from '../../users/models/user.model.js';
 import { RefreshTokenModel } from '../models/refresh-token.model.js';
 import { UserRepository } from '../repositories/user.repository.js';
 import type {
@@ -58,7 +58,11 @@ export class AuthService {
   public async signup(input: SignupInput): Promise<AuthResult> {
     const existingUser = await this.users.findByEmail(input.email);
     if (existingUser) throw new ConflictError('Email is already registered');
-    const user = await this.users.create(input);
+    const user = await this.users.create({
+      ...input,
+      // Sent once the address is confirmed. Without that check nobody knows whose address it is.
+      emails: env.SKIP_EMAIL_VERIFICATION ? [] : emailKinds,
+    });
     if (env.SKIP_EMAIL_VERIFICATION) {
       user.isVerified = true;
       await this.users.save(user);

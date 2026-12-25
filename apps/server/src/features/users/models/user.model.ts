@@ -3,6 +3,9 @@ import { Schema, model, type HydratedDocument, type InferSchemaType } from 'mong
 import type { EmailKind } from '@pm/types';
 import type { AuthProvider, UserRole } from '../../../types/auth.js';
 
+/** Every kind of email about cards. */
+export const emailKinds: EmailKind[] = ['assigned', 'mentioned', 'daily'];
+
 const userSchema = new Schema(
   {
     name: { type: String, required: true, trim: true, minlength: 2, maxlength: 80 },
@@ -25,10 +28,10 @@ const userSchema = new Schema(
       enum: ['local', 'google', 'github'] satisfies AuthProvider[],
       default: 'local',
     },
-    /** Which emails they switched on. Off until then: not every address here has been confirmed. */
+    /** Which emails they get. Signing up turns them all on; accounts from before that have none. */
     emails: {
       type: [String],
-      enum: ['assigned', 'mentioned', 'daily'] satisfies EmailKind[],
+      enum: emailKinds,
       default: [],
       index: true,
     },

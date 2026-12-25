@@ -36,8 +36,8 @@ export function VerifyNotice() {
         ) : (
           <>
             Open the link we emailed to{' '}
-            <span className="break-words font-semibold">{user.email}</span>. You can invite people
-            after that.
+            <span className="break-words font-semibold">{user.email}</span>. After that you can
+            invite people, and we can email you about your cards.
           </>
         )}
       </p>

@@ -128,7 +128,7 @@ export class EmailService implements EmailSender {
     });
   }
 
-  /** News about someone's cards, for who switched these emails on. */
+  /** News about someone's cards, for who has these emails on. */
   public async sendUpdate(input: UpdateEmailInput): Promise<void> {
     const email = this.renderTemplate({
       title: input.title,
@@ -137,7 +137,7 @@ export class EmailService implements EmailSender {
       details: input.items,
       ctaLabel: input.ctaLabel,
       ctaUrl: input.ctaUrl,
-      footerNote: 'You get this email because you switched it on in your Zenith account.',
+      footerNote: 'You get this email because emails about cards are on in your Zenith account.',
       stopUrl: input.stopUrl,
     });
     await this.send({

@@ -15,7 +15,7 @@ const sections = [
   [
     'Why we keep it',
     [
-      'To sign you in, to show your boards to the people you work with, to notify you inside Zenith, and to send the emails you ask for: invites, email checks, password resets, and news about your cards if you switch that on. For the morning email we also keep your time zone.',
+      'To sign you in, to show your boards to the people you work with, to notify you inside Zenith, and to send emails: invites, email checks, password resets, and news about your cards. You can turn the news off in your account or from any of those emails. For the morning email we also keep your time zone.',
     ],
   ],
   [
@@ -67,7 +67,7 @@ export default function PrivacyPage() {
   return (
     <LegalPage
       title="Privacy."
-      intro="Last updated 2026-12-24. What Zenith keeps about you, why, and who can see it, in plain words."
+      intro="Last updated 2026-12-25. What Zenith keeps about you, why, and who can see it, in plain words."
       sections={sections}
     />
   );

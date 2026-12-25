@@ -97,6 +97,20 @@ describe('Authentication flows', () => {
       .expect(200);
   });
 
+  it('turns the emails about cards on for who signs up, in their own time zone', async () => {
+    const signup = (email: string, timeZone?: string) =>
+      request(createApp())
+        .post('/api/auth/signup')
+        .send({ name: 'Ada', email, password: 'Password1', timeZone })
+        .expect(201);
+    const { body } = await signup('ada@example.com', 'Asia/Kolkata');
+    expect(body.data.user.emails).toEqual(['assigned', 'mentioned', 'daily']);
+    // A time zone we don't know is no reason to turn someone away.
+    await signup('grace@example.com', 'Mars/Base');
+    await signup('joan@example.com');
+    expect((await UserModel.distinct('timeZone')).sort()).toEqual(['Asia/Kolkata', 'UTC']);
+  });
+
   it('handles forgot password and reset password with a valid token', async () => {
     const app = createApp();
     await request(app)
@@ -142,6 +156,7 @@ describe('Authentication flows', () => {
       name: 'Bob',
       email: 'bob@example.com',
       password: 'Password1',
+      timeZone: 'UTC',
     });
     await service.resendVerification(user.id);
     await service.resendVerification(user.id);
@@ -192,6 +207,7 @@ describe('Authentication flows', () => {
       name: 'Ada',
       email: 'ada@fake.test',
       password: 'Password1',
+      timeZone: 'UTC',
     });
 
     expect(result.user.isVerified).toBe(false);
@@ -206,8 +222,11 @@ describe('Authentication flows', () => {
         name: 'Demo',
         email: 'demo@fake.test',
         password: 'Password1',
+        timeZone: 'UTC',
       });
       expect(result.user.isVerified).toBe(true);
+      // Nobody has checked whose address it is.
+      expect(result.user.emails).toEqual([]);
     } finally {
       env.SKIP_EMAIL_VERIFICATION = false;
     }
@@ -228,6 +247,7 @@ describe('Authentication flows', () => {
       name: 'Ada',
       email: 'ada@example.com',
       password: 'Password1',
+      timeZone: 'UTC',
     });
     expect((await service.resendVerification(user.id)).isVerified).toBe(false);
     expect(sent).toEqual(['ada@example.com', 'ada@example.com']);

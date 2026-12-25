@@ -23,9 +23,9 @@ web app opens on `http://localhost:3000`, the API on `http://localhost:4000`.
 No email provider on your computer? The server's log shows the link of every email it would have
 sent. Set `SKIP_EMAIL_VERIFICATION=true` to have new accounts count as confirmed right away.
 
-Emails about cards are off until someone switches them on in their account. The server looks every
-5 minutes for what to send (`apps/server/src/features/emails/email-rounds.ts`, which also holds the
-limits per day).
+Emails about cards are on for everyone who signs up, and start once their address is confirmed. They
+can be turned off in the account or from the email itself. The server looks every 5 minutes for what
+to send (`apps/server/src/features/emails/email-rounds.ts`, which also holds the limits per day).
 
 ## Where things are
 
