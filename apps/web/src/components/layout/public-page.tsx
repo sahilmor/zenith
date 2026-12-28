@@ -42,6 +42,9 @@ export function PublicFooter({ rule = true }: Readonly<{ rule?: boolean }>) {
     >
       <Logo className="text-xl md:col-span-3" />
       <nav className="flex flex-wrap gap-6 font-medium md:col-span-6">
+        <Link href="/install" className="hover:underline">
+          Get the app
+        </Link>
         <Link href="/privacy" className="hover:underline">
           Privacy
         </Link>

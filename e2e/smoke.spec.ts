@@ -77,3 +77,33 @@ test('link previews, icons and safety headers are in place', async ({ page, requ
   ])
     expect((await request.get(path)).status(), path).toBe(200);
 });
+
+test('the install page has what each device needs', async ({ page, request }) => {
+  await page.goto('/install');
+  for (const device of ['iPhone and iPad', 'Android', 'Computer'])
+    await expect(page.getByRole('heading', { name: device })).toBeVisible();
+  const manifest = (await (await request.get('/manifest.webmanifest')).json()) as {
+    start_url: string;
+    icons: { src: string }[];
+    shortcuts: { url: string }[];
+  };
+  for (const path of [
+    manifest.start_url,
+    ...manifest.icons.map((icon) => icon.src),
+    ...manifest.shortcuts.map((shortcut) => shortcut.url),
+  ])
+    expect((await request.get(path)).ok(), path).toBe(true);
+});
+
+test('without a connection it says so, and opens by itself when it is back', async ({
+  page,
+  context,
+}) => {
+  await page.goto('/login');
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+  await context.setOffline(true);
+  await page.goto('/signup');
+  await expect(page.getByRole('heading', { name: "You're offline" })).toBeVisible();
+  await context.setOffline(false);
+  await expect(page.getByLabel('Your name')).toBeVisible();
+});

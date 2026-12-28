@@ -28,6 +28,18 @@ android {
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
+    // The signing key is never in the repository. See "On phones" in the README.
+    if (project.hasProperty('zenithKeystore')) {
+        signingConfigs {
+            release {
+                storeFile file(zenithKeystore)
+                storePassword zenithKeystorePassword
+                keyAlias 'zenith'
+                keyPassword zenithKeystorePassword
+            }
+        }
+        buildTypes.release.signingConfig signingConfigs.release
+    }
 }
 
 dependencies {

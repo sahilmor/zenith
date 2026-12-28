@@ -19,8 +19,7 @@ public class MainActivity extends BridgeActivity {
         OnBackPressedCallback back = new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
-                String url = page.getUrl();
-                boolean unreachable = url != null && url.startsWith(getBridge().getLocalUrl());
+                boolean unreachable = getBridge().getErrorUrl().equals(page.getUrl());
                 if (page.canGoBack() && !unreachable) page.goBack();
                 else moveTaskToBack(true);
             }

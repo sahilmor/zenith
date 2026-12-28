@@ -51,7 +51,7 @@ const questions = [
   ],
   [
     'Does it work on a phone?',
-    'Yes, in the browser on phones, tablets and computers. You can also add it to your home screen.',
+    'Yes, in the browser on phones, tablets and computers. You can also install it, free. Get the app, at the bottom of this page, shows how.',
   ],
   [
     'What if I forget my password?',
