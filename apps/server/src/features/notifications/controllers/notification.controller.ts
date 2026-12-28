@@ -4,6 +4,7 @@ import { UnauthorizedError } from '../../../utils/app-error.js';
 import { sendSuccess } from '../../../utils/api-response.js';
 import { asyncHandler } from '../../../utils/async-handler.js';
 import { notificationService } from '../services/notification.service.js';
+import { pushKey, removePush, savePush } from '../services/push.service.js';
 import type { ListNotificationsQuery } from '../validation/notification.validation.js';
 
 const requireUserId = (request: Request): Types.ObjectId => {
@@ -51,4 +52,17 @@ export const deleteNotification: RequestHandler = asyncHandler(async (request, r
     new Types.ObjectId(request.params.notificationId),
   );
   sendSuccess(response, 200, 'Notification deleted');
+});
+
+export const readPushKey: RequestHandler = (_request, response) =>
+  sendSuccess(response, 200, 'Push key retrieved', { publicKey: pushKey() });
+
+export const savePushDevice: RequestHandler = asyncHandler(async (request, response) => {
+  await savePush(requireUserId(request), request.body);
+  sendSuccess(response, 200, 'Notifications turned on for this device');
+});
+
+export const removePushDevice: RequestHandler = asyncHandler(async (request, response) => {
+  await removePush(requireUserId(request), request.body.endpoint);
+  sendSuccess(response, 200, 'Notifications turned off for this device');
 });

@@ -29,7 +29,12 @@ emails start with `APP_URL`.
 | `RESEND_API_KEY`, `EMAIL_FROM`          | The sender's domain has to be verified in Resend                         |
 | `SKIP_EMAIL_VERIFICATION`               | `true` lets anyone sign up with any address. For testing only            |
 | `SENTRY_DSN`                            | Optional. Turns on error reports                                         |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | Optional. Turn on push notifications. The second one is secret           |
 | `RATE_LIMIT_MAX`, `AUTH_RATE_LIMIT_MAX` | Optional. Requests per address in 15 minutes: everything, and sign-in    |
+
+Make the two `VAPID` keys once, with `npx web-push generate-vapid-keys`, and keep them: with other keys,
+everyone has to turn notifications off and on again on each device. Vercel needs neither of them, as the
+site asks the API for the public one.
 
 Leave `NODE_ENV` out. The start command sets it, and setting it on Render would make the build skip
 packages it needs. Leave `REFRESH_COOKIE_DOMAIN` empty while site and API are on different domains.

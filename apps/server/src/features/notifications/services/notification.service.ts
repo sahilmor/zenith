@@ -13,6 +13,7 @@ import {
   createNotificationContent,
   type NotificationFactoryInput,
 } from './notification-factory.js';
+import { sendPush } from './push.service.js';
 
 export interface CreateNotificationInput extends NotificationFactoryInput {
   readonly userId: Types.ObjectId;
@@ -58,6 +59,8 @@ export class NotificationService {
     });
     const summary = this.toSummary(notification);
     realtimeService.emitNotification(summary);
+    // Not waited for: whoever gave the card should not wait for someone else's phone.
+    void sendPush(summary);
     return summary;
   }
 

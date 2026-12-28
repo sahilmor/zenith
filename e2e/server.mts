@@ -2,6 +2,7 @@
 import { randomBytes } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { MongoClient } from 'mongodb';
+import { generateVAPIDKeys } from 'web-push';
 
 const require = createRequire(new URL('../apps/server/package.json', import.meta.url));
 const { MongoMemoryServer } = require('mongodb-memory-server') as {
@@ -10,6 +11,8 @@ const { MongoMemoryServer } = require('mongodb-memory-server') as {
   };
 };
 const mongo = await MongoMemoryServer.create({ instance: { port: 27199 } });
+
+const vapid = generateVAPIDKeys();
 
 // Everything the server can read is set here, so nothing comes from a developer's own .env: with
 // that, a test could send real email or touch a real database.
@@ -29,6 +32,8 @@ Object.assign(process.env, {
   RESEND_API_KEY: 'not-a-real-key',
   EMAIL_FROM: 'Zenith <no-reply@example.test>',
   SENTRY_DSN: '',
+  VAPID_PUBLIC_KEY: vapid.publicKey,
+  VAPID_PRIVATE_KEY: vapid.privateKey,
 });
 
 // Stands in for Resend: keeps every email in the database, where the tests open its link.

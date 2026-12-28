@@ -12,6 +12,7 @@ import {
 } from '../../../utils/app-error.js';
 import { logger } from '../../../utils/logger.js';
 import { readStopToken } from '../../emails/stop-token.js';
+import { PushSubscriptionModel } from '../../notifications/models/push-subscription.model.js';
 import { emailKinds, UserModel, type UserDocument } from '../../users/models/user.model.js';
 import { RefreshTokenModel } from '../models/refresh-token.model.js';
 import { UserRepository } from '../repositories/user.repository.js';
@@ -227,7 +228,11 @@ export class AuthService {
   }
 
   private async revokeAllRefreshTokens(userId: string): Promise<void> {
-    await RefreshTokenModel.updateMany({ userId, revokedAt: null }, { revokedAt: new Date() });
+    await Promise.all([
+      RefreshTokenModel.updateMany({ userId, revokedAt: null }, { revokedAt: new Date() }),
+      // A device that is signed out shows no notifications either.
+      PushSubscriptionModel.deleteMany({ userId }),
+    ]);
   }
 
   private async createAuthResult(user: UserDocument): Promise<AuthResult> {

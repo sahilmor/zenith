@@ -3,6 +3,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, type ReactNode } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
+import { keepPush } from '@/features/notifications/push';
 import { useAuthStore } from '@/stores/auth-store';
 
 const publicRoutes = new Set([
@@ -29,6 +30,7 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { accessToken, hydrated, signedOut } = useAuthStore();
+  const userId = useAuthStore((state) => state.user?.id);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -50,6 +52,11 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
   useEffect(() => {
     if (hydrated && !accessToken) queryClient.clear();
   }, [accessToken, hydrated, queryClient]);
+
+  // The same for notifications of whoever was signed in on this device before.
+  useEffect(() => {
+    if (userId) void keepPush(userId).catch(() => undefined);
+  }, [userId]);
 
   // Signing in, out or refreshing in another tab applies here too.
   useEffect(() => {

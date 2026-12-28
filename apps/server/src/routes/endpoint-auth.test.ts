@@ -53,6 +53,9 @@ const ownRoutes = new Set([
   'get /api/notifications',
   'get /api/notifications/unread-count',
   'patch /api/notifications/read-all',
+  'get /api/notifications/push',
+  'put /api/notifications/push',
+  'delete /api/notifications/push',
   'post /api/workspaces',
   'get /api/workspaces',
   // Shows who an invite is for. The token in the address is the secret, and came by email.

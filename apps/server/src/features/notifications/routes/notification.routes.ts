@@ -6,11 +6,16 @@ import {
   listNotifications,
   markAllNotificationsRead,
   markNotificationRead,
+  readPushKey,
+  removePushDevice,
+  savePushDevice,
   unreadCount,
 } from '../controllers/notification.controller.js';
 import {
   listNotificationsSchema,
   notificationParamsSchema,
+  removePushSchema,
+  savePushSchema,
 } from '../validation/notification.validation.js';
 
 export const notificationRouter = Router();
@@ -19,6 +24,9 @@ notificationRouter.use(verifyToken);
 
 notificationRouter.get('/', validate(listNotificationsSchema), listNotifications);
 notificationRouter.get('/unread-count', unreadCount);
+notificationRouter.get('/push', readPushKey);
+notificationRouter.put('/push', validate(savePushSchema), savePushDevice);
+notificationRouter.delete('/push', validate(removePushSchema), removePushDevice);
 notificationRouter.patch(
   '/:notificationId/read',
   validate(notificationParamsSchema),
