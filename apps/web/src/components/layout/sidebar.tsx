@@ -186,21 +186,31 @@ function SidebarContent() {
           </Link>
         ))}
       </nav>
-      <Link
-        href="/dashboard/account"
-        onClick={closeMobile}
-        aria-current={isAt('/dashboard/account') ? 'page' : undefined}
-        className={cn(
-          'mt-auto flex min-w-0 items-center gap-2.5 border-t border-ink px-1 pt-3',
-          isAt('/dashboard/account') && 'bg-accent pb-2 text-accent-ink',
-        )}
-      >
-        <Avatar name={user?.name} src={user?.avatar} />
-        <span className="min-w-0">
-          <span className="block truncate text-sm font-semibold">{user?.name ?? 'Account'}</span>
-          <span className="block text-xs capitalize opacity-70">{role ?? 'Account'}</span>
-        </span>
-      </Link>
+      <div className="mt-auto flex flex-col gap-3">
+        {/* Not inside the installed app. */}
+        <Link
+          href="/install"
+          onClick={closeMobile}
+          className={cn(linkClass(false), 'in-data-app:hidden')}
+        >
+          Get the app
+        </Link>
+        <Link
+          href="/dashboard/account"
+          onClick={closeMobile}
+          aria-current={isAt('/dashboard/account') ? 'page' : undefined}
+          className={cn(
+            'flex min-w-0 items-center gap-2.5 border-t border-ink px-1 pt-3',
+            isAt('/dashboard/account') && 'bg-accent pb-2 text-accent-ink',
+          )}
+        >
+          <Avatar name={user?.name} src={user?.avatar} />
+          <span className="min-w-0">
+            <span className="block truncate text-sm font-semibold">{user?.name ?? 'Account'}</span>
+            <span className="block text-xs capitalize opacity-70">{role ?? 'Account'}</span>
+          </span>
+        </Link>
+      </div>
       <CreateProjectDialog
         open={createOpen}
         workspaceId={workspaceId}
@@ -227,7 +237,7 @@ export function Sidebar() {
   useEffect(closeMobile, [closeMobile, pathname]);
   return (
     <>
-      <div id="sidebar" inert={collapsed} className="sidebar h-screen shrink-0 max-lg:hidden">
+      <div id="sidebar" inert={collapsed} className="sidebar h-(--screen) shrink-0 max-lg:hidden">
         {/* A dialog root, only so the close button inside has one; it is never opened. */}
         <RadixDialog.Root>
           <SidebarContent />

@@ -16,5 +16,10 @@ export default function manifest(): MetadataRoute.Manifest {
       { src: '/icon/512', sizes: '512x512', type: 'image/png' },
       { src: '/icon/512', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
     ],
+    // Shown when the icon is held down, or right-clicked on a computer.
+    shortcuts: [
+      { name: 'My work', url: '/dashboard/my-work' },
+      { name: 'Projects', url: '/dashboard/projects' },
+    ],
   };
 }

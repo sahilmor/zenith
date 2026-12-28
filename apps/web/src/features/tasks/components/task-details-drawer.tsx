@@ -153,7 +153,7 @@ function TaskDrawer({
       role="dialog"
       aria-modal="true"
       aria-label={`Card: ${task.title}`}
-      className="fixed inset-y-0 right-0 z-40 flex w-full min-w-0 flex-col border-l-[3px] border-ink bg-surface text-ink outline-none md:w-[460px]"
+      className="safe-area fixed inset-y-0 right-0 z-40 flex w-full min-w-0 flex-col border-l-[3px] border-ink bg-surface text-ink outline-none md:w-[460px]"
     >
       <header className="flex min-w-0 items-center gap-2 border-b border-ink px-5 py-3">
         <p className="truncate text-sm font-semibold">

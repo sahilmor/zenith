@@ -12,7 +12,7 @@ export function Loader({ className }: Readonly<{ className?: string }>) {
 
 export function PageLoader() {
   return (
-    <main className="grid min-h-screen place-items-center bg-bg">
+    <main className="grid min-h-(--screen) place-items-center bg-bg">
       <Loader className="size-8" />
     </main>
   );

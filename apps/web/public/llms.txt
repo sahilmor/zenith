@@ -2,7 +2,7 @@
 
 > Zenith is a shared task board for small teams. Each project has one board, and every change shows on every teammate's screen right away, without a refresh.
 
-It runs in the browser on computers, tablets and phones, and can be added to a phone's home screen.
+It runs in the browser on computers, tablets and phones, and can be installed on all of them for free. Android phones can also use an .apk file from GitHub.
 
 ## What it does
 
@@ -23,5 +23,6 @@ It runs in the browser on computers, tablets and phones, and can be added to a p
 ## Pages
 
 - [Home](https://www.zenithtasks.space/): what Zenith is, how it works, common questions
+- [Get the app](https://www.zenithtasks.space/install): how to install it on iPhone, Android and computers
 - [Create an account](https://www.zenithtasks.space/signup)
 - [Sign in](https://www.zenithtasks.space/login)

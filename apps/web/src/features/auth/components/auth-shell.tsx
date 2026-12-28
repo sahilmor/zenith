@@ -17,7 +17,7 @@ interface AuthShellProps {
 
 export function AuthShell({ kicker, title, children, footer }: AuthShellProps) {
   return (
-    <main className="flex min-h-screen flex-wrap bg-bg text-ink">
+    <main className="flex min-h-(--screen) flex-wrap bg-bg text-ink">
       <WakeServer />
       <section className="flex flex-[1_1_480px] flex-col justify-between gap-12 bg-accent px-6 pb-10 pt-8 text-accent-ink md:px-12 md:pb-12">
         <Link href="/" className="self-start">

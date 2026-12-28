@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The mark from apps/web/src/components/common/logo.tsx, small enough to survive a round mask. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="172.8"
+    android:viewportHeight="172.8">
+    <group
+        android:translateX="54.4"
+        android:translateY="54.4">
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M0 0H41V17H0ZM42 23H64L30 47H64V64H0V52Z M47 0H64V17H47Z" />
+    </group>
+</vector>

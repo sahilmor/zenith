@@ -15,6 +15,7 @@ const publicRoutes = new Set([
   '/stop-emails',
   '/unauthorized',
   '/invitations/accept',
+  '/install',
   '/privacy',
   '/terms',
 ]);

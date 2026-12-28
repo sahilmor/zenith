@@ -35,6 +35,7 @@ apps/web/         Next.js site and app
   src/features/     boards, tasks, projects, workspaces, notifications, realtime
   src/components/   shared parts, with the basics in ui/
   src/stores/       session, theme, cookie choice (kept in the browser)
+apps/mobile/      the Android app, which shows the live site
 apps/server/      Express API and Socket.io
   src/features/     per feature: routes, controllers, services, repositories, models
   src/middleware/   sign-in check, rate limits, errors, logging
@@ -88,6 +89,36 @@ place in the sidebar (`components/layout/sidebar.tsx`) and in the search menu. P
 **A look.** Colors are variables in `apps/web/src/styles/globals.css`, one set for light and one for
 dark. Corners are square, there is one blue, and icons come from `@/components/ui/icons`. The logo
 files are in `apps/web/public/brand`.
+
+## On phones
+
+Zenith installs from the browser on iPhone, Android and computers, for free. `/install` shows people
+how. `apps/web/public/sw.js` keeps only an offline page: a shared board must never show old cards.
+
+For Android phones without Chrome there is also `zenith.apk`, on this repository's
+[releases](https://github.com/sahilmor/zenith/releases). `apps/mobile` builds it: a small
+[Capacitor](https://capacitorjs.com) app around the live site, so a change to the site is in it right
+away. Only a new icon, start screen or setting needs a new version.
+
+To make one, raise `versionCode` and `versionName` in `apps/mobile/android/app/build.gradle`, then,
+with Node 24, Java 21 and the Android SDK:
+
+```bash
+cd apps/mobile
+npx cap sync
+cd android && ./gradlew assembleRelease
+cp app/build/outputs/apk/release/app-release.apk zenith.apk
+gh release create android-v1.1 zenith.apk --title "Zenith for Android 1.1"
+```
+
+- The file has to be called `zenith.apk`, and it has to be in the newest release: `/install` links
+  there.
+- Signing needs `zenithKeystore` (a path) and `zenithKeystorePassword` in `~/.gradle/gradle.properties`.
+  Keep a copy of that key. Without it nobody can update; they would have to remove the app first.
+- To try your own copy of the site, run
+  `npx cap run android --url http://localhost:3000 --forwardPorts 3000:3000`.
+- An installed app draws under the clock and the home bar. Something fixed to an edge of the screen
+  needs `env(safe-area-inset-*)`, or the class `safe-area`.
 
 ## Good to know
 

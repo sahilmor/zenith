@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="robots" content="noindex" />
+    <title>Zenith</title>
+    <style>
+      body {
+        min-height: 100vh;
+        box-sizing: border-box;
+        margin: 0;
+        padding: 24px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 16px;
+        background: #f4f4f1;
+        color: #0a0a0a;
+        font:
+          17px/1.5 system-ui,
+          sans-serif;
+      }
+      h1 {
+        margin: 0;
+        padding-top: 16px;
+        border-top: 3px solid;
+        font-size: 34px;
+        line-height: 1.1;
+        letter-spacing: -0.03em;
+      }
+      p {
+        margin: 0;
+      }
+      button {
+        align-self: flex-start;
+        padding: 12px 20px;
+        border: 0;
+        background: #1f3bff;
+        color: #fff;
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      @media (prefers-color-scheme: dark) {
+        body {
+          background: #0f0f0e;
+          color: #f1f1ec;
+        }
+        button {
+          background: #7086ff;
+          color: #0a0a0a;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Shown by sw.js at the address that could not be opened, so reloading opens that page. -->
+    <h1>You're offline</h1>
+    <p>Zenith opens again by itself when your connection is back.</p>
+    <button type="button" onclick="location.reload()">Try again</button>
+    <script>
+      addEventListener('online', () => location.reload());
+    </script>
+  </body>
+</html>
