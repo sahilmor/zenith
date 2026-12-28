@@ -21,11 +21,16 @@ export function ThemeProvider({ children }: Readonly<{ children: ReactNode }>) {
     root.classList.toggle('dark', isDark);
     root.classList.toggle('light', !isDark);
     root.style.colorScheme = isDark ? 'dark' : 'light';
-    // In the phone app the clock and battery sit on the page, so they follow its theme.
-    if ('Capacitor' in window)
+    // In the Android app the clock sits on the page, so it follows its theme. Before Chrome 140 it
+    // sits above the page, on a strip that stays light.
+    if ('Capacitor' in window) {
+      const onPage = Number(/Chrome\/(\d+)/.exec(navigator.userAgent)?.[1]) >= 140;
       void import('@capacitor/core').then(({ SystemBars, SystemBarsStyle }) =>
-        SystemBars.setStyle({ style: isDark ? SystemBarsStyle.Dark : SystemBarsStyle.Light }),
+        SystemBars.setStyle({
+          style: isDark && onPage ? SystemBarsStyle.Dark : SystemBarsStyle.Light,
+        }),
       );
+    }
   }, [preference, systemDark]);
 
   return children;
