@@ -63,12 +63,19 @@ const isTimeout = (error: unknown): boolean =>
 const knock = async (): Promise<number> => {
   const url = buildApiUrl('/health/live');
   const signal = AbortSignal.timeout(requestTimeoutMs);
+  // Counted from before the question, so a slow answer makes the start look earlier, never later.
+  const askStart = async (): Promise<number> => {
+    const askedAt = performance.now();
+    const { uptime } = (await (await fetch(url, { signal })).json()) as { uptime: number };
+    return askedAt - uptime * 1000;
+  };
   for (;;) {
     // Fails only without a connection: this mode takes any answer, even Render's own error page.
     await fetch(url, { mode: 'no-cors', signal });
     try {
-      const { uptime } = (await (await fetch(url, { signal })).json()) as { uptime: number };
-      return uptime * 1000;
+      // Render may have held the first answer until the server was awake. The second is quick.
+      await askStart();
+      return await askStart();
     } catch {
       await new Promise((resolve) => setTimeout(resolve, 3_000));
     }
@@ -78,8 +85,8 @@ const knock = async (): Promise<number> => {
 let waking: Promise<number> | null = null;
 
 /**
- * Waits until the server answers, and says for how many milliseconds it has been running. Render
- * turns the first request to a sleeping server away at once, and starts the server only when
+ * Waits until the server answers, and says when it started, on the clock of `performance.now()`.
+ * Render turns the first request to a sleeping server away at once, and starts the server only when
  * another one follows within seconds. To the browser that looks the same as a lost connection.
  */
 const waitForServer = (): Promise<number> => {
@@ -98,9 +105,8 @@ const send = async (url: string, init: RequestInit): Promise<Response> => {
       return await fetch(url, request);
     } catch (error) {
       if (isTimeout(error)) throw error;
-      const runningFor = await waitForServer();
       // Sent again only if the server started later, so it never does the same thing twice.
-      if (runningFor < performance.now() - sentAt) return await fetch(url, request);
+      if ((await waitForServer()) > sentAt) return await fetch(url, request);
       throw error;
     }
   } catch (error) {

@@ -123,7 +123,7 @@ describe('apiRequest', () => {
       const both = Promise.all([send(), send()]);
       await vi.advanceTimersByTimeAsync(10_000);
       await expect(both).resolves.toEqual(['done', 'done']);
-      expect(knocks).toBe(3);
+      expect(knocks).toBe(4);
       expect(sent(fetchMock)).toBe(4);
     });
 
@@ -134,6 +134,21 @@ describe('apiRequest', () => {
       vi.stubGlobal('fetch', fetchMock);
 
       await expect(send()).rejects.toThrow('Could not reach');
+      expect(sent(fetchMock)).toBe(1);
+    });
+
+    it('does not repeat it either when the server had just started and answers slowly', async () => {
+      const startedAt = performance.now() - 1_000;
+      const fetchMock = vi.fn((url: string) => {
+        if (!url.endsWith('/health/live')) return lost();
+        const answer = jsonResponse({ uptime: (performance.now() - startedAt) / 1000 });
+        return new Promise<Response>((resolve) => setTimeout(() => resolve(answer), 5_000));
+      });
+      vi.stubGlobal('fetch', fetchMock);
+
+      const result = expect(send()).rejects.toThrow('Could not reach');
+      await vi.advanceTimersByTimeAsync(20_000);
+      await result;
       expect(sent(fetchMock)).toBe(1);
     });
 
