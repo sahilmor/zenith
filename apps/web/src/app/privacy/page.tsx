@@ -10,6 +10,7 @@ const sections = [
     [
       'Your account: your name, your email address, and your password, which is stored only as a one-way hash, never as the password itself.',
       'Your work: workspaces, projects, cards, subtasks and comments, with who made or changed them and when.',
+      'If you turn on notifications on a phone or computer: the address its browser gives us to send them to. We delete it when you turn them off or sign out there.',
     ],
   ],
   [
@@ -27,7 +28,7 @@ const sections = [
   [
     'Where it is stored',
     [
-      'The website runs on Vercel and the server on Render. Data is stored in MongoDB Atlas. Emails are sent through Resend. Each of them handles data so that Zenith can run.',
+      'The website runs on Vercel and the server on Render. Data is stored in MongoDB Atlas. Emails are sent through Resend. Notifications go through the maker of your browser, such as Google, Apple, Mozilla or Microsoft, encrypted so that only your device can read them. Each of them handles data so that Zenith can run.',
     ],
   ],
   [
@@ -67,7 +68,7 @@ export default function PrivacyPage() {
   return (
     <LegalPage
       title="Privacy."
-      intro="Last updated 2026-12-25. What Zenith keeps about you, why, and who can see it, in plain words."
+      intro="Last updated 2026-12-28. What Zenith keeps about you, why, and who can see it, in plain words."
       sections={sections}
     />
   );

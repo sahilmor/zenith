@@ -11,6 +11,8 @@ import { Input } from '@/components/ui/input';
 import { Segmented } from '@/components/ui/segmented';
 import { isStrongPassword, PasswordRules } from '@/features/auth/components/auth-shell';
 import { useSignOut } from '@/features/auth/use-sign-out';
+import { PushSettings } from '@/features/notifications/components/push-settings';
+import { keepPush } from '@/features/notifications/push';
 import { apiRequest } from '@/lib/api/client';
 import { switchTheme } from '@/lib/theme-transition';
 import type { AuthPayload, AuthUser } from '@/lib/api/types';
@@ -77,6 +79,7 @@ export default function AccountPage() {
       }),
     onSuccess: (payload) => {
       setSession(payload);
+      void keepPush(payload.user.id).catch(() => undefined);
       setCurrentPassword('');
       setNewPassword('');
     },
@@ -129,6 +132,8 @@ export default function AccountPage() {
             }
           />
         </SettingsSection>
+
+        <PushSettings />
 
         <SettingsSection
           title="Password"

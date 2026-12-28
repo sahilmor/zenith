@@ -27,6 +27,9 @@ Emails about cards are on for everyone who signs up, and start once their addres
 can be turned off in the account or from the email itself. The server looks every 5 minutes for what
 to send (`apps/server/src/features/emails/email-rounds.ts`, which also holds the limits per day).
 
+The same news can come as a notification, on each device where someone turns that on in their account.
+It is hidden until the server has the two `VAPID` keys, which `npx web-push generate-vapid-keys` makes.
+
 ## Where things are
 
 ```text
@@ -93,7 +96,8 @@ files are in `apps/web/public/brand`.
 ## On phones
 
 Zenith installs from the browser on iPhone, Android and computers, for free. `/install` shows people
-how. `apps/web/public/sw.js` keeps only an offline page: a shared board must never show old cards.
+how. `apps/web/public/sw.js` keeps only an offline page: a shared board must never show old cards. It
+also shows notifications. iPhones allow those only from the home screen, and the Android file has none.
 
 For Android phones without Chrome there is also `zenith.apk`, on this repository's
 [releases](https://github.com/sahilmor/zenith/releases). `apps/mobile` builds it: a small

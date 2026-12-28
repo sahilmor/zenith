@@ -1,10 +1,11 @@
-import type { EmailKind, NotificationType } from '@pm/types';
+import type { NotificationType } from '@pm/types';
 import type { Types } from 'mongoose';
 import { env } from '../../config/env.js';
 import { captureError } from '../../error-tracking.js';
 import { EmailService, type UpdateEmailInput } from '../../services/email.service.js';
 import { logger } from '../../utils/logger.js';
 import { NotificationModel } from '../notifications/models/notification.model.js';
+import { cardPath, kindOf } from '../notifications/services/notification-factory.js';
 import { ProjectModel, type ProjectDocument } from '../projects/models/project.model.js';
 import { ProjectRepository } from '../projects/repositories/project.repository.js';
 import { TaskModel } from '../tasks/models/task.model.js';
@@ -28,12 +29,6 @@ const maxPerDay = 60;
 const maxPerPerson = 15;
 const maxItems = 20;
 
-const kindOf: Partial<Record<NotificationType, EmailKind>> = {
-  task_assigned: 'assigned',
-  comment_mention: 'mentioned',
-  comment_reply: 'mentioned',
-};
-
 type Sender = Pick<EmailService, 'sendUpdate'>;
 type Update = Pick<UpdateEmailInput, 'title' | 'summary' | 'items' | 'ctaLabel' | 'ctaUrl'>;
 
@@ -48,7 +43,7 @@ export const localTime = (now: Date, timeZone: string): { day: string; hour: num
 };
 
 const cardUrl = (projectId: unknown, taskId: unknown): string =>
-  `${env.APP_URL}/dashboard/projects/${String(projectId)}?taskId=${String(taskId)}`;
+  `${env.APP_URL}${cardPath(projectId, taskId)}`;
 
 /** The projects someone can open right now, by id. */
 const openProjects = async (userId: Types.ObjectId): Promise<Map<string, ProjectDocument>> => {

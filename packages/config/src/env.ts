@@ -2,6 +2,14 @@ import { z } from 'zod';
 
 const emptyToUndefined = (value: unknown): unknown => (value === '' ? undefined : value);
 const optionalString = z.preprocess(emptyToUndefined, z.string().min(1).optional());
+const optionalKey = (length: number) =>
+  z.preprocess(
+    emptyToUndefined,
+    z
+      .string()
+      .regex(new RegExp(`^[\\w-]{${length}}$`), 'Not a key made by web-push')
+      .optional(),
+  );
 const emailAddress = z.string().email();
 const mailFromAddress = z.string().refine(
   (value) => {
@@ -41,6 +49,9 @@ export const serverEnvSchema = z
     // Resend sends the emails. Without these, development prints the links instead.
     RESEND_API_KEY: optionalString,
     EMAIL_FROM: optionalMailFrom,
+    // Push notifications. Without both, they are off and nobody is offered them.
+    VAPID_PUBLIC_KEY: optionalKey(87),
+    VAPID_PRIVATE_KEY: optionalKey(43),
     // Error tracking. Empty = off.
     SENTRY_DSN: optionalString,
     APP_URL: z.string().url().default('http://localhost:3000'),

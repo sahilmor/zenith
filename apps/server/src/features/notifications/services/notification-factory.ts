@@ -1,4 +1,14 @@
-import type { NotificationType } from '@pm/types';
+import type { EmailKind, NotificationType } from '@pm/types';
+
+/** What people also hear outside Zenith, by email or on their device, and under which choice. */
+export const kindOf: Partial<Record<NotificationType, EmailKind>> = {
+  task_assigned: 'assigned',
+  comment_mention: 'mentioned',
+  comment_reply: 'mentioned',
+};
+
+export const cardPath = (projectId: unknown, taskId: unknown): string =>
+  `/dashboard/projects/${String(projectId)}?taskId=${String(taskId)}`;
 
 export interface NotificationFactoryInput {
   readonly type: NotificationType;
