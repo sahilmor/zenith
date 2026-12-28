@@ -17,19 +17,31 @@ describe('readPush', () => {
   it('offers notifications where they work, and says when the browser blocks them', async () => {
     serverHas('key');
     browserCan('default');
-    expect(await readPush()).toEqual({ state: 'off', publicKey: 'key' });
+    expect(await readPush('ada')).toEqual({ state: 'off', publicKey: 'key' });
     browserCan('denied');
-    expect(await readPush()).toEqual({ state: 'blocked' });
+    expect(await readPush('ada')).toEqual({ state: 'blocked' });
+  });
+
+  it('is only on for whoever turned it on in this browser', async () => {
+    serverHas('key');
+    browserCan('granted');
+    const pushManager = { getSubscription: async () => ({}) };
+    vi.stubGlobal('navigator', {
+      serviceWorker: { getRegistration: async () => ({ pushManager }) },
+    });
+    vi.stubGlobal('localStorage', { getItem: () => 'ada' });
+    expect(await readPush('ada')).toMatchObject({ state: 'on' });
+    expect(await readPush('grace')).toMatchObject({ state: 'off' });
   });
 
   it('offers nothing without keys, in the Android file, or in a browser without push', async () => {
     serverHas('key');
-    expect(await readPush()).toBeNull();
+    expect(await readPush('ada')).toBeNull();
     browserCan('default');
     serverHas(null);
-    expect(await readPush()).toBeNull();
+    expect(await readPush('ada')).toBeNull();
     serverHas('key');
     vi.stubGlobal('Capacitor', {});
-    expect(await readPush()).toBeNull();
+    expect(await readPush('ada')).toBeNull();
   });
 });

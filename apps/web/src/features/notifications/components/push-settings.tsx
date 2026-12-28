@@ -12,8 +12,13 @@ const options = [{ value: 'on', label: 'Cards, mentions and replies' }];
 
 /** Notifications from the device itself. Not there at all when they can't work here. */
 export function PushSettings() {
-  const userId = useAuthStore((state) => state.user?.id);
-  const push = useQuery({ queryKey: ['push'], queryFn: readPush, staleTime: 0 });
+  const userId = useAuthStore((state) => state.user?.id ?? '');
+  const push = useQuery({
+    queryKey: ['push', userId],
+    queryFn: () => readPush(userId),
+    enabled: Boolean(userId),
+    staleTime: 0,
+  });
   const setting = push.data;
   // Null until changed. The tick shows at once, and goes back if it fails.
   const [chosen, setChosen] = useState<boolean | null>(null);
@@ -28,8 +33,7 @@ export function PushSettings() {
     },
     mutationFn: async (on: boolean) => {
       if (!on) await turnOffPush();
-      else if (setting && 'publicKey' in setting && userId)
-        await turnOnPush(setting.publicKey, userId);
+      else if (setting && 'publicKey' in setting) await turnOnPush(setting.publicKey, userId);
     },
     onError: () => setChosen(null),
     onSettled: () => push.refetch(),

@@ -4,6 +4,8 @@ const path = '/api/notifications/push';
 // Who turned notifications on in this browser.
 const ownerKey = 'zenith-push';
 
+const isOwner = (userId: string): boolean => localStorage.getItem(ownerKey) === userId;
+
 const subscriptionHere = async (): Promise<PushSubscription | null> =>
   // Safari on an iPhone has no pushManager until Zenith is on the home screen.
   (await navigator.serviceWorker?.getRegistration())?.pushManager?.getSubscription() ?? null;
@@ -16,7 +18,7 @@ export type PushSetting =
   | { readonly state: 'blocked' | 'needs-home-screen' };
 
 /** How it stands on this device. Null when it can't be offered: no keys, or no push here. */
-export const readPush = async (): Promise<PushSetting | null> => {
+export const readPush = async (userId: string): Promise<PushSetting | null> => {
   // The Android file shows Zenith in a web view, which has no push.
   if ('Capacitor' in window) return null;
   const { publicKey } = await apiRequest<{ publicKey: string | null }>(path);
@@ -27,7 +29,7 @@ export const readPush = async (): Promise<PushSetting | null> => {
       ? { state: 'needs-home-screen' }
       : null;
   if (Notification.permission === 'denied') return { state: 'blocked' };
-  return { state: (await subscriptionHere()) ? 'on' : 'off', publicKey };
+  return { state: (await subscriptionHere()) && isOwner(userId) ? 'on' : 'off', publicKey };
 };
 
 export const turnOnPush = async (publicKey: string, userId: string): Promise<void> => {
@@ -40,13 +42,13 @@ export const turnOnPush = async (publicKey: string, userId: string): Promise<voi
     userVisibleOnly: true,
     applicationServerKey: publicKey,
   });
+  localStorage.setItem(ownerKey, userId);
   try {
     await save(subscription);
   } catch (error) {
     await subscription.unsubscribe();
     throw error;
   }
-  localStorage.setItem(ownerKey, userId);
 };
 
 export const turnOffPush = async (): Promise<void> => {
@@ -65,7 +67,7 @@ export const turnOffPush = async (): Promise<void> => {
 export const keepPush = async (userId: string): Promise<void> => {
   const subscription = await subscriptionHere();
   if (!subscription) return;
-  if (localStorage.getItem(ownerKey) === userId) await save(subscription);
+  if (isOwner(userId)) await save(subscription);
   // Left by someone whose session ran out. Their news is not for whoever signed in now.
   else await subscription.unsubscribe();
 };
