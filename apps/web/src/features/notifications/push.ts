@@ -52,12 +52,13 @@ export const turnOnPush = async (publicKey: string, userId: string): Promise<voi
 export const turnOffPush = async (): Promise<void> => {
   const subscription = await subscriptionHere();
   if (!subscription) return;
-  await subscription.unsubscribe();
-  // If this fails, the push service tells the server at the next notification.
-  await apiRequest(path, {
-    method: 'DELETE',
-    body: { endpoint: subscription.endpoint },
-  }).catch(() => undefined);
+  // Either one is enough to stop them, so neither waits for the other.
+  await Promise.all([
+    subscription.unsubscribe(),
+    apiRequest(path, { method: 'DELETE', body: { endpoint: subscription.endpoint } }).catch(
+      () => undefined,
+    ),
+  ]);
 };
 
 /** The server forgets devices when a password changes. This keeps the one someone is signed in on. */
