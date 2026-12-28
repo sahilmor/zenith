@@ -24,7 +24,8 @@ const devices = [
     'Android',
     [
       'Open this page in Chrome.',
-      'Tap Install Zenith at the top of this page. If it is not there, tap the three dots, then Add to Home screen.',
+      'Tap Install Zenith at the top of this page. If it is not there, tap the three dots, then Install and create shortcut.',
+      'Tap Install.',
     ],
   ],
   ['Computer', ['In Chrome or Edge, click the install icon at the end of the address bar.']],
