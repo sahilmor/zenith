@@ -77,7 +77,7 @@ const knock = async (): Promise<number> => {
       await askStart();
       return await askStart();
     } catch {
-      await new Promise((resolve) => setTimeout(resolve, 3_000));
+      await new Promise((resolve) => setTimeout(resolve, 1_000));
     }
   }
 };
@@ -86,8 +86,8 @@ let waking: Promise<number> | null = null;
 
 /**
  * Waits until the server answers, and says when it started, on the clock of `performance.now()`.
- * Render turns the first request to a sleeping server away at once, and starts the server only when
- * another one follows within seconds. To the browser that looks the same as a lost connection.
+ * Render often turns requests to a sleeping server away at once, and starts the server only after
+ * several have come close together. To the browser that looks the same as a lost connection.
  */
 const waitForServer = (): Promise<number> => {
   waking ??= knock().finally(() => {

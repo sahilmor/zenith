@@ -115,7 +115,7 @@ describe('apiRequest', () => {
       const fetchMock = vi.fn((url: string, init: RequestInit) => {
         if (init.mode === 'no-cors') return Promise.resolve(new Response());
         if (url.endsWith('/health/live'))
-          return ++knocks < 3 ? lost() : Promise.resolve(jsonResponse({ uptime: 2 }));
+          return ++knocks < 3 ? lost() : Promise.resolve(jsonResponse({ uptime: 0.5 }));
         return knocks < 3 ? lost() : Promise.resolve(ok());
       });
       vi.stubGlobal('fetch', fetchMock);

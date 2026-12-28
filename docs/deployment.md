@@ -13,10 +13,11 @@ times, and from Oregon each time took a quarter of a second. Render can't move a
 region, so moving means a new service.
 
 On Render's free plan the API sleeps after 15 minutes without a request, and takes about a minute to
-wake. Render turns the first request to a sleeping API away with a 502 (`x-render-routing:
-no-deploy`) and wakes it only if another request follows within seconds. Render does not document
-this. So the site and the Uptime workflow knock every 3 seconds until it answers. A paid plan does
-not sleep.
+wake. Render often turns requests to a sleeping API away with a 502 (`x-render-routing: no-deploy`)
+and wakes it only after several have come close together, which it does not document. Measured on
+2026-12-28: three requests 20 seconds apart did nothing, and of the next four, about 4 seconds
+apart, the last one woke it. So the site and the Uptime workflow keep knocking until it answers. A
+paid plan does not sleep.
 
 Merging to `main` deploys both. `railway.json` is left over from an earlier host and is not used.
 
