@@ -57,14 +57,61 @@ const buildHeaders = (options: RequestOptions): Headers => {
 // ponytail: one limit for every request; give uploads their own if they come back.
 const requestTimeoutMs = 90_000;
 
-/** fetch that gives up after a while, so a sleeping server never leaves a button spinning. */
+const isTimeout = (error: unknown): boolean =>
+  error instanceof DOMException && error.name === 'TimeoutError';
+
+const knock = async (): Promise<number> => {
+  const url = buildApiUrl('/health/live');
+  const signal = AbortSignal.timeout(requestTimeoutMs);
+  // Counted from before the question, so a slow answer makes the start look earlier, never later.
+  const askStart = async (): Promise<number> => {
+    const askedAt = performance.now();
+    const { uptime } = (await (await fetch(url, { signal })).json()) as { uptime: number };
+    return askedAt - uptime * 1000;
+  };
+  for (;;) {
+    // Fails only without a connection: this mode takes any answer, even Render's own error page.
+    await fetch(url, { mode: 'no-cors', signal });
+    try {
+      // Render may have held the first answer until the server was awake. The second is quick.
+      await askStart();
+      return await askStart();
+    } catch {
+      await new Promise((resolve) => setTimeout(resolve, 1_000));
+    }
+  }
+};
+
+let waking: Promise<number> | null = null;
+
+/**
+ * Waits until the server answers, and says when it started, on the clock of `performance.now()`.
+ * Render often turns requests to a sleeping server away at once, and starts the server only after
+ * several have come close together. To the browser that looks the same as a lost connection.
+ */
+const waitForServer = (): Promise<number> => {
+  waking ??= knock().finally(() => {
+    waking = null;
+  });
+  return waking;
+};
+
+/** fetch that wakes a sleeping server, and gives up after a while so no button spins forever. */
 const send = async (url: string, init: RequestInit): Promise<Response> => {
+  const sentAt = performance.now();
+  const request = { ...init, signal: AbortSignal.timeout(requestTimeoutMs) };
   try {
-    return await fetch(url, { ...init, signal: AbortSignal.timeout(requestTimeoutMs) });
+    try {
+      return await fetch(url, request);
+    } catch (error) {
+      if (isTimeout(error)) throw error;
+      // Sent again only if the server started later, so it never does the same thing twice.
+      if ((await waitForServer()) > sentAt) return await fetch(url, request);
+      throw error;
+    }
   } catch (error) {
-    const timedOut = error instanceof DOMException && error.name === 'TimeoutError';
     throw new ApiError({
-      message: timedOut
+      message: isTimeout(error)
         ? 'The server took too long to answer. It may be waking up, so try again in a moment.'
         : 'Could not reach the server. Check your connection and try again.',
       status: 0,
@@ -73,9 +120,9 @@ const send = async (url: string, init: RequestInit): Promise<Response> => {
   }
 };
 
-/** A sleeping server wakes on its first request: send a cheap one while someone is still typing. */
+/** Starts waking the server while someone is still typing. */
 export const wakeServer = (): void => {
-  void fetch(buildApiUrl('/health')).catch(() => undefined);
+  void waitForServer().catch(() => undefined);
 };
 
 const runRefresh = async (failedToken: string | null): Promise<boolean> => {
