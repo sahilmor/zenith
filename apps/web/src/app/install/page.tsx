@@ -16,13 +16,16 @@ const devices = [
     'iPhone and iPad',
     [
       'Open this page in Safari.',
-      'Tap Share. If you do not see it, tap the three dots first.',
-      'Tap Add to Home Screen, then Add.',
+      'Tap Share. On newer iPhones it is in the menu next to the address.',
+      'Tap Add to Home Screen, then Add. It may be behind View More.',
     ],
   ],
   [
     'Android',
-    ['Open this page in Chrome and tap the three dots.', 'Tap Add to Home screen, then Install.'],
+    [
+      'Open this page in Chrome.',
+      'Tap Install Zenith at the top of this page. If it is not there, tap the three dots, then Add to Home screen.',
+    ],
   ],
   ['Computer', ['In Chrome or Edge, click the install icon at the end of the address bar.']],
   ['Mac, in Safari', ['Open the File menu.', 'Choose Add to Dock, then Add.']],
