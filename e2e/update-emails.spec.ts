@@ -119,6 +119,8 @@ test('someone new gets emails about cards, stops them from the email, and picks 
   await phone.reload();
   await expect(given).toBeChecked();
   await expect(daily).toBeChecked();
-  await expect(phone.getByRole('checkbox', { name: 'Mentions and replies' })).not.toBeChecked();
+  await expect(
+    phone.getByRole('checkbox', { name: 'Mentions and replies', exact: true }),
+  ).not.toBeChecked();
   await other.close();
 });
