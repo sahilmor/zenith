@@ -67,13 +67,29 @@
   --color-scrim: var(--scrim);
 }
 
+/* What the clock, a notch and the home bar cover on a phone. All zero in most browsers. */
+.safe-area,
 html {
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+}
+
+.drawer > aside {
+  padding-top: calc(1.25rem + env(safe-area-inset-top));
+  padding-bottom: calc(1.25rem + env(safe-area-inset-bottom));
+  padding-left: calc(1.25rem + env(safe-area-inset-left));
+}
+
+html {
+  /* The height that is left. */
+  --screen: calc(100vh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   min-height: 100%;
   background: var(--bg);
 }
 
+/* On html, not body: an open dialog sets the padding of body itself. */
 body {
-  min-height: 100vh;
+  min-height: var(--screen);
   margin: 0;
   overflow-x: hidden;
   background: var(--bg);

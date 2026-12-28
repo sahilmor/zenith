@@ -63,8 +63,8 @@ export function PublicFooter({ rule = true }: Readonly<{ rule?: boolean }>) {
 
 export function PublicPage({ children }: Readonly<{ children: ReactNode }>) {
   return (
-    <div className="min-h-screen bg-bg text-ink">
-      <div className="mx-auto flex min-h-screen max-w-[1280px] flex-col px-5 md:px-12">
+    <div className="min-h-(--screen) bg-bg text-ink">
+      <div className="mx-auto flex min-h-(--screen) max-w-[1280px] flex-col px-5 md:px-12">
         <PublicHeader />
         {children}
       </div>

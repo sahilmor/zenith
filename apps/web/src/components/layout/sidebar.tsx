@@ -227,7 +227,7 @@ export function Sidebar() {
   useEffect(closeMobile, [closeMobile, pathname]);
   return (
     <>
-      <div id="sidebar" inert={collapsed} className="sidebar h-screen shrink-0 max-lg:hidden">
+      <div id="sidebar" inert={collapsed} className="sidebar h-(--screen) shrink-0 max-lg:hidden">
         {/* A dialog root, only so the close button inside has one; it is never opened. */}
         <RadixDialog.Root>
           <SidebarContent />

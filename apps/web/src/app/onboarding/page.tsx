@@ -61,7 +61,7 @@ export default function OnboardingPage() {
   };
 
   return (
-    <div className="min-h-screen bg-bg text-ink">
+    <div className="min-h-(--screen) bg-bg text-ink">
       <div className="mx-auto max-w-[1280px] px-5 md:px-12">
         <header className="flex flex-wrap items-center justify-between gap-4 border-b-[3px] border-ink py-6">
           <Logo className="text-[26px]" />

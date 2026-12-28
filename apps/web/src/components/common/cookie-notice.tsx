@@ -40,7 +40,7 @@ export function CookieNotice() {
   return (
     <section
       aria-label="Cookies and measuring"
-      className="fixed inset-x-4 bottom-4 z-50 flex max-w-md flex-col gap-3.5 border-[3px] border-ink bg-surface p-5 text-ink sm:right-auto"
+      className="fixed inset-x-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-50 flex max-w-md flex-col gap-3.5 border-[3px] border-ink bg-surface p-5 text-ink sm:right-auto"
     >
       <p className="text-[15px] leading-normal">
         Zenith needs one cookie to keep you signed in. May we also count page visits and measure

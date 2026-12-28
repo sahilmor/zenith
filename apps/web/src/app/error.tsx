@@ -14,8 +14,8 @@ export default function GlobalError({
 }: Readonly<{ error: Error & { digest?: string }; reset: () => void }>) {
   useEffect(() => reportError(error), [error]);
   return (
-    <div className="min-h-screen bg-bg text-ink">
-      <div className="mx-auto flex min-h-screen max-w-[1280px] flex-col px-5 md:px-12">
+    <div className="min-h-(--screen) bg-bg text-ink">
+      <div className="mx-auto flex min-h-(--screen) max-w-[1280px] flex-col px-5 md:px-12">
         <header className="flex items-center justify-between border-b-[3px] border-ink py-6">
           <Link href="/">
             <Logo className="text-[26px]" />

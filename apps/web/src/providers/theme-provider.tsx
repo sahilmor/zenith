@@ -21,6 +21,11 @@ export function ThemeProvider({ children }: Readonly<{ children: ReactNode }>) {
     root.classList.toggle('dark', isDark);
     root.classList.toggle('light', !isDark);
     root.style.colorScheme = isDark ? 'dark' : 'light';
+    // In the phone app the clock and battery sit on the page, so they follow its theme.
+    if ('Capacitor' in window)
+      void import('@capacitor/core').then(({ SystemBars, SystemBarsStyle }) =>
+        SystemBars.setStyle({ style: isDark ? SystemBarsStyle.Dark : SystemBarsStyle.Light }),
+      );
   }, [preference, systemDark]);
 
   return children;

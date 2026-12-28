@@ -1,0 +1,17 @@
+{
+  "appId": "space.zenithtasks.app",
+  "appName": "Zenith",
+  "webDir": "www",
+  "backgroundColor": "#f4f4f1",
+  "server": {
+    "url": "https://www.zenithtasks.space",
+    "appStartPath": "/dashboard",
+    "errorPath": "index.html"
+  },
+  "plugins": {
+    "SystemBars": {
+      "initialViewportFitValueHint": "cover",
+      "style": "LIGHT"
+    }
+  }
+}

@@ -35,6 +35,7 @@ apps/web/         Next.js site and app
   src/features/     boards, tasks, projects, workspaces, notifications, realtime
   src/components/   shared parts, with the basics in ui/
   src/stores/       session, theme, cookie choice (kept in the browser)
+apps/mobile/      iPhone and Android apps, which show the live site
 apps/server/      Express API and Socket.io
   src/features/     per feature: routes, controllers, services, repositories, models
   src/middleware/   sign-in check, rate limits, errors, logging
@@ -88,6 +89,30 @@ place in the sidebar (`components/layout/sidebar.tsx`) and in the search menu. P
 **A look.** Colors are variables in `apps/web/src/styles/globals.css`, one set for light and one for
 dark. Corners are square, there is one blue, and icons come from `@/components/ui/icons`. The logo
 files are in `apps/web/public/brand`.
+
+## The phone apps
+
+`apps/mobile` is a small [Capacitor](https://capacitorjs.com) app around the live site, so a change to
+the site is in both apps right away. Only the shell itself (icon, start screen, settings) needs a new
+app version.
+
+You need Node 24, plus Xcode 26 or newer for iPhone, or Android Studio for Android.
+
+```bash
+cd apps/mobile
+npx cap sync
+npx cap run ios
+npx cap run android
+```
+
+To try your own copy of the site instead of the live one, add `--url http://localhost:3000`, and
+`--forwardPorts 3000:3000` on Android.
+
+- Every pull request that changes the shell builds both apps. The Android one is under Artifacts on
+  the run's page, ready to install on a phone.
+- The app draws under the clock and the home bar. Something fixed to an edge of the screen needs
+  `env(safe-area-inset-*)`, or the class `safe-area`.
+- The app's id, `space.zenithtasks.app`, can't change once it is in a store.
 
 ## Good to know
 

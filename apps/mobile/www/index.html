@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Zenith</title>
+    <style>
+      body {
+        min-height: 100vh;
+        box-sizing: border-box;
+        margin: 0;
+        padding: 24px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 16px;
+        background: #f4f4f1;
+        color: #0a0a0a;
+        font:
+          17px/1.5 system-ui,
+          sans-serif;
+      }
+      h1 {
+        margin: 0;
+        padding-top: 16px;
+        border-top: 3px solid;
+        font-size: 34px;
+        line-height: 1.1;
+        letter-spacing: -0.03em;
+      }
+      p {
+        margin: 0;
+      }
+      a {
+        align-self: flex-start;
+        padding: 12px 20px;
+        background: #1f3bff;
+        color: #fff;
+        font-weight: 600;
+        text-decoration: none;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Shown when the site can't be opened (server.errorPath in capacitor.config.json). -->
+    <h1>Zenith can't be reached</h1>
+    <p>Check your internet connection, then try again.</p>
+    <a href="https://www.zenithtasks.space/dashboard">Try again</a>
+  </body>
+</html>

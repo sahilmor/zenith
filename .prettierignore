@@ -8,3 +8,5 @@ package-lock.json
 test-results
 playwright-report
 backups
+apps/mobile/android
+apps/mobile/ios
