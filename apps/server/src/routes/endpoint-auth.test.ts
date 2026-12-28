@@ -234,4 +234,12 @@ describe('auth on every endpoint', () => {
       .set('Authorization', `Bearer ${token}`);
     expect(odd.status).toBe(400);
   });
+
+  // Without this header the site can't tell a sleeping server from a lost connection.
+  it('lets the site open the health pages without CORS, and nothing else', async () => {
+    const policy = async (path: string) =>
+      (await request(app).get(path)).headers['cross-origin-resource-policy'];
+    expect(await policy('/health/live')).toBe('cross-origin');
+    expect(await policy('/api/workspaces')).toBe('same-origin');
+  });
 });
