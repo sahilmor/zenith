@@ -16,8 +16,12 @@ On Render's free plan the API sleeps after 15 minutes without a request, and tak
 wake. Render often turns requests to a sleeping API away with a 502 (`x-render-routing: no-deploy`)
 and wakes it only after several have come close together, which it does not document. Measured on
 2026-12-28: three requests 20 seconds apart did nothing, and of the next four, about 4 seconds
-apart, the last one woke it. So the site and the Uptime workflow keep knocking until it answers. A
-paid plan does not sleep.
+apart, the last one woke it. So the site and the Uptime workflow keep knocking until it answers.
+
+To avoid that wait, the API calls its own public address every 5 minutes while it runs (`stayAwake` in
+`apps/server/src/index.ts`). Running all the time takes 744 of the 750 free hours in a 31-day month.
+They are for the whole Render workspace, so do not add a second free service: when they run out,
+Render stops the API until the next month. A paid plan does not sleep and needs none of this.
 
 Merging to `main` deploys both. `railway.json` is left over from an earlier host and is not used.
 
