@@ -15,7 +15,7 @@ import {
 /** A time zone where it is 9 in the morning right now. */
 const morningZone = (): string => {
   const ahead = ((9 - new Date().getUTCHours() + 11 + 24) % 24) - 11;
-  return ahead === 0 ? 'Etc/GMT' : `Etc/GMT${ahead > 0 ? '-' : '+'}${Math.abs(ahead)}`;
+  return ahead === 0 ? 'UTC' : `Etc/GMT${ahead > 0 ? '-' : '+'}${Math.abs(ahead)}`;
 };
 
 test('someone new gets emails about cards, stops them from the email, and picks some again', async ({

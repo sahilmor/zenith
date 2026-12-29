@@ -46,6 +46,8 @@ export const serverEnvSchema = z
     AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(30),
     // Set by Render itself. Tells us its proxies are in front, so visitor addresses are read right.
     RENDER: optionalString,
+    // Set by Render itself too: the server's public address, which it calls to stay awake.
+    RENDER_EXTERNAL_URL: optionalString,
     // Resend sends the emails. Without these, development prints the links instead.
     RESEND_API_KEY: optionalString,
     EMAIL_FROM: optionalMailFrom,

@@ -16,8 +16,19 @@ On Render's free plan the API sleeps after 15 minutes without a request, and tak
 wake. Render often turns requests to a sleeping API away with a 502 (`x-render-routing: no-deploy`)
 and wakes it only after several have come close together, which it does not document. Measured on
 2026-12-28: three requests 20 seconds apart did nothing, and of the next four, about 4 seconds
-apart, the last one woke it. So the site and the Uptime workflow keep knocking until it answers. A
-paid plan does not sleep.
+apart, the last one woke it. On other days 60 requests, a second apart, did nothing. So the site and
+the Uptime workflow keep knocking until it answers. A paid plan does not sleep.
+
+Nobody has to use Zenith to keep it running:
+
+- **API.** It calls its own public address every 5 minutes, so it does not fall asleep
+  (`apps/server/src/keep-awake.ts`). If it ever does, Vercel opens `/wake` on the site once a day,
+  which knocks until the API is up (`crons` in `vercel.json`).
+- **Database.** Atlas pauses a free cluster after 30 days without activity. The API looks for emails
+  to send every 5 minutes, which counts.
+- **Free hours.** Render gives a workspace 750 free hours a month, and one API that never sleeps
+  uses up to 744. A second free service in the same workspace that runs too would use them up, and
+  Render then stops both until the next month. Keep the old one (`zenith`, in Oregon) suspended.
 
 Merging to `main` deploys both. `railway.json` is left over from an earlier host and is not used.
 
@@ -60,7 +71,8 @@ These are built into the site, so redeploy after a change. Never put a secret he
 ## Knowing when something is wrong
 
 - **Down.** The [Uptime](../.github/workflows/uptime.yml) workflow opens the site and the API twice
-  an hour. When it fails, GitHub emails whoever last edited its schedule.
+  an hour, or less often when GitHub is busy. When it fails, GitHub emails whoever last edited its
+  schedule. GitHub stops the schedule after 60 days without a commit; the rest keeps running.
 - **A bad release.** The [Smoke test](../.github/workflows/smoke.yml) workflow checks the live site
   after every deploy.
 - **Errors.** With the Sentry variables set, Sentry emails about each new kind of error. Reports
