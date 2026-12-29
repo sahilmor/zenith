@@ -16,9 +16,10 @@ it('knocks until the API is awake, and says so when it stays asleep', async () =
     .mockResolvedValueOnce(new Response('{}'));
   vi.stubGlobal('fetch', call);
 
-  const woken = GET();
+  // Two at once share the knocking.
+  const woken = Promise.all([GET(), GET()]);
   await vi.advanceTimersByTimeAsync(2_000);
-  expect((await woken).status).toBe(200);
+  expect((await woken).map((answer) => answer.status)).toEqual([200, 200]);
   expect(call).toHaveBeenCalledTimes(3);
 
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
