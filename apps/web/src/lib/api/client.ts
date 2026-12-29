@@ -86,8 +86,8 @@ let waking: Promise<number> | null = null;
 
 /**
  * Waits until the server answers, and says when it started, on the clock of `performance.now()`.
- * Render often turns requests to a sleeping server away at once, and starts the server only after
- * several have come close together. To the browser that looks the same as a lost connection.
+ * Render often turns requests to a sleeping server away at once without starting it, so this keeps
+ * asking. To the browser being turned away looks the same as a lost connection.
  */
 const waitForServer = (): Promise<number> => {
   waking ??= knock().finally(() => {

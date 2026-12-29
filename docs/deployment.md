@@ -14,10 +14,10 @@ region, so moving means a new service.
 
 On Render's free plan the API sleeps after 15 minutes without a request, and takes about a minute to
 wake. Render often turns requests to a sleeping API away with a 502 (`x-render-routing: no-deploy`)
-and wakes it only after several have come close together, which it does not document. Measured on
-2026-12-28: three requests 20 seconds apart did nothing, and of the next four, about 4 seconds
-apart, the last one woke it. On other days 60 requests, a second apart, did nothing. So the site and
-the Uptime workflow keep knocking until it answers. A paid plan does not sleep.
+and does not start it. Render does not document this, and we do not know what decides it: on
+2026-12-28 a browser woke it after two refusals, and hours later 61 tries in 77 seconds from GitHub
+did not. The site and the Uptime workflow keep knocking. If the API stays down, deploy the latest
+commit again in Render, which starts it. A paid plan does not sleep.
 
 Nobody has to use Zenith to keep it running:
 

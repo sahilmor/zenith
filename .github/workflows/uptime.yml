@@ -26,8 +26,8 @@ jobs:
             expect: '"status":"ready"'
     name: ${{ matrix.name }}
     steps:
-      # The API sleeps when nobody uses it and takes about a minute to wake. Render often answers 502
-      # without waking it, until several requests have come close together. 20 seconds apart is too far.
+      # If the API sleeps, it takes about a minute to wake. Render often answers 502 without waking it,
+      # and trying again does not always help. Then deploy the latest commit again in Render.
       - name: Open ${{ matrix.url }}
         env:
           URL: ${{ matrix.url }}

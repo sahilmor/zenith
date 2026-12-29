@@ -128,8 +128,9 @@ gh release create android-v1.1 zenith.apk --title "Zenith for Android 1.1"
 
 - The server keeps rate limits, who is online and a one-minute memory of accounts in its own memory.
   Run one copy of it. A second copy needs Redis for all three and for Socket.io.
-- The free API server sleeps after 15 quiet minutes and takes about a minute to wake. The sign-in
-  pages wake it early and say so if it takes long.
+- The free API server would sleep after 15 quiet minutes, so it calls itself every 5 minutes. If it
+  sleeps anyway, waking takes about a minute. The sign-in pages wake it early and say so if it takes
+  long.
 - Visits and page speed are measured only after someone accepts. Addresses go through
   `clean-url.ts` first, because reset and invite links hold secrets.
 - Privacy and Terms still have blanks to fill in. Until then search engines are told to skip them.

@@ -247,8 +247,8 @@ export const sendEmails = async (
 };
 
 /**
- * Looks every few minutes, and right at the start: on a free plan the server sleeps when nobody
- * uses it, and the uptime check wakes it twice an hour.
+ * Looks every few minutes, and right at the start, for what came due while the server was not
+ * running.
  */
 export const startEmailRounds = (): void => {
   if (env.NODE_ENV === 'production' && !new EmailService().isConfigured()) return;
