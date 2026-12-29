@@ -7,6 +7,7 @@ import { startEmailRounds } from './features/emails/email-rounds.js';
 import { numberOldTasks } from './features/tasks/number-old-tasks.js';
 import { hashOldInvitationTokens } from './features/workspaces/invitation-token.js';
 import { initializeSocketServer } from './sockets/index.js';
+import { keepAwake } from './keep-awake.js';
 import { logger } from './utils/logger.js';
 
 interface ListenError extends Error {
@@ -47,6 +48,7 @@ const startServer = async (): Promise<void> => {
     await listen(httpServer, env.PORT);
     logger.info(`Server listening on port ${env.PORT}`);
     startEmailRounds();
+    keepAwake();
   } catch (error) {
     const listenError = error as ListenError;
     if (listenError.code === 'EADDRINUSE') {
