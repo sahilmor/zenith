@@ -7,6 +7,7 @@ import { startEmailRounds } from './features/emails/email-rounds.js';
 import { numberOldTasks } from './features/tasks/number-old-tasks.js';
 import { hashOldInvitationTokens } from './features/workspaces/invitation-token.js';
 import { initializeSocketServer } from './sockets/index.js';
+import { keepAwake } from './keep-awake.js';
 import { logger } from './utils/logger.js';
 
 interface ListenError extends Error {
@@ -29,19 +30,6 @@ const listen = (httpServer: ReturnType<typeof createServer>, port: number): Prom
     httpServer.listen(port);
   });
 
-/**
- * Render's free plan stops the server after 15 minutes without a request. One to its own public
- * address counts, and every 5 minutes leaves room for two to fail. Delete this on a paid plan.
- */
-const stayAwake = (): void => {
-  const address = env.RENDER_EXTERNAL_URL;
-  if (!address) return;
-  setInterval(
-    () => void fetch(`${address}/health/live`).catch(() => undefined),
-    5 * 60_000,
-  ).unref();
-};
-
 const startServer = async (): Promise<void> => {
   startErrorTracking();
   let databaseConnected = false;
@@ -60,7 +48,7 @@ const startServer = async (): Promise<void> => {
     await listen(httpServer, env.PORT);
     logger.info(`Server listening on port ${env.PORT}`);
     startEmailRounds();
-    stayAwake();
+    keepAwake();
   } catch (error) {
     const listenError = error as ListenError;
     if (listenError.code === 'EADDRINUSE') {
