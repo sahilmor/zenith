@@ -160,6 +160,20 @@ test('another tab of the same person shows new cards, moves and edits without re
   await expect(second.getByRole('button', { name: 'Ship it', exact: true })).toHaveCount(0);
 });
 
+test('in a column taller than the screen, Add a card stays below the last card', async ({
+  page,
+}) => {
+  const board = await newBoard(page, await signIn(page));
+  await page.goto(board.path);
+  // Tall enough for an iPad held upright.
+  for (let card = 1; card <= 12; card += 1) await addCard(page, 'Todo', `Card number ${card}`);
+  const todo = column(page, 'Todo');
+  const last = await todo.getByRole('article').last().boundingBox();
+  const add = await todo.locator('form').boundingBox();
+  if (!last || !add) throw new Error('Card or Add a card is not on the page');
+  expect(add.y).toBeGreaterThanOrEqual(last.y + last.height);
+});
+
 test('filters hide the other cards and give them back', async ({ page }) => {
   const board = await newBoard(page, await signIn(page));
   await page.goto(board.path);

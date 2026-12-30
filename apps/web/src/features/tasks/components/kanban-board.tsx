@@ -148,7 +148,8 @@ function KanbanColumn({
     <section
       aria-label={column.name}
       className={cn(
-        'w-full shrink-0 flex-col md:flex md:w-[272px]',
+        // As tall as its cards. Stretched to the board, a long list would run under Add a card.
+        'w-full shrink-0 flex-col self-start md:flex md:w-[272px]',
         shownOnPhone ? 'flex' : 'hidden',
       )}
     >
