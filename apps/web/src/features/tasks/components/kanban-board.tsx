@@ -1,7 +1,6 @@
 'use client';
 
 import {
-  closestCorners,
   DndContext,
   DragOverlay,
   KeyboardSensor,
@@ -28,6 +27,7 @@ import {
   moveTaskInColumns,
   type TasksByColumn,
 } from '../dnd/task-ordering';
+import { dropTarget } from '../dnd/drop-target';
 import { useCreateTask } from '../api/task-hooks';
 import { emptyTaskDraft, toTaskInput } from '../task-draft';
 import type { Task } from '../types';
@@ -146,11 +146,12 @@ function KanbanColumn({
 
   return (
     <section
+      ref={setNodeRef}
       aria-label={column.name}
       className={cn(
-        // As tall as its cards. Stretched to the board, a long list would run under Add a card.
-        'w-full shrink-0 flex-col self-start md:flex md:w-[272px]',
+        'min-w-0 flex-col md:flex md:w-[272px]',
         shownOnPhone ? 'flex' : 'hidden',
+        isOver && 'outline-2 outline-offset-4 outline-accent outline-dashed',
       )}
     >
       <div
@@ -230,13 +231,7 @@ function KanbanColumn({
         </span>
       </div>
       <SortableContext items={tasks.map((task) => task.id)} strategy={verticalListSortingStrategy}>
-        <div
-          ref={setNodeRef}
-          className={cn(
-            'flex min-h-24 flex-col gap-2.5 pb-2',
-            isOver && 'outline-2 outline-offset-4 outline-accent outline-dashed',
-          )}
-        >
+        <div className="flex min-h-24 flex-col gap-2.5 pb-2">
           {tasks.map((task) => (
             <TaskCard
               key={task.id}
@@ -339,7 +334,7 @@ export function KanbanBoard({
     <DndContext
       id={`board-${boardId}`}
       sensors={sensors}
-      collisionDetection={closestCorners}
+      collisionDetection={dropTarget}
       autoScroll
       onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}
@@ -365,7 +360,8 @@ export function KanbanBoard({
         ))}
       </nav>
       <section
-        className="app-scrollbar flex flex-1 gap-5 overflow-x-auto px-4 pb-6 pt-5 md:px-7"
+        // One row, so every column is as tall as the tallest and takes a drop anywhere in it.
+        className="app-scrollbar grid flex-1 gap-5 overflow-x-auto px-4 pb-6 pt-5 md:auto-cols-max md:grid-flow-col md:justify-start md:px-7"
         aria-label="Board"
       >
         {activeColumns.map((column) => (
