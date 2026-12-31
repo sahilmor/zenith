@@ -174,6 +174,26 @@ test('in a column taller than the screen, Add a card stays below the last card',
   expect(add.y).toBeGreaterThanOrEqual(last.y + last.height);
 });
 
+test('a card at the bottom of a long column can be dropped straight into an empty one', async ({
+  page,
+}) => {
+  const board = await newBoard(page, await signIn(page));
+  await page.goto(board.path);
+  for (let card = 1; card <= 12; card += 1) await addCard(page, 'Todo', `Card number ${card}`);
+  const handle = page.getByRole('button', { name: 'Drag Card number 12' });
+  await handle.scrollIntoViewIfNeeded();
+  const menu = page.getByRole('combobox', { name: 'Move Card number 12 to' });
+  test.skip(await menu.isVisible(), 'Phones show one column at a time, and have a menu for this');
+  const from = await handle.boundingBox();
+  if (!from) throw new Error('Card is not on the screen');
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 20, from.y, { steps: 4 });
+  await page.mouse.move(from.x + 292, from.y - 20, { steps: 12 });
+  await page.mouse.up();
+  await expect(column(page, 'In Progress').getByText('Card number 12')).toBeVisible();
+});
+
 test('filters hide the other cards and give them back', async ({ page }) => {
   const board = await newBoard(page, await signIn(page));
   await page.goto(board.path);
